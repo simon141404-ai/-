@@ -3,7 +3,7 @@ let index = 0;
 let rate = 1;
 let onComplete: (() => void) | undefined;
 function chunksOf(text: string): string[] {
-  const sentences = text.replace(/\\s+/g, ' ').trim().match(/[^।.!?]+[।.!?]?/g) || [];
+  const sentences = text.replace(/\s+/g, ' ').trim().match(/[^।.!?]+[।.!?]?/g) || [];
   const chunks: string[] = []; let current = '';
   for (const sentence of sentences) { if ((current + ' ' + sentence).length > 220 && current) { chunks.push(current.trim()); current = sentence; } else current += ' ' + sentence; }
   if (current.trim()) chunks.push(current.trim()); return chunks;
