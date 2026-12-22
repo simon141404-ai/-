@@ -1357,3 +1357,60 @@ html.dark .porishor-brand-name { color: #e7edf1; }
 @media (max-width: 640px) {
   .porishor-home-hero .porishor-hero-copy { border-radius: 16px; padding: 18px; }
 }
+
+
+/* Readability pass: preserve the existing photo while protecting every text surface */
+body::before {
+  background:
+    linear-gradient(rgba(248, 247, 244, .965), rgba(248, 247, 244, .975)),
+    url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2000&q=80") center / cover no-repeat !important;
+}
+html.dark body::before {
+  background:
+    linear-gradient(rgba(12, 19, 17, .95), rgba(12, 19, 17, .97)),
+    url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2000&q=80") center / cover no-repeat !important;
+}
+.porishor-home-hero {
+  background:
+    linear-gradient(105deg, rgba(8, 20, 29, .96) 0%, rgba(8, 20, 29, .90) 58%, rgba(8, 20, 29, .78) 100%),
+    url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2000&q=85") center / cover no-repeat !important;
+}
+.porishor-home-hero .porishor-hero-copy {
+  background: rgba(7, 18, 26, .88) !important;
+  border: 1px solid rgba(255,255,255,.32);
+  box-shadow: 0 14px 42px rgba(0,0,0,.28);
+  backdrop-filter: blur(16px) saturate(115%);
+  -webkit-backdrop-filter: blur(16px) saturate(115%);
+  text-shadow: none;
+}
+.porishor-home-hero .porishor-hero-copy,
+.porishor-home-hero .porishor-hero-copy p,
+.porishor-home-hero .porishor-hero-copy h1,
+.porishor-home-hero .porishor-hero-copy h2,
+.porishor-home-hero .porishor-hero-copy span {
+  color: #fffdf7 !important;
+  line-height: 1.65;
+}
+.porishor-home-hero .porishor-hero-copy h1,
+.porishor-home-hero .porishor-hero-copy h2 {
+  line-height: 1.2;
+  letter-spacing: -.015em;
+  text-shadow: 0 2px 10px rgba(0,0,0,.42);
+}
+.porishor-home-hero .porishor-hero-copy .porishor-hero-kicker {
+  color: #ffd0ad !important;
+  font-weight: 700;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .porishor-home-hero .porishor-hero-copy {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #10232e !important;
+  }
+}
+@media (max-width: 640px) {
+  .porishor-home-hero .porishor-hero-copy {
+    background: rgba(7, 18, 26, .92) !important;
+    padding: 20px 18px;
+  }
+}
