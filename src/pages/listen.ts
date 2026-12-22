@@ -23,7 +23,7 @@ export function renderListenPage(): string {
   });
 
   const cards = posts.map((post, index) => `
-    <article class="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+    <article data-listen-card data-audio-kind="${post.audioUrl ? 'file' : 'tts'}" data-search="${escapeHtml((post.title + ' ' + post.authorName + ' ' + post.summary).toLocaleLowerCase())}" class="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
       <div class="text-[11px] text-[var(--text-muted)] mb-2">পর্ব ${toBnDigits(index + 1)} · ${escapeHtml(formatDhakaDate(post.publishedAt))}</div>
       <h2 class="font-editorial text-xl font-semibold text-[var(--text-primary)]">${escapeHtml(post.title)}</h2>
       <p class="text-sm text-[var(--text-secondary)] mt-2">${escapeHtml(post.summary)}</p>
@@ -37,7 +37,13 @@ export function renderListenPage(): string {
       <header class="max-w-3xl mb-9">
         <p class="text-xs font-semibold text-[var(--accent-text)] mb-2">শুনুন · AUDIO LIBRARY</p>
         <h1 class="font-editorial text-3xl sm:text-4xl font-bold">অডিও পাঠাগার</h1>
-        <p class="mt-3 text-base text-[var(--text-secondary)]">প্রকাশিত অডিও শুনুন, অথবা ডিভাইসের বাংলা ভয়েসে প্রবন্ধ শুনুন।</p><a href="/audio-rss.xml" target="_blank" rel="noopener" class="inline-flex mt-4 px-4 py-2 rounded-full border text-sm">RSS পডকাস্ট ফিড</a>
+        <p class="mt-3 text-base text-[var(--text-secondary)]">প্রকাশিত অডিও শুনুন, অথবা ডিভাইসের বাংলা ভয়েসে প্রবন্ধ শুনুন। অডিও ফাইল ও Text-to-Speech লেখা আলাদা করে খুঁজে নিতে পারবেন।</p>
+        <div class="mt-5 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_190px] gap-3">
+          <label class="block"><span class="sr-only">অডিও লাইব্রেরি খুঁজুন</span><input id="listen-search" type="search" placeholder="শিরোনাম, লেখক বা বিষয় খুঁজুন…" class="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-4 py-3 text-sm text-[var(--text-primary)]" autocomplete="off"></label>
+          <label class="block"><span class="sr-only">অডিওর ধরন বাছাই করুন</span><select id="listen-filter" class="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-3 py-3 text-sm text-[var(--text-primary)]"><option value="all">সব ধরনের অডিও</option><option value="file">আপলোড করা অডিও</option><option value="tts">ডিভাইসের ভয়েস</option></select></label>
+        </div>
+        <p id="listen-results-count" class="text-xs text-[var(--text-muted)] mt-3" aria-live="polite"></p>
+        <a href="/audio-rss.xml" target="_blank" rel="noopener" class="inline-flex mt-4 px-4 py-2 rounded-full border text-sm">RSS পডকাস্ট ফিড</a>
       </header>
 
       <section class="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 mb-8" aria-label="অডিও প্লেয়ার">
@@ -80,6 +86,26 @@ export function bindListenPageEvents(): void {
   const status = document.getElementById('listen-now-status');
   const rate = document.getElementById('listen-rate') as HTMLSelectElement | null;
   const voiceSelect = document.getElementById('listen-voice') as HTMLSelectElement | null;
+  const searchInput = document.getElementById('listen-search') as HTMLInputElement | null;
+  const filterSelect = document.getElementById('listen-filter') as HTMLSelectElement | null;
+  const resultCount = document.getElementById('listen-results-count');
+  const listenCards = Array.from(document.querySelectorAll<HTMLElement>('[data-listen-card]'));
+  const filterListenCards = () => {
+    const query = (searchInput?.value || '').trim().toLocaleLowerCase();
+    const kind = filterSelect?.value || 'all';
+    let visible = 0;
+    listenCards.forEach((card) => {
+      const matchesKind = kind === 'all' || card.dataset.audioKind === kind;
+      const matchesQuery = !query || (card.dataset.search || '').includes(query);
+      const show = matchesKind && matchesQuery;
+      card.hidden = !show;
+      if (show) visible += 1;
+    });
+    if (resultCount) resultCount.textContent = `${toBnDigits(visible)}টি প্রবন্ধ পাওয়া গেছে`;
+  };
+  searchInput?.addEventListener('input', filterListenCards);
+  filterSelect?.addEventListener('change', filterListenCards);
+  filterListenCards();
   const audioProgressKey = 'porishor_audio_progress_v1';
   const readAudioProgress = (): Record<string, number> => {
     try { return JSON.parse(localStorage.getItem(audioProgressKey) || '{}') as Record<string, number>; } catch { return {}; }
