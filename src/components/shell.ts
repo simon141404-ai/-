@@ -145,7 +145,7 @@ export function renderHeader(currentPath: string): string {
           <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} max-lg:hidden"><span>${icons.archive('w-3.5 h-3.5')}</span><span>আর্কাইভ</span></a>
           <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden"><span>${icons.users('w-3.5 h-3.5')}</span><span>লেখক</span></a>
           <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden"><span>${icons.layers('w-3.5 h-3.5')}</span><span>পাঠ-তালিকা</span></a>
-          <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))}">সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
+          <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))} gap-1.5"><span>${icons.bookmark('w-3.5 h-3.5')}</span><span>সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
           <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))}"><span>${icons.mail('w-3.5 h-3.5')}</span><span>যোগাযোগ</span></a>
         </nav>
 
