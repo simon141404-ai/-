@@ -11,5 +11,6 @@
 - Remove the old `public/sitemap.xml` asset because Vercel serves static files before applying rewrites; leaving it in place prevented the dynamic endpoint from receiving sitemap requests.
 
 ### Verification
-- The first production check exposed the static-file precedence issue: the old 23-URL sitemap was still served.
-- This correction removes that static asset. Recheck the public sitemap after the follow-up deployment and confirm it includes the current published article URLs before marking sitemap SEO complete.
+- Production Vercel deployment for commit `6a4cb98008cf1007e9133671aa18d469d1c5e31b` is READY.
+- Live check of `https://porishor.vercel.app/sitemap.xml` confirmed valid XML with 37 URLs: 13 static pages, 12 pillar pages and 12 published article URLs.
+- Dynamic sitemap now includes article last-modified dates. Continue to monitor after publishing new posts.
