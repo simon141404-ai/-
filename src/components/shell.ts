@@ -1878,8 +1878,8 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       const input = emailForm.querySelector<HTMLInputElement>('#nav-auth-email-input');
       const email = input?.value.trim().toLowerCase() || '';
       const submit = emailForm.querySelector<HTMLButtonElement>('button[type="submit"]');
-      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
-        refreshAuthUi('সঠিক ইমেইল ঠিকানা লিখুন.');
+      if (!email || !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) {
+        refreshAuthUi('সঠিক ইমেইল ঠিকানা লিখুন।');
         return;
       }
       if (submit) { submit.disabled = true; submit.textContent = 'কোড পাঠানো হচ্ছে…'; }
@@ -1902,7 +1902,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       const submit = otpForm.querySelector<HTMLButtonElement>('button[type="submit"]');
       const code = input?.value.trim() || '';
       if (!pending) { refreshAuthUi('কোডের মেয়াদ শেষ। আবার ইমেইল দিন।'); return; }
-      if (!/^\\d{6}$/.test(code)) { refreshAuthUi('৬ সংখ্যার সঠিক কোডটি লিখুন।'); return; }
+      if (!/^\d{6}$/.test(code)) { refreshAuthUi('৬ সংখ্যার সঠিক কোডটি লিখুন।'); return; }
       if (submit) { submit.disabled = true; submit.textContent = 'যাচাই হচ্ছে…'; }
       try {
         const session = await verifyReaderEmailOtp(pending.email, code);
@@ -2073,7 +2073,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   footerNewsletterForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const raw = (footerNewsletterEmail?.value || '').trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(raw)) {
+    if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(raw)) {
       if (footerNewsletterStatus) {
         footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
         footerNewsletterStatus.textContent = 'সঠিক ইমেইল ঠিকানা লিখুন।';
