@@ -1,4 +1,4 @@
-export default async function handler(_req: Request): Promise<Response> {
+export async function GET(_req: Request): Promise<Response> {
   const origin = 'https://porishor.vercel.app';
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const apiKey =
