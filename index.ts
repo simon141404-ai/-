@@ -1,0 +1,209 @@
+import { applyAccent, getDb, toggleBookmark } from './services/dataStore';
+import { applyReaderPrefs, syncThemeToggleToReaderPrefs } from './services/readerPrefs';
+import { isAdminAuthenticated } from './services/authService';
+import { bindShellEvents, renderFooter, renderHeader } from './components/shell';
+import { showToast } from './components/ui';
+import { bindHomePageEvents, renderHomePage } from './pages/home';
+import { bindWorldPageEvents, renderWorldPage } from './pages/world';
+import {
+  bindAllPillarsEvents,
+  renderAllPillarsPage,
+  renderPillarPage,
+  renderTopicPage,
+} from './pages/taxonomy';
+import { bindSearchPageEvents, renderSearchPage } from './pages/search';
+import {
+  bindArticlePageEvents,
+  disposeArticleListeners,
+  renderArticlePage,
+} from './pages/article';
+import { bindSavedPageEvents, renderSavedPage } from './pages/saved';
+import { renderListDetailPage, renderListsIndexPage } from './pages/lists';
+import {
+  bindContactFormEvents,
+  renderAboutPage,
+  renderContactPage,
+  renderContributePage,
+  renderEditorialPolicyPage,
+  renderNotFoundPage,
+  renderPrivacyPage,
+  renderTermsPage,
+} from './pages/staticPages';
+import {
+  bindAdminDashboardEvents,
+  bindAdminLoginEvents,
+  renderAdminDashboard,
+  renderAdminLoginPage,
+} from './pages/admin';
+
+const appRoot = document.getElementById('app') as HTMLElement;
+
+function navigate(url: string, replace = false): void {
+  if (replace) {
+    window.history.replaceState({}, '', url);
+  } else {
+    window.history.pushState({}, '', url);
+  }
+  renderRoute();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function renderRoute(): void {
+  disposeArticleListeners();
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(window.location.search);
+
+  let contentHtml = '';
+  let afterMount: (() => void) | null = null;
+
+  if (pathname === '/') {
+    contentHtml = renderHomePage();
+    afterMount = () => bindHomePageEvents();
+  } else if (pathname === '/world') {
+    contentHtml = renderWorldPage(params);
+    afterMount = () => bindWorldPageEvents(navigate, params);
+  } else if (pathname === '/pillars') {
+    contentHtml = renderAllPillarsPage();
+    afterMount = () => bindAllPillarsEvents(navigate);
+  } else if (pathname.startsWith('/pillar/')) {
+    const slug = decodeURIComponent(pathname.slice('/pillar/'.length));
+    contentHtml = renderPillarPage(slug, params);
+  } else if (pathname.startsWith('/topic/')) {
+    const slug = decodeURIComponent(pathname.slice('/topic/'.length));
+    contentHtml = renderTopicPage(slug, params);
+  } else if (pathname === '/search') {
+    contentHtml = renderSearchPage(params);
+    afterMount = () => bindSearchPageEvents(navigate);
+  } else if (pathname.startsWith('/post/')) {
+    const slug = decodeURIComponent(pathname.slice('/post/'.length));
+    contentHtml = renderArticlePage(slug);
+    afterMount = () => bindArticlePageEvents(slug);
+  } else if (pathname === '/lists') {
+    contentHtml = renderListsIndexPage();
+  } else if (pathname.startsWith('/lists/')) {
+    const slug = decodeURIComponent(pathname.slice('/lists/'.length));
+    contentHtml = renderListDetailPage(slug);
+  } else if (pathname === '/saved') {
+    contentHtml = renderSavedPage();
+    afterMount = () => bindSavedPageEvents(renderRoute);
+  } else if (pathname === '/about') {
+    contentHtml = renderAboutPage();
+  } else if (pathname === '/contact') {
+    contentHtml = renderContactPage();
+    afterMount = () => bindContactFormEvents();
+  } else if (pathname === '/editorial-policy') {
+    contentHtml = renderEditorialPolicyPage();
+  } else if (pathname === '/contribute') {
+    contentHtml = renderContributePage();
+  } else if (pathname === '/privacy') {
+    contentHtml = renderPrivacyPage();
+  } else if (pathname === '/terms') {
+    contentHtml = renderTermsPage();
+  } else if (pathname === '/admin/login') {
+    if (isAdminAuthenticated()) {
+      navigate('/admin', true);
+      return;
+    }
+    contentHtml = renderAdminLoginPage();
+    afterMount = () => bindAdminLoginEvents(navigate);
+  } else if (pathname === '/admin') {
+    if (!isAdminAuthenticated()) {
+      navigate('/admin/login', true);
+      return;
+    }
+    contentHtml = renderAdminDashboard();
+    afterMount = () => bindAdminDashboardEvents(renderRoute, navigate);
+  } else {
+    contentHtml = renderNotFoundPage();
+  }
+
+  appRoot.innerHTML = `
+    <div class="min-h-screen flex flex-col">
+      ${renderHeader(pathname)}
+      <main id="main-content" class="flex-1">
+        ${contentHtml}
+      </main>
+      ${renderFooter()}
+    </div>
+  `;
+
+  bindShellEvents(() => {
+    const next = syncThemeToggleToReaderPrefs();
+    showToast(next === 'dark' ? 'ডার্ক থিম সক্রিয় হয়েছে।' : 'পেপার থিম সক্রিয় হয়েছে।', 'info');
+    renderRoute();
+  }, navigate);
+
+  // Global SPA link interception & bookmark toggles
+  appRoot.querySelectorAll<HTMLAnchorElement>('a[data-link]').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      const href = a.getAttribute('href');
+      if (!href || !href.startsWith('/')) return;
+      e.preventDefault();
+      navigate(href);
+    });
+  });
+
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-bookmark-toggle]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const postId = btn.dataset.bookmarkToggle;
+      if (!postId) return;
+      const saved = toggleBookmark(postId);
+      showToast(saved ? 'পরে পড়ার জন্য সংরক্ষিত হয়েছে।' : 'সংরক্ষিত তালিকা থেকে সরানো হয়েছে।', 'success');
+      renderRoute();
+    });
+  });
+
+  // Delegate clicks on dynamically injected cards (e.g., homepage live filtering)
+  afterMount?.();
+}
+
+// Event delegation for dynamically rendered cards inside homepage grid
+appRoot.addEventListener('click', (e) => {
+  const target = e.target as HTMLElement;
+  const bookmarkBtn = target.closest('[data-bookmark-toggle]') as HTMLButtonElement | null;
+  if (bookmarkBtn && bookmarkBtn.closest('#home-articles-grid')) {
+    e.preventDefault();
+    e.stopPropagation();
+    const postId = bookmarkBtn.dataset.bookmarkToggle;
+    if (postId) {
+      const saved = toggleBookmark(postId);
+      showToast(saved ? 'পরে পড়ার জন্য সংরক্ষিত হয়েছে।' : 'সংরক্ষিত তালিকা থেকে সরানো হয়েছে।', 'success');
+      renderRoute();
+    }
+    return;
+  }
+
+  const link = target.closest('a[data-link]') as HTMLAnchorElement | null;
+  if (link && link.closest('#home-articles-grid')) {
+    e.preventDefault();
+    const href = link.getAttribute('href');
+    if (href && href.startsWith('/')) navigate(href);
+  }
+});
+
+// Keyboard shortcut: "/" or Cmd/Ctrl+K jumps to Search page
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target as HTMLElement)?.tagName;
+  const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    navigate('/search');
+    setTimeout(() => (document.getElementById('sp-q') as HTMLInputElement | null)?.focus(), 50);
+  } else if (e.key === '/' && !isTyping && window.location.pathname !== '/search') {
+    e.preventDefault();
+    navigate('/search');
+    setTimeout(() => (document.getElementById('sp-q') as HTMLInputElement | null)?.focus(), 50);
+  }
+});
+
+window.addEventListener('popstate', () => renderRoute());
+
+document.addEventListener('DOMContentLoaded', () => {
+  const db = getDb();
+  applyAccent(db.settings.accentPreset);
+  applyReaderPrefs();
+  renderRoute();
+});

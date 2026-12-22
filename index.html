@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>পরিসর — বাংলা জ্ঞান ও পাঠের প্ল্যাটফর্ম</title>
+    <meta
+      name="description"
+      content="শিক্ষা, বিজ্ঞান, সমাজ, সংস্কৃতি, অর্থনীতি ও জীবনযাপনসহ ১২টি স্তম্ভ এবং ১৪০টি বিষয়ে সাজানো আধুনিক বাংলা জ্ঞান ও প্রবন্ধ প্ল্যাটফর্ম।"
+    />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:title" content="পরিসর — বাংলা জ্ঞান ও পাঠের প্ল্যাটফর্ম" />
+    <meta
+      property="og:description"
+      content="১২টি স্তম্ভ ও ১৪০টি বিষয়ে সাজানো আধুনিক, পাঠকবান্ধব বাংলা জ্ঞান ও প্রবন্ধ প্ল্যাটফর্ম।"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="bn_BD" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Tiro+Bangla:ital@0;1&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/index.css" />
+    <script id="structured-data" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "পরিসর",
+        "inLanguage": "bn",
+        "description": "১২টি স্তম্ভ ও ১৪০টি বিষয়ে সাজানো আধুনিক বাংলা জ্ঞান ও প্রবন্ধ প্ল্যাটফর্ম।"
+      }
+    </script>
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var prefsRaw = localStorage.getItem('porishor_reader_prefs_v1');
+          var prefs = prefsRaw ? JSON.parse(prefsRaw) : null;
+          var savedTheme = prefs && prefs.theme ? prefs.theme : localStorage.getItem('porishor_theme_v1');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var lightIds = ['paper', 'sepia', 'mint', 'sky', 'clay', 'bright'];
+          var darkIds = ['dark-blue', 'ink', 'charcoal', 'forest', 'jamun', 'river', 'black'];
+          var resolved = 'paper';
+          if (savedTheme === 'auto') {
+            resolved = prefersDark ? 'dark-blue' : 'paper';
+          } else if (lightIds.indexOf(savedTheme) !== -1 || darkIds.indexOf(savedTheme) !== -1) {
+            resolved = savedTheme;
+          } else if (savedTheme === 'dark') {
+            resolved = 'charcoal';
+          } else if (savedTheme === 'light') {
+            resolved = 'paper';
+          } else if (!savedTheme && prefersDark) {
+            resolved = 'dark-blue';
+          }
+          root.dataset.theme = resolved;
+          root.classList.toggle('dark', darkIds.indexOf(resolved) !== -1);
+
+          var accent = localStorage.getItem('porishor_accent_v1');
+          root.dataset.accent = accent === 'forest' || accent === 'bronze' || accent === 'lapis' ? accent : 'lapis';
+
+          if (prefs) {
+            var fontMap = {
+              'Hind Siliguri': "'Hind Siliguri', -apple-system, BlinkMacSystemFont, sans-serif",
+              'Noto Sans Bengali': "'Noto Sans Bengali', 'Hind Siliguri', sans-serif",
+              'Noto Serif Bengali': "'Noto Serif Bengali', 'Hind Siliguri', Georgia, serif",
+              'Tiro Bangla': "'Tiro Bangla', 'Noto Serif Bengali', Georgia, serif"
+            };
+            if (prefs.font && fontMap[prefs.font]) {
+              root.style.setProperty('--reader-font', fontMap[prefs.font]);
+            }
+            if (typeof prefs.sizePct === 'number') {
+              var pct = Math.max(80, Math.min(150, prefs.sizePct));
+              var px = ((17 * pct) / 100).toFixed(1) + 'px';
+              root.style.setProperty('--reader-size', px);
+              root.style.setProperty('--article-font-size', px);
+            }
+            if (prefs.lineHeight === '1.45' || prefs.lineHeight === '1.75' || prefs.lineHeight === '2.1') {
+              root.style.setProperty('--reader-line-height', prefs.lineHeight);
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased">
+    <div id="app"></div>
+    <script type="module" src="/src/index.ts"></script>
+  </body>
+</html>

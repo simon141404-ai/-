@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://your-domain.com/</loc><priority>1.0</priority></url>
+  <url><loc>https://your-domain.com/about</loc><priority>0.6</priority></url>
+  <url><loc>https://your-domain.com/contact</loc><priority>0.6</priority></url>
+  <url><loc>https://your-domain.com/privacy</loc><priority>0.3</priority></url>
+  <url><loc>https://your-domain.com/terms</loc><priority>0.3</priority></url>
+  <url><loc>https://your-domain.com/pillar/education-skills-career</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/news-politics-analysis</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/society-people-governance</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/earth-nature-environment</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/science-tech-digital-tools</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/health-wellness-lifestyle</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/business-economy-personal-finance</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/culture-history-heritage</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/arts-literature-sports-entertainment</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/travel-places-living</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/guides-reviews-comparisons-notes</loc><priority>0.8</priority></url>
+  <url><loc>https://your-domain.com/pillar/community-events-platform-hub</loc><priority>0.8</priority></url>
+</urlset>

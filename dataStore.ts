@@ -1,0 +1,660 @@
+import type {
+  AccentPreset,
+  AppDatabase,
+  ContactMessage,
+  MediaItem,
+  Pillar,
+  Post,
+  SiteSettings,
+  ThemeMode,
+  Topic,
+} from '../types';
+import { INITIAL_PILLARS, INITIAL_TOPICS } from '../data/pillarsAndTopics';
+import { INITIAL_MEDIA, INITIAL_POSTS, INITIAL_SETTINGS } from '../data/samplePosts';
+import {
+  calculateReadingStats,
+  escapeSql,
+  getDhakaDayKey,
+  normalizeBn,
+  sanitizeArticleHtml,
+  slugify,
+  stripHtml,
+} from '../utils/format';
+
+const DB_KEY = 'porishor_db_v1';
+const BOOKMARKS_KEY = 'porishor_bookmarks_v1';
+const COMPLETED_KEY = 'porishor_completed_v1';
+const VIEWED_SESSION_KEY = 'porishor_viewed_today_v1';
+const THEME_KEY = 'porishor_theme_v1';
+const ACCENT_KEY = 'porishor_accent_v1';
+const FONT_SIZE_KEY = 'porishor_font_size_v1';
+
+const SCHEMA_VERSION = 1;
+
+function createSeedDatabase(): AppDatabase {
+  const today = getDhakaDayKey();
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    pillars: INITIAL_PILLARS.map((p) => ({ ...p })),
+    topics: INITIAL_TOPICS.map((t) => ({ ...t })),
+    posts: INITIAL_POSTS.map((p) => ({ ...p })),
+    media: INITIAL_MEDIA.map((m) => ({ ...m })),
+    dailyViews: INITIAL_POSTS.filter((p) => p.status === 'published').map((p) => ({
+      postId: p.id,
+      day: today,
+      count: Math.max(4, Math.round(p.totalViews * 0.08)),
+    })),
+    messages: [
+      {
+        id: 'msg-seed-1',
+        name: 'রিফাত চৌধুরী',
+        email: 'rifat.reader@example.com',
+        subject: 'প্রবন্ধের জন্য ধন্যবাদ',
+        message: 'নদীমাতৃক বাংলার বদ্বীপ বিষয়ক লেখাটি খুব তথ্যবহুল ছিল। ভবিষ্যতে সুন্দরবন সংরক্ষণ নিয়ে আরেকটি প্রবন্ধ পড়তে চাই।',
+        isRead: false,
+        createdAt: '2026-12-20T05:15:00Z',
+      },
+    ],
+    settings: { ...INITIAL_SETTINGS },
+  };
+}
+
+let memoryDb: AppDatabase | null = null;
+const listeners = new Set<() => void>();
+
+function notify(): void {
+  listeners.forEach((fn) => fn());
+}
+
+export function subscribeDb(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function getDb(): AppDatabase {
+  if (memoryDb) return memoryDb;
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as AppDatabase;
+      if (parsed && parsed.schemaVersion === SCHEMA_VERSION && Array.isArray(parsed.pillars)) {
+        memoryDb = parsed;
+        return memoryDb;
+      }
+    }
+  } catch {
+    // Fallback to clean seed on corrupted storage
+  }
+  memoryDb = createSeedDatabase();
+  saveDb();
+  return memoryDb;
+}
+
+function saveDb(): void {
+  if (!memoryDb) return;
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(memoryDb));
+  } catch {
+    // Storage quota exceeded warning handled gracefully by caller if needed
+  }
+  notify();
+}
+
+export function resetDemoDatabase(): void {
+  memoryDb = createSeedDatabase();
+  saveDb();
+  applyAccent(memoryDb.settings.accentPreset);
+}
+
+// -----------------------------------------------------------------------------
+// Theme, Accent & Reading Font Size Preferences
+// -----------------------------------------------------------------------------
+export function getTheme(): ThemeMode {
+  return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+}
+
+export function setTheme(mode: ThemeMode): void {
+  document.documentElement.classList.toggle('dark', mode === 'dark');
+  try {
+    localStorage.setItem(THEME_KEY, mode);
+  } catch {}
+}
+
+export function toggleTheme(): ThemeMode {
+  const next: ThemeMode = getTheme() === 'dark' ? 'light' : 'dark';
+  setTheme(next);
+  return next;
+}
+
+export function applyAccent(preset: AccentPreset): void {
+  document.documentElement.dataset.accent = preset;
+  try {
+    localStorage.setItem(ACCENT_KEY, preset);
+  } catch {}
+}
+
+export function getArticleFontSize(): number {
+  try {
+    const raw = Number(localStorage.getItem(FONT_SIZE_KEY));
+    if (raw >= 15 && raw <= 22) return raw;
+  } catch {}
+  return 17;
+}
+
+export function setArticleFontSize(px: number): number {
+  const clamped = Math.max(15, Math.min(22, px));
+  document.documentElement.style.setProperty('--article-font-size', `${clamped}px`);
+  try {
+    localStorage.setItem(FONT_SIZE_KEY, String(clamped));
+  } catch {}
+  return clamped;
+}
+
+// -----------------------------------------------------------------------------
+// Reader Bookmarks & Completed Articles (Browser-local at launch)
+// -----------------------------------------------------------------------------
+export function getBookmarks(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BOOKMARKS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isBookmarked(postId: string): boolean {
+  return getBookmarks().includes(postId);
+}
+
+export function toggleBookmark(postId: string): boolean {
+  const current = new Set(getBookmarks());
+  let saved = false;
+  if (current.has(postId)) {
+    current.delete(postId);
+    saved = false;
+  } else {
+    current.add(postId);
+    saved = true;
+  }
+  try {
+    localStorage.setItem(BOOKMARKS_KEY, JSON.stringify([...current]));
+  } catch {}
+  notify();
+  return saved;
+}
+
+export function clearBookmarks(): void {
+  try {
+    localStorage.setItem(BOOKMARKS_KEY, '[]');
+  } catch {}
+  notify();
+}
+
+export function getCompletedPosts(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(COMPLETED_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function markPostCompleted(postId: string): void {
+  const set = new Set(getCompletedPosts());
+  if (set.has(postId)) return;
+  set.add(postId);
+  try {
+    localStorage.setItem(COMPLETED_KEY, JSON.stringify([...set]));
+  } catch {}
+}
+
+// -----------------------------------------------------------------------------
+// Public Queries (Active Pillars/Topics & Published Posts Only)
+// -----------------------------------------------------------------------------
+export function getActivePillars(): Pillar[] {
+  return getDb()
+    .pillars.filter((p) => p.isActive)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export function getPillarBySlug(slug: string): Pillar | undefined {
+  return getDb().pillars.find((p) => p.slug === slug);
+}
+
+export function getPillarById(id: string): Pillar | undefined {
+  return getDb().pillars.find((p) => p.id === id);
+}
+
+export function getTopicBySlug(slug: string): Topic | undefined {
+  return getDb().topics.find((t) => t.slug === slug);
+}
+
+export function getTopicById(id: string): Topic | undefined {
+  return getDb().topics.find((t) => t.id === id);
+}
+
+export function getPublishedPosts(): Post[] {
+  return getDb()
+    .posts.filter((p) => p.status === 'published')
+    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+}
+
+export function getFeaturedPosts(): Post[] {
+  const published = getPublishedPosts();
+  const featured = published
+    .filter((p) => p.isFeatured)
+    .sort((a, b) => (a.featuredOrder ?? 99) - (b.featuredOrder ?? 99));
+  return featured.length > 0 ? featured.slice(0, 4) : published.slice(0, 4);
+}
+
+export function getPopularPosts(limit = 5): Post[] {
+  return getPublishedPosts()
+    .sort((a, b) => b.totalViews - a.totalViews)
+    .slice(0, limit);
+}
+
+export function getPostBySlug(slug: string, includeDrafts = false): Post | undefined {
+  return getDb().posts.find((p) => p.slug === slug && (includeDrafts || p.status === 'published'));
+}
+
+export function getPostCountByPillar(pillarId: string): number {
+  return getDb().posts.filter((p) => p.status === 'published' && p.pillarId === pillarId).length;
+}
+
+export function getPostCountByTopic(topicId: string): number {
+  return getDb().posts.filter((p) => p.status === 'published' && p.topicId === topicId).length;
+}
+
+export function getTopicsForPillar(pillarId: string, onlyWithPosts = false): Topic[] {
+  const topics = getDb().topics.filter((t) => t.pillarId === pillarId && t.isActive);
+  if (!onlyWithPosts) return topics;
+  return topics.filter((t) => getPostCountByTopic(t.id) > 0);
+}
+
+export interface SearchQuery {
+  q?: string;
+  pillarSlug?: string;
+  topicSlug?: string;
+  sort?: 'latest' | 'popular';
+}
+
+export function searchPublishedPosts(query: SearchQuery): Post[] {
+  const db = getDb();
+  const qNorm = normalizeBn(query.q || '');
+  const tokens = qNorm.split(/\s+/).filter(Boolean);
+
+  let results = db.posts.filter((p) => p.status === 'published');
+
+  if (query.pillarSlug) {
+    const pillar = db.pillars.find((pl) => pl.slug === query.pillarSlug);
+    if (pillar) {
+      results = results.filter((p) => p.pillarId === pillar.id);
+    } else {
+      return [];
+    }
+  }
+
+  if (query.topicSlug) {
+    const topic = db.topics.find((t) => t.slug === query.topicSlug);
+    if (topic) {
+      results = results.filter((p) => p.topicId === topic.id);
+    } else {
+      return [];
+    }
+  }
+
+  if (tokens.length > 0) {
+    const pillarMap = new Map(db.pillars.map((p) => [p.id, p]));
+    const topicMap = new Map(db.topics.map((t) => [t.id, t]));
+
+    results = results
+      .map((post) => {
+        const pillar = pillarMap.get(post.pillarId);
+        const topic = topicMap.get(post.topicId);
+        const haystackTitle = normalizeBn(post.title);
+        const haystackSummary = normalizeBn(post.summary);
+        const haystackMeta = normalizeBn(
+          `${pillar?.nameBn || ''} ${pillar?.nameEn || ''} ${topic?.nameBn || ''} ${topic?.nameEn || ''} ${post.authorName}`,
+        );
+        const haystackBody = normalizeBn(stripHtml(post.bodyHtml));
+
+        let score = 0;
+        let allMatch = true;
+        for (const tok of tokens) {
+          let matched = false;
+          if (haystackTitle.includes(tok)) {
+            score += 6;
+            matched = true;
+          }
+          if (haystackSummary.includes(tok)) {
+            score += 3;
+            matched = true;
+          }
+          if (haystackMeta.includes(tok)) {
+            score += 4;
+            matched = true;
+          }
+          if (haystackBody.includes(tok)) {
+            score += 1;
+            matched = true;
+          }
+          if (!matched) allMatch = false;
+        }
+        return allMatch ? { post, score } : null;
+      })
+      .filter((x): x is { post: Post; score: number } => x !== null)
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return query.sort === 'popular'
+          ? b.post.totalViews - a.post.totalViews
+          : new Date(b.post.publishedAt).getTime() - new Date(a.post.publishedAt).getTime();
+      })
+      .map((x) => x.post);
+  } else {
+    results = results.sort((a, b) =>
+      query.sort === 'popular'
+        ? b.totalViews - a.totalViews
+        : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+    );
+  }
+
+  return results;
+}
+
+export function getRelatedPosts(post: Post, limit = 3): Post[] {
+  const published = getPublishedPosts().filter((p) => p.id !== post.id);
+  const sameTopic = published.filter((p) => p.topicId === post.topicId);
+  const samePillar = published.filter((p) => p.pillarId === post.pillarId && p.topicId !== post.topicId);
+  const others = published.filter((p) => p.pillarId !== post.pillarId);
+  return [...sameTopic, ...samePillar, ...others].slice(0, limit);
+}
+
+/** Daily aggregated view counter with per-day session dedupe */
+export function recordPostView(postId: string): void {
+  const day = getDhakaDayKey();
+  const dedupeKey = `${day}:${postId}`;
+  try {
+    const raw = sessionStorage.getItem(VIEWED_SESSION_KEY);
+    const viewed: string[] = raw ? JSON.parse(raw) : [];
+    if (viewed.includes(dedupeKey)) return;
+    viewed.push(dedupeKey);
+    sessionStorage.setItem(VIEWED_SESSION_KEY, JSON.stringify(viewed.slice(-100)));
+  } catch {}
+
+  const db = getDb();
+  const post = db.posts.find((p) => p.id === postId && p.status === 'published');
+  if (!post) return;
+  post.totalViews += 1;
+
+  const daily = db.dailyViews.find((d) => d.postId === postId && d.day === day);
+  if (daily) {
+    daily.count += 1;
+  } else {
+    db.dailyViews.push({ postId, day, count: 1 });
+  }
+  saveDb();
+}
+
+// -----------------------------------------------------------------------------
+// Contact Form Submission (Public Insert)
+// -----------------------------------------------------------------------------
+export function submitContactMessage(input: {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+}): ContactMessage {
+  const db = getDb();
+  const msg: ContactMessage = {
+    id: `msg-${Date.now().toString(36)}`,
+    name: input.name.trim(),
+    email: input.email.trim(),
+    subject: input.subject.trim() || 'সাধারণ মতামত',
+    message: input.message.trim(),
+    isRead: false,
+    createdAt: new Date().toISOString(),
+  };
+  db.messages.unshift(msg);
+  saveDb();
+  return msg;
+}
+
+// -----------------------------------------------------------------------------
+// Admin Mutations (Always called from authenticated admin workspace)
+// -----------------------------------------------------------------------------
+export function upsertPost(payload: {
+  id?: string;
+  title: string;
+  slug?: string;
+  summary: string;
+  bodyHtml: string;
+  pillarId: string;
+  topicId: string;
+  coverImageUrl: string;
+  coverAlt: string;
+  coverCaption?: string;
+  authorName: string;
+  status: 'draft' | 'published';
+  isFeatured: boolean;
+  featuredOrder: number | null;
+}): Post {
+  const db = getDb();
+  const safeBody = sanitizeArticleHtml(payload.bodyHtml.normalize('NFC'));
+  const { wordCount, readingMinutes } = calculateReadingStats(safeBody);
+  const now = new Date().toISOString();
+
+  const baseSlug = slugify(payload.slug?.trim() || payload.title);
+  let uniqueSlug = baseSlug;
+  let counter = 2;
+  while (db.posts.some((p) => p.slug === uniqueSlug && p.id !== payload.id)) {
+    uniqueSlug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+
+  if (payload.id) {
+    const existing = db.posts.find((p) => p.id === payload.id);
+    if (existing) {
+      existing.title = payload.title.normalize('NFC').trim();
+      existing.slug = uniqueSlug;
+      existing.summary = payload.summary.normalize('NFC').trim();
+      existing.bodyHtml = safeBody;
+      existing.pillarId = payload.pillarId;
+      existing.topicId = payload.topicId;
+      existing.coverImageUrl = payload.coverImageUrl.trim();
+      existing.coverAlt = payload.coverAlt.trim();
+      existing.coverCaption = payload.coverCaption?.trim() || '';
+      existing.authorName = payload.authorName.trim() || 'সম্পাদনা পর্ষদ';
+      const wasPublished = existing.status === 'published';
+      existing.status = payload.status;
+      if (!wasPublished && payload.status === 'published') {
+        existing.publishedAt = now;
+      }
+      existing.isFeatured = payload.isFeatured;
+      existing.featuredOrder = payload.isFeatured ? (payload.featuredOrder ?? 1) : null;
+      existing.wordCount = wordCount;
+      existing.readingMinutes = readingMinutes;
+      existing.updatedAt = now;
+      saveDb();
+      return existing;
+    }
+  }
+
+  const created: Post = {
+    id: `post-${Date.now().toString(36)}`,
+    slug: uniqueSlug,
+    title: payload.title.normalize('NFC').trim(),
+    summary: payload.summary.normalize('NFC').trim(),
+    bodyHtml: safeBody,
+    pillarId: payload.pillarId,
+    topicId: payload.topicId,
+    coverImageUrl: payload.coverImageUrl.trim(),
+    coverAlt: payload.coverAlt.trim(),
+    coverCaption: payload.coverCaption?.trim() || '',
+    authorName: payload.authorName.trim() || 'সম্পাদনা পর্ষদ',
+    status: payload.status,
+    isFeatured: payload.isFeatured,
+    featuredOrder: payload.isFeatured ? (payload.featuredOrder ?? 1) : null,
+    wordCount,
+    readingMinutes,
+    publishedAt: now,
+    updatedAt: now,
+    totalViews: 0,
+  };
+  db.posts.unshift(created);
+  saveDb();
+  return created;
+}
+
+export function deletePost(postId: string): void {
+  const db = getDb();
+  db.posts = db.posts.filter((p) => p.id !== postId);
+  db.dailyViews = db.dailyViews.filter((d) => d.postId !== postId);
+  saveDb();
+}
+
+export function togglePostPublish(postId: string): void {
+  const db = getDb();
+  const post = db.posts.find((p) => p.id === postId);
+  if (!post) return;
+  post.status = post.status === 'published' ? 'draft' : 'published';
+  if (post.status === 'published') post.publishedAt = new Date().toISOString();
+  post.updatedAt = new Date().toISOString();
+  saveDb();
+}
+
+export function togglePostFeatured(postId: string): void {
+  const db = getDb();
+  const post = db.posts.find((p) => p.id === postId);
+  if (!post) return;
+  post.isFeatured = !post.isFeatured;
+  post.featuredOrder = post.isFeatured ? 1 : null;
+  post.updatedAt = new Date().toISOString();
+  saveDb();
+}
+
+export function updatePillar(id: string, patch: Partial<Pick<Pillar, 'nameBn' | 'nameEn' | 'description' | 'isActive' | 'sortOrder'>>): void {
+  const db = getDb();
+  const p = db.pillars.find((x) => x.id === id);
+  if (!p) return;
+  Object.assign(p, patch);
+  saveDb();
+}
+
+export function addTopic(input: {
+  pillarId: string;
+  nameBn: string;
+  nameEn: string;
+  description: string;
+}): Topic {
+  const db = getDb();
+  const baseSlug = slugify(input.nameEn || input.nameBn);
+  let uniqueSlug = baseSlug;
+  let i = 2;
+  while (db.topics.some((t) => t.slug === uniqueSlug)) {
+    uniqueSlug = `${baseSlug}-${i}`;
+    i += 1;
+  }
+  const topic: Topic = {
+    id: `topic-${Date.now().toString(36)}`,
+    pillarId: input.pillarId,
+    slug: uniqueSlug,
+    nameBn: input.nameBn.normalize('NFC').trim(),
+    nameEn: input.nameEn.trim(),
+    description: input.description.trim(),
+    isActive: true,
+  };
+  db.topics.push(topic);
+  saveDb();
+  return topic;
+}
+
+export function updateTopic(id: string, patch: Partial<Pick<Topic, 'nameBn' | 'nameEn' | 'description' | 'isActive' | 'pillarId'>>): void {
+  const db = getDb();
+  const t = db.topics.find((x) => x.id === id);
+  if (!t) return;
+  Object.assign(t, patch);
+  saveDb();
+}
+
+export function addMediaItem(item: Omit<MediaItem, 'id' | 'createdAt'>): MediaItem {
+  const db = getDb();
+  const created: MediaItem = {
+    ...item,
+    id: `media-${Date.now().toString(36)}`,
+    createdAt: new Date().toISOString(),
+  };
+  db.media.unshift(created);
+  saveDb();
+  return created;
+}
+
+export function updateMediaAlt(id: string, altText: string): void {
+  const db = getDb();
+  const m = db.media.find((x) => x.id === id);
+  if (!m) return;
+  m.altText = altText.trim();
+  saveDb();
+}
+
+export function deleteMediaItem(id: string): void {
+  const db = getDb();
+  db.media = db.media.filter((x) => x.id !== id);
+  saveDb();
+}
+
+export function markMessageRead(id: string, isRead = true): void {
+  const db = getDb();
+  const m = db.messages.find((x) => x.id === id);
+  if (!m) return;
+  m.isRead = isRead;
+  saveDb();
+}
+
+export function deleteMessage(id: string): void {
+  const db = getDb();
+  db.messages = db.messages.filter((x) => x.id !== id);
+  saveDb();
+}
+
+export function updateSettings(patch: Partial<SiteSettings>): void {
+  const db = getDb();
+  db.settings = { ...db.settings, ...patch };
+  if (patch.accentPreset) applyAccent(patch.accentPreset);
+  saveDb();
+}
+
+export function exportDatabaseJson(): string {
+  return JSON.stringify(getDb(), null, 2);
+}
+
+export function exportTaxonomySqlSeed(): string {
+  const db = getDb();
+  const lines: string[] = [
+    '-- Porishor (পরিসর) Exported Seed SQL for PostgreSQL / Supabase',
+    `-- Generated: ${new Date().toISOString()}`,
+    `-- Pillars: ${db.pillars.length} | Topics: ${db.topics.length}`,
+    '',
+    'begin;',
+    '',
+    '-- Pillars',
+  ];
+
+  for (const p of db.pillars.sort((a, b) => a.sortOrder - b.sortOrder)) {
+    lines.push(
+      `insert into public.pillars (slug, name_en, name_bn, description, sort_order, is_active) values (${escapeSql(p.slug)}, ${escapeSql(p.nameEn)}, ${escapeSql(p.nameBn)}, ${escapeSql(p.description)}, ${p.sortOrder}, ${p.isActive}) on conflict (slug) do update set name_en = excluded.name_en, name_bn = excluded.name_bn, description = excluded.description, sort_order = excluded.sort_order, is_active = excluded.is_active;`,
+    );
+  }
+
+  lines.push('', '-- Topics');
+  const pillarMap = new Map(db.pillars.map((p) => [p.id, p]));
+  for (const t of db.topics) {
+    const pillar = pillarMap.get(t.pillarId);
+    if (!pillar) continue;
+    lines.push(
+      `insert into public.topics (pillar_id, slug, name_en, name_bn, description, is_active) values ((select id from public.pillars where slug = ${escapeSql(pillar.slug)}), ${escapeSql(t.slug)}, ${escapeSql(t.nameEn)}, ${escapeSql(t.nameBn)}, ${escapeSql(t.description)}, ${t.isActive}) on conflict (slug) do update set pillar_id = excluded.pillar_id, name_en = excluded.name_en, name_bn = excluded.name_bn, description = excluded.description, is_active = excluded.is_active;`,
+    );
+  }
+
+  lines.push('', 'commit;', '');
+  return lines.join('\n');
+}
