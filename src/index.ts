@@ -43,6 +43,7 @@ import {
 const appRoot = document.getElementById('app') as HTMLElement;
 
 let introDismissed = false;
+let remoteInitError: string | null = null;
 function dismissPorishorIntro(): void {
   if (introDismissed) return;
   const intro = document.getElementById('porishor-intro');
@@ -66,6 +67,31 @@ function navigate(url: string, replace = false): void {
 
 function renderRoute(): void {
   disposeArticleListeners();
+  if (remoteInitError) {
+    appRoot.innerHTML = `
+      <main class="min-h-screen flex items-center justify-center px-5 py-16 bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        <section class="max-w-lg w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-7 text-center shadow-xl">
+          <div class="mx-auto mb-4 w-12 h-12 rounded-full bg-[var(--status-warn-bg)] text-[var(--status-warn)] flex items-center justify-center">!</div>
+          <h1 class="font-editorial text-2xl font-bold mb-2">ডেটা লোড করা যায়নি</h1>
+          <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-5">পরিসরের মূল ডেটাবেস থেকে তথ্য আনা যাচ্ছে না। ভুল বা পুরোনো নমুনা তথ্য দেখানো হচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।</p>
+          <button id="retry-remote-init" type="button" class="inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-semibold">আবার চেষ্টা করুন</button>
+        </section>
+      </main>`;
+    document.getElementById('retry-remote-init')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      button.disabled = true;
+      button.textContent = 'লোড হচ্ছে…';
+      try {
+        await initializeRemoteData();
+        remoteInitError = null;
+      } catch (error) {
+        console.error('Porishor remote data retry failed:', error);
+        remoteInitError = 'ডেটাবেস সংযোগ ব্যর্থ হয়েছে।';
+      }
+      renderRoute();
+    });
+    return;
+  }
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   const params = new URLSearchParams(window.location.search);
 
@@ -237,8 +263,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   await restoreAdminSession();
   try {
     await initializeRemoteData();
+    remoteInitError = null;
   } catch (error) {
     console.error('Porishor remote data initialization failed:', error);
+    remoteInitError = 'ডেটাবেস সংযোগ ব্যর্থ হয়েছে।';
   }
   const db = getDb();
   applyAccent(db.settings.accentPreset);
