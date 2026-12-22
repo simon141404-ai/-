@@ -1878,7 +1878,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       const input = emailForm.querySelector<HTMLInputElement>('#nav-auth-email-input');
       const email = input?.value.trim().toLowerCase() || '';
       const submit = emailForm.querySelector<HTMLButtonElement>('button[type="submit"]');
-      if (!email || !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         refreshAuthUi('সঠিক ইমেইল ঠিকানা লিখুন।');
         return;
       }
@@ -2073,7 +2073,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   footerNewsletterForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const raw = (footerNewsletterEmail?.value || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(raw)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
       if (footerNewsletterStatus) {
         footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
         footerNewsletterStatus.textContent = 'সঠিক ইমেইল ঠিকানা লিখুন।';
