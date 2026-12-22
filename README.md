@@ -1,20 +1,25 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# পরিসর — জানার পরিধি বাড়ুক
 
-# Run and deploy your AI Studio app
+পরিসর একটি নিরপেক্ষ, বিজ্ঞাপনমুক্ত ও পাঠকবান্ধব বাংলা জ্ঞান প্ল্যাটফর্ম।
 
-This contains everything you need to run your app locally.
+## Features
+- Responsive Bengali editorial website
+- Topic filters and live article search
+- Article reader overlay with shareable URL hash
+- Light / dark theme preference
+- Static HTML, CSS and vanilla JavaScript; no build step required
 
-View your app in AI Studio: https://ai.studio/apps/54295ac8-4a68-4a3a-b9ba-92e236fecadb
+## Run locally
+Open index.html in a browser. Google Fonts are loaded from the internet; fallback fonts are used offline.
 
-## Run Locally
+## Publish with GitHub Pages
+1. Open repository Settings → Pages.
+2. Choose Deploy from a branch.
+3. Select branch main and folder /(root), then Save.
 
-**Prerequisites:**  Node.js
+## Add articles
+Edit assets/js/articles.js and add an object to window.PORISOR_ARTICLES. Give every article a unique id. Use categories already shown in the navigation.
 
+## Note
+The included articles are sample editorial content for the website layout. Review and replace them with your own verified material before public publication. This version has no server-side CMS, admin login, subscriber system, or user accounts. The contact address in the footer is a placeholder.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
