@@ -46,7 +46,7 @@ The main gap is not the number of sections. It is editorial depth and proof that
 ## Prioritized improvement backlog
 
 ### P0 — launch quality and correctness
-1. Dynamic XML sitemap for all published article URLs (API and rewrite are implemented; live check found the previous static public/sitemap.xml asset shadowed the rewrite, so a follow-up change removes that asset; verify after the next deployment).
+1. Dynamic XML sitemap for all published article URLs (implemented and live-verified: 37 valid XML URL entries, including 12 published article URLs).
 2. Test admin audio upload, storage permissions, metadata persistence, player playback and RSS enclosure with a real test episode.
 3. Configure a production SMTP provider and test OTP delivery to non-admin addresses; do not advertise reader email sign-in as available until this passes.
 4. Enable Supabase leaked-password protection and review Auth redirect/OTP rate limits.
@@ -83,5 +83,5 @@ Do not clone either competitor. Preserve Porishor’s forest/sage identity, Beng
 - Production deployment metadata currently reports READY for commit `57418a7807cf567476d76d3f3b094965513e020e`.
 - Source inspection confirms the homepage, header/footer, article renderer, writer pages, RSS and static sitemap described above.
 - This audit did not complete a visual cross-browser inspection, real mobile-device interaction test, admin audio upload, reader OTP delivery test, Lighthouse run or WCAG audit.
-- A live production check initially returned the old static 23-URL sitemap and no article URLs. The static asset was then removed in a follow-up fix so the dynamic API rewrite can take effect; verify the new deployment before considering this complete.
+- A live production check first exposed static-file precedence: the old 23-URL sitemap shadowed the API rewrite. The static asset was removed, then the production endpoint was rechecked and returned valid XML with 37 URLs, including all 12 currently published posts.
 - Supabase SMTP and leaked-password protection require configuration/verification in the Supabase project; code deployment alone cannot complete those provider-side tasks.
