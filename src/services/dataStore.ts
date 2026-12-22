@@ -127,7 +127,7 @@ export function subscribeDb(fn: () => void): () => void {
 export function getDb(): AppDatabase {
   if (memoryDb) return memoryDb;
   try {
-    const raw = localStorage.getItem(DB_KEY);
+    const raw = isSupabaseConfigured() ? null : localStorage.getItem(DB_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppDatabase;
       if (parsed && parsed.schemaVersion === SCHEMA_VERSION && Array.isArray(parsed.pillars)) {
@@ -153,7 +153,7 @@ export function getDb(): AppDatabase {
 function saveDb(): void {
   if (!memoryDb) return;
   try {
-    localStorage.setItem(DB_KEY, JSON.stringify(memoryDb));
+    if (!isSupabaseConfigured()) localStorage.setItem(DB_KEY, JSON.stringify(memoryDb));
   } catch {
     // Storage quota exceeded warning handled gracefully by caller if needed
   }
@@ -536,6 +536,12 @@ export function upsertPost(payload: {
   coverImageUrl: string;
   coverAlt: string;
   coverCaption?: string;
+  audioUrl?: string;
+  audioTitle?: string;
+  audioDescription?: string;
+  audioDurationSeconds?: number;
+  audioFileSizeBytes?: number;
+  audioMimeType?: string;
   authorName: string;
   status: 'draft' | 'published';
   isFeatured: boolean;
@@ -566,6 +572,12 @@ export function upsertPost(payload: {
       existing.coverImageUrl = payload.coverImageUrl.trim();
       existing.coverAlt = payload.coverAlt.trim();
       existing.coverCaption = payload.coverCaption?.trim() || '';
+      existing.audioUrl = payload.audioUrl ?? existing.audioUrl ?? '';
+      existing.audioTitle = payload.audioTitle ?? existing.audioTitle ?? '';
+      existing.audioDescription = payload.audioDescription ?? existing.audioDescription ?? '';
+      existing.audioDurationSeconds = payload.audioDurationSeconds ?? existing.audioDurationSeconds ?? 0;
+      existing.audioFileSizeBytes = payload.audioFileSizeBytes ?? existing.audioFileSizeBytes ?? 0;
+      existing.audioMimeType = payload.audioMimeType ?? existing.audioMimeType ?? '';
       existing.authorName = payload.authorName.trim() || 'সম্পাদনা পর্ষদ';
       const wasPublished = existing.status === 'published';
       existing.status = payload.status;
@@ -597,6 +609,12 @@ export function upsertPost(payload: {
     coverImageUrl: payload.coverImageUrl.trim(),
     coverAlt: payload.coverAlt.trim(),
     coverCaption: payload.coverCaption?.trim() || '',
+    audioUrl: payload.audioUrl || '',
+    audioTitle: payload.audioTitle || '',
+    audioDescription: payload.audioDescription || '',
+    audioDurationSeconds: payload.audioDurationSeconds || 0,
+    audioFileSizeBytes: payload.audioFileSizeBytes || 0,
+    audioMimeType: payload.audioMimeType || '',
     authorName: payload.authorName.trim() || 'সম্পাদনা পর্ষদ',
     status: payload.status,
     isFeatured: payload.isFeatured,
