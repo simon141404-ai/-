@@ -108,8 +108,8 @@ export function renderHeader(currentPath: string): string {
         <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
 
         <!-- Zone 2: 5 Concise Single-Line Navigation Links (all direct flex children for exact vertical alignment) -->
-        <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="hidden md:flex items-center gap-6 lg:gap-7 h-full">
-          <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}">মূলপাতা</a>
+        <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="hidden md:flex items-center gap-3 lg:gap-4 h-full">
+          <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}"><span>${icons.home('w-3.5 h-3.5')}</span><span>মূলপাতা</span></a>
 
           <!-- 1. বিশ্ব ও দেশ Dropdown Trigger (opens on hover & click) -->
           <button
@@ -122,7 +122,7 @@ export function renderHeader(currentPath: string): string {
             aria-controls="nav-world-dropdown"
             class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/world'))}"
           >
-            <span>বিশ্ব ও দেশ</span>
+            <span>${icons.globe('w-3.5 h-3.5')}</span><span>বিশ্ব ও দেশ</span>
             <span id="nav-world-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
           </button>
 
@@ -137,16 +137,16 @@ export function renderHeader(currentPath: string): string {
             aria-controls="nav-pillars-dropdown"
             class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/pillar'))}"
           >
-            <span>স্তম্ভসমূহ</span>
+            <span>${icons.bookOpen('w-3.5 h-3.5')}</span><span>স্তম্ভসমূহ</span>
             <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
           </button>
 
-          <a href="/listen" data-link data-nav-item class="inline-flex items-center h-10 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">শুনুন</a>
-          <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} max-lg:hidden">আর্কাইভ</a>
-          <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden">লেখক</a>
-          <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden">পাঠ-তালিকা</a>
+          <a href="/listen" data-link data-nav-item class="inline-flex items-center h-10 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"><span>${icons.headphones('w-3.5 h-3.5')}</span><span>শুনুন</span></a>
+          <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} max-lg:hidden"><span>${icons.archive('w-3.5 h-3.5')}</span><span>আর্কাইভ</span></a>
+          <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden"><span>${icons.users('w-3.5 h-3.5')}</span><span>লেখক</span></a>
+          <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden"><span>${icons.layers('w-3.5 h-3.5')}</span><span>পাঠ-তালিকা</span></a>
           <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))}">সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
-          <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))}">যোগাযোগ</a>
+          <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))}"><span>${icons.mail('w-3.5 h-3.5')}</span><span>যোগাযোগ</span></a>
         </nav>
 
         <!-- Expandable Pill Search Bar (replaces Zone 2 smoothly on desktop, overlays cleanly on mobile) -->
