@@ -46,6 +46,12 @@ export interface Post {
   coverImageUrl: string;
   coverAlt: string;
   coverCaption?: string;
+  audioUrl?: string;
+  audioTitle?: string;
+  audioDescription?: string;
+  audioDurationSeconds?: number;
+  audioFileSizeBytes?: number;
+  audioMimeType?: string;
   authorName: string;
   status: PostStatus;
   isFeatured: boolean;
