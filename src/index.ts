@@ -20,6 +20,7 @@ import {
   renderArticlePage,
 } from './pages/article';
 import { bindSavedPageEvents, renderSavedPage } from './pages/saved';
+import { renderArchivesPage } from './pages/archives';
 import { renderListDetailPage, renderListsIndexPage } from './pages/lists';
 import { renderWriterPage, renderWritersPage } from './pages/writers';
 import {
@@ -107,6 +108,8 @@ function renderRoute(): void {
   } else if (pathname.startsWith('/writer/')) {
     const name = decodeURIComponent(pathname.slice('/writer/'.length));
     contentHtml = renderWriterPage(name, params);
+  } else if (pathname === '/archives') {
+    contentHtml = renderArchivesPage(params);
   } else if (pathname === '/saved') {
     contentHtml = renderSavedPage();
     afterMount = () => bindSavedPageEvents(renderRoute);

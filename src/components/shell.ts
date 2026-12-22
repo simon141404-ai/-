@@ -142,6 +142,7 @@ export function renderHeader(currentPath: string): string {
           </button>
 
           <a href="/listen" data-link data-nav-item class="inline-flex items-center h-10 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">শুনুন</a>
+          <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} max-lg:hidden">আর্কাইভ</a>
           <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden">লেখক</a>
           <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden">পাঠ-তালিকা</a>
           <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))}">সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
@@ -1027,6 +1028,7 @@ export function renderFooter(): string {
               <li><a href="/writers" data-link class="hover:text-[var(--accent-text)]">লেখক ও অবদানকারী</a></li>
               <li><a href="/search" data-link class="hover:text-[var(--accent-text)]">প্রবন্ধ অনুসন্ধান</a></li>
               <li><a href="/saved" data-link class="hover:text-[var(--accent-text)]">সংরক্ষিত তালিকা</a></li>
+              <li><a href="/archives" data-link class="hover:text-[var(--accent-text)]">প্রবন্ধ আর্কাইভ</a></li>
             </ul>
           </div>
 
