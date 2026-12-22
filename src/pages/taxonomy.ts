@@ -313,6 +313,30 @@ function getBanglaMonogram(text: string): string {
   return Array.from(cleaned)[0] || 'প';
 }
 
+function renderOtherCategoriesSidebar(currentPillarId?: string): string {
+  const allPillars = getActivePillars();
+  const otherPillars = allPillars.filter((pillar) => pillar.id !== currentPillarId);
+  return `
+    <aside class="other-categories-sidebar lg:col-span-4 xl:col-span-3 min-w-0 lg:sticky lg:top-24">
+      <section class="other-categories-widget">
+        <div class="widget-header">
+          <h2 class="widget-title">অন্যান্য বিভাগ</h2>
+          <a href="/pillars" data-link class="widget-all-link">সবগুলো ${toBnDigits(allPillars.length)}</a>
+        </div>
+        <ul class="category-list">
+          ${otherPillars.map((pillar) => `
+            <li class="category-item">
+              <a href="/pillar/${escapeHtml(pillar.slug)}" data-link aria-label="${escapeHtml(pillar.nameBn)} বিভাগ">
+                <span class="monogram-circle" aria-hidden="true">${escapeHtml(getBanglaMonogram(pillar.nameBn))}</span>
+                <span class="category-name">${escapeHtml(pillar.nameBn)}</span>
+              </a>
+            </li>
+          `).join('')}
+        </ul>
+      </section>
+    </aside>
+  `;
+}
 function renderCategoryFeaturedCard(
   post: ReturnType<typeof getPublishedPosts>[number],
   label: string,
@@ -419,8 +443,8 @@ function getCategoryPaginationSlice<T>(items: T[], rawPage: number): {
   featured: T | null;
   gridItems: T[];
 } {
-  // Page 1 shows 1 featured + up to 6 grid items (7 total). Pages 2+ show 6 grid items each.
-  const totalPages = items.length <= 7 ? 1 : 1 + Math.ceil((items.length - 7) / 6);
+  const pageSize = 12;
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const page = Math.max(1, Math.min(totalPages, Number.isFinite(rawPage) ? Math.floor(rawPage) : 1));
   if (items.length === 0) {
     return { page: 1, totalPages: 1, featured: null, gridItems: [] };
@@ -430,18 +454,17 @@ function getCategoryPaginationSlice<T>(items: T[], rawPage: number): {
       page: 1,
       totalPages,
       featured: items[0],
-      gridItems: items.slice(1, 7),
+      gridItems: items.slice(1, pageSize),
     };
   }
-  const start = 7 + (page - 2) * 6;
+  const start = (page - 1) * pageSize;
   return {
     page,
     totalPages,
     featured: null,
-    gridItems: items.slice(start, start + 6),
+    gridItems: items.slice(start, start + pageSize),
   };
 }
-
 function renderPaginationBar(basePath: string, page: number, totalPages: number): string {
   const pageHref = (n: number) => (n <= 1 ? basePath : `${basePath}?page=${n}`);
   const hasPrev = page > 1;
@@ -500,6 +523,8 @@ export function renderPillarPage(slug: string, params?: URLSearchParams): string
 
   return `
     <div class="page-enter max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+      <div class="category-page-layout grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-start">
+        <main class="category-page-main lg:col-span-8 xl:col-span-9 min-w-0">
       <nav aria-label="অবস্থান নির্দেশক" class="text-xs text-[var(--text-muted)] mb-6 flex flex-wrap items-center gap-2">
         <a href="/search" data-link class="hover:text-[var(--accent-text)]">সব লেখা</a>
         <span aria-hidden="true">/</span>
@@ -515,6 +540,7 @@ export function renderPillarPage(slug: string, params?: URLSearchParams): string
           <span>${escapeHtml(pillar.nameEn)}</span>
           <span aria-hidden="true">·</span>
           <span>${toBnDigits(posts.length)}টি লেখা · পৃষ্ঠা ${toBnDigits(page)} / ${toBnDigits(totalPages)}</span>
+          <span class="text-[var(--text-muted)]">(${posts.length} pieces · Page ${page} of ${totalPages})</span>
         </div>
         <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-[var(--text-primary)] mb-3 leading-tight">
           ${escapeHtml(pillar.nameBn)}
@@ -576,11 +602,13 @@ export function renderPillarPage(slug: string, params?: URLSearchParams): string
         </details>`
           : ''
       }
+      </main>
+      ${renderOtherCategoriesSidebar(pillar.id)}
+      </div>
     </div>
   `;
 }
 
-/** Single Topic Page (/topic/:slug) */
 export function renderTopicPage(slug: string, params?: URLSearchParams): string {
   const { settings } = getDb();
   const topic = getTopicBySlug(slug);
@@ -604,6 +632,8 @@ export function renderTopicPage(slug: string, params?: URLSearchParams): string 
 
   return `
     <div class="page-enter max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+      <div class="category-page-layout grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-start">
+        <main class="category-page-main lg:col-span-8 xl:col-span-9 min-w-0">
       <nav aria-label="অবস্থান নির্দেশক" class="text-xs text-[var(--text-muted)] mb-6 flex flex-wrap items-center gap-2">
         <a href="/search" data-link class="hover:text-[var(--accent-text)]">সব লেখা</a>
         <span aria-hidden="true">/</span>
@@ -622,6 +652,7 @@ export function renderTopicPage(slug: string, params?: URLSearchParams): string 
           <span>${escapeHtml(topic.nameEn)}</span>
           <span aria-hidden="true">·</span>
           <span>${toBnDigits(posts.length)}টি লেখা · পৃষ্ঠা ${toBnDigits(page)} / ${toBnDigits(totalPages)}</span>
+          <span class="text-[var(--text-muted)]">(${posts.length} pieces · Page ${page} of ${totalPages})</span>
         </div>
         <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-[var(--text-primary)] mb-3 leading-tight">
           ${escapeHtml(topic.nameBn)}
@@ -650,6 +681,9 @@ export function renderTopicPage(slug: string, params?: URLSearchParams): string 
                 : `<a href="/" data-link class="inline-flex px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium">মূলপাতায় ফিরে যান</a>`,
             )
       }
+      </main>
+      ${renderOtherCategoriesSidebar(pillar?.id)}
+      </div>
     </div>
   `;
 }
