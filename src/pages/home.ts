@@ -59,9 +59,9 @@ export function renderHomePage(): string {
   return `
     <div class="page-enter">
       <!-- 1. Editorial Hero & Lead Story (Balanced 2-Column Split) -->
-      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 lg:pt-12 lg:pb-16 border-b border-[var(--border-hairline)]">
+      <section class="porishor-home-hero max-w-7xl mx-auto mt-6 px-4 sm:px-6 lg:px-8 pt-8 pb-12 lg:pt-12 lg:pb-16">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div class="lg:col-span-5 flex flex-col justify-between py-1">
+          <div class="porishor-hero-copy lg:col-span-5 flex flex-col justify-between py-1">
             <div>
               ${settings.siteTagline ? `<p class="text-xs font-medium text-[var(--accent-text)] mb-4">${escapeHtml(settings.siteTagline)}</p>` : ''}
               <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-bold leading-[1.24] text-[var(--text-primary)] mb-5">
