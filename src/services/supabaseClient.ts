@@ -122,7 +122,7 @@ export async function sendReaderEmailOtp(email: string): Promise<void> {
 export async function verifyReaderEmailOtp(email: string, token: string): Promise<SupabaseSession> {
   const response = await supabaseRequest<SupabaseSession>('/auth/v1/verify', {
     method: 'POST',
-    body: JSON.stringify({ email: email.trim().toLowerCase(), token: token.replace(/\\D/g, ''), type: 'email' }),
+    body: JSON.stringify({ email: email.trim().toLowerCase(), token: token.replace(/\D/g, ''), type: 'email' }),
   });
   const session = normalizeSession(response);
   saveSupabaseSession(session);
