@@ -19,3 +19,5 @@
 - Improve mobile navigation keyboard accessibility: trap Tab focus inside the open drawer and restore focus to the menu trigger when Escape closes it.
 - Clarify that the mobile drawer’s “সম্পাদক প্যানেল” link is intentional and the unauthenticated admin route redirects to the login form.
 - Record direct browser inspections of Hoytoba, Chintaporadh and Porishor, including homepage, article, collection, writer, footer and audio differences.
+
+- Wrap mobile drawer close event handlers to satisfy TypeScript event-listener signatures.
