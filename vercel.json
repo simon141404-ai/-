@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/audio-rss.xml", "destination": "/api/audio-rss.xml" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
