@@ -1981,14 +1981,41 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     if (!inSearch) closeExpandSearch();
   };
   const onDocKey = (e: KeyboardEvent) => {
+    const mobileDrawer = document.getElementById('mobile-drawer');
+    const drawerOpen = Boolean(mobileDrawer && !mobileDrawer.classList.contains('hidden'));
+
     if (e.key === 'Escape') {
       closeEverything();
-      const mobileDrawer = document.getElementById('mobile-drawer');
-      if (mobileDrawer && !mobileDrawer.classList.contains('hidden')) {
+      if (drawerOpen && mobileDrawer) {
         mobileDrawer.classList.add('hidden');
         mobileDrawer.setAttribute('aria-hidden', 'true');
         document.getElementById('mobile-menu-open')?.setAttribute('aria-expanded', 'false');
         document.body.classList.remove('overflow-hidden');
+        document.getElementById('mobile-menu-open')?.focus();
+      }
+      return;
+    }
+
+    // Keep keyboard focus inside the modal navigation drawer while it is open.
+    if (e.key === 'Tab' && drawerOpen && mobileDrawer) {
+      const focusable = Array.from(
+        mobileDrawer.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        mobileDrawer.querySelector<HTMLElement>('aside[role="dialog"]')?.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     }
   };
