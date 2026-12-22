@@ -1,25 +1,56 @@
-# পরিসর — জানার পরিধি বাড়ুক
+# পরিসর — বাংলা জ্ঞান ও পাঠের প্ল্যাটফর্ম
 
-পরিসর একটি নিরপেক্ষ, বিজ্ঞাপনমুক্ত ও পাঠকবান্ধব বাংলা জ্ঞান প্ল্যাটফর্ম।
+পরিসর একটি বাংলা জ্ঞান ও প্রবন্ধ প্ল্যাটফর্ম। এতে শিক্ষা, সংবাদ ও বিশ্লেষণ, সমাজ, পরিবেশ, বিজ্ঞান ও প্রযুক্তি, স্বাস্থ্য, অর্থনীতি, ইতিহাস ও সংস্কৃতি-সহ ১২টি জ্ঞানস্তম্ভ এবং ১৪০টি বিষয় রয়েছে।
 
 ## Features
-- Responsive Bengali editorial website
-- Topic filters and live article search
-- Article reader overlay with shareable URL hash
-- Light / dark theme preference
-- Static HTML, CSS and vanilla JavaScript; no build step required
+- বাংলা editorial homepage, featured writing এবং latest/popular articles
+- ১২টি pillar page ও ১৪০টি topic taxonomy
+- Search, topic filters, article pages, table of contents and reading progress
+- Save-for-later bookmarks and reading lists
+- Reader themes, font size, typography and reading preferences
+- About, contact, editorial policy, privacy and terms pages
+- Admin login, dashboard, article editor, taxonomy manager and media tools
+- Optional Supabase PostgreSQL schema and seed data with Row Level Security
 
 ## Run locally
-Open index.html in a browser. Google Fonts are loaded from the internet; fallback fonts are used offline.
 
-## Publish with GitHub Pages
-1. Open repository Settings → Pages.
-2. Choose Deploy from a branch.
-3. Select branch main and folder /(root), then Save.
+Prerequisites: Node.js (or Bun).
 
-## Add articles
-Edit assets/js/articles.js and add an object to window.PORISOR_ARTICLES. Give every article a unique id. Use categories already shown in the navigation.
+    cp .env.example .env
+    npm install
+    npm run dev
 
-## Note
-The included articles are sample editorial content for the website layout. Review and replace them with your own verified material before public publication. This version has no server-side CMS, admin login, subscriber system, or user accounts. The contact address in the footer is a placeholder.
+The application runs on the Vite development server (port 3000 by default).
 
+## Verify the production build
+
+    npm run lint
+    npm run build
+    npm run preview
+
+The production output is written to the dist directory.
+
+## Supabase setup
+
+See DEPLOYMENT.md. It explains the required public environment variables, the PostgreSQL migration and seed data, Storage bucket, admin-user provisioning, and deployment steps.
+
+Never expose SUPABASE_SERVICE_ROLE_KEY in a browser bundle or in a variable prefixed with VITE_. Use Supabase Auth and Row Level Security for production authorization. The local preview admin credentials in the source are demo-only and must not be used as production credentials.
+
+## Project structure
+
+- src/pages/ — homepage, article, taxonomy, search, saved, admin and static pages
+- src/components/ — shared navigation, UI and icons
+- src/services/ — data store, reader preferences, presence and authentication helpers
+- src/data/ — pillars, topics, sample posts and world datasets
+- src/assets/images/ — editorial image assets
+- src/utils/ — formatting and RSS helpers
+- supabase/ — database migration and seed scripts
+- public/ — static SEO and metadata files
+
+## Content and production checklist
+
+- Review sample posts and citations before publication.
+- Set the production domain in public/robots.txt and public/sitemap.xml.
+- Configure Supabase environment variables and run the migration/seed steps before enabling the production CMS.
+- Replace local demo authentication with Supabase Auth for production.
+- Configure a hosting provider's SPA fallback so direct links such as /post/example load the application entry point.
