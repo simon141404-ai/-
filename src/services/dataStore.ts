@@ -417,6 +417,12 @@ export interface SearchQuery {
   q?: string;
   pillarSlug?: string;
   topicSlug?: string;
+  author?: string;
+  audioOnly?: boolean;
+  minRead?: number;
+  maxRead?: number;
+  from?: string;
+  to?: string;
   sort?: 'latest' | 'popular';
 }
 
@@ -444,6 +450,16 @@ export function searchPublishedPosts(query: SearchQuery): Post[] {
       return [];
     }
   }
+
+  if (query.author?.trim()) {
+    const author = normalizeBn(query.author.trim());
+    results = results.filter((post) => normalizeBn(post.authorName).includes(author));
+  }
+  if (query.audioOnly) results = results.filter((post) => Boolean(post.audioUrl));
+  if (typeof query.minRead === 'number' && Number.isFinite(query.minRead)) results = results.filter((post) => post.readingMinutes >= query.minRead!);
+  if (typeof query.maxRead === 'number' && Number.isFinite(query.maxRead)) results = results.filter((post) => post.readingMinutes <= query.maxRead!);
+  if (query.from) results = results.filter((post) => post.publishedAt.slice(0, 10) >= query.from!);
+  if (query.to) results = results.filter((post) => post.publishedAt.slice(0, 10) <= query.to!);
 
   if (tokens.length > 0) {
     const pillarMap = new Map(db.pillars.map((p) => [p.id, p]));
