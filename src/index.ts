@@ -41,6 +41,18 @@ import {
 
 const appRoot = document.getElementById('app') as HTMLElement;
 
+let introDismissed = false;
+function dismissPorishorIntro(): void {
+  if (introDismissed) return;
+  const intro = document.getElementById('porishor-intro');
+  if (!intro) return;
+  introDismissed = true;
+  intro.classList.add('is-leaving');
+  window.setTimeout(() => intro.remove(), 460);
+}
+window.setTimeout(dismissPorishorIntro, 3600);
+
+
 function navigate(url: string, replace = false): void {
   if (replace) {
     window.history.replaceState({}, '', url);
@@ -138,6 +150,8 @@ function renderRoute(): void {
       ${renderFooter()}
     </div>
   `;
+
+  dismissPorishorIntro();
 
   bindShellEvents(() => {
     const next = syncThemeToggleToReaderPrefs();
