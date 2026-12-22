@@ -3,7 +3,7 @@ import { applyReaderPrefs, syncThemeToggleToReaderPrefs } from './services/reade
 import { isAdminAuthenticated, restoreAdminSession } from './services/authService';
 import { bindShellEvents, renderFooter, renderHeader } from './components/shell';
 import { showToast } from './components/ui';
-import { completeGoogleReaderSignIn } from './services/googleReaderAuth';
+import { completeGoogleReaderSignIn, restoreGoogleReaderSession } from './services/googleReaderAuth';
 import { renderListenPage, bindListenPageEvents } from './pages/listen';
 import { bindHomePageEvents, renderHomePage } from './pages/home';
 import { bindWorldPageEvents, renderWorldPage } from './pages/world';
@@ -215,6 +215,7 @@ window.addEventListener('popstate', () => renderRoute());
 
 document.addEventListener('DOMContentLoaded', async () => {
   await completeGoogleReaderSignIn().catch((error) => console.error('Google sign-in callback failed:', error));
+  await restoreGoogleReaderSession();
   // Restore a Supabase Auth session first so RLS-aware CMS data can be loaded.
   await restoreAdminSession();
   try {
