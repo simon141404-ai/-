@@ -428,7 +428,7 @@ export function renderHeader(currentPath: string): string {
             </button>
           </div>
           <nav class="mt-5 flex flex-col gap-1" aria-label="মোবাইল নেভিগেশন">
-            <a href="/" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">মূলপাতা</a>
+            <a href="/" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.home('w-4 h-4 text-[var(--text-muted)]')}<span>মূলপাতা</span></a>
 
             <!-- Mobile 1: বিশ্ব ও দেশ Dropdown -->
             <div class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/40 my-1">
@@ -438,7 +438,7 @@ export function renderHeader(currentPath: string): string {
                 aria-expanded="false"
                 class="w-full px-3 py-2.5 flex items-center justify-between text-base font-medium text-[var(--text-primary)] cursor-pointer"
               >
-                <span>বিশ্ব ও দেশ</span>
+                <span class="flex items-center gap-3">${icons.globe('w-4 h-4 text-[var(--text-muted)]')}<span>বিশ্ব ও দেশ</span></span>
                 <span id="mobile-world-chevron" class="transition-transform duration-200">${icons.chevronDown('w-4 h-4 text-[var(--text-muted)]')}</span>
               </button>
               <div id="mobile-world-list" class="hidden px-2 pb-2 space-y-1 border-t border-[var(--border-hairline)] pt-2">
@@ -503,7 +503,7 @@ export function renderHeader(currentPath: string): string {
                 aria-expanded="false"
                 class="w-full px-3 py-2.5 flex items-center justify-between text-base font-medium text-[var(--text-primary)] cursor-pointer"
               >
-                <span>স্তম্ভসমূহ</span>
+                <span class="flex items-center gap-3">${icons.bookOpen('w-4 h-4 text-[var(--text-muted)]')}<span>স্তম্ভসমূহ</span></span>
                 <span id="mobile-pillars-chevron" class="transition-transform duration-200">${icons.chevronDown('w-4 h-4 text-[var(--text-muted)]')}</span>
               </button>
               <div id="mobile-pillars-list" class="hidden px-2 pb-2 space-y-1 border-t border-[var(--border-hairline)] pt-2">
@@ -538,12 +538,15 @@ export function renderHeader(currentPath: string): string {
               </div>
             </div>
 
-            <a href="/search" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">অনুসন্ধান</a>
-            <a href="/writers" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">লেখক ও অবদানকারী</a>
-            <a href="/collections" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">পাঠ-তালিকা ও সিরিজ</a>
-            <a href="/saved" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">সংরক্ষিত প্রবন্ধ (${toBnDigits(bookmarkCount)})</a>
-            <a href="/about" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">আমাদের সম্পর্কে</a>
-            <a href="/contact" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">যোগাযোগ ও মতামত</a>
+            <a href="/listen" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.headphones('w-4 h-4 text-[var(--text-muted)]')}<span>অডিও পাঠাগার</span></a>
+            <a href="/archives" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.archive('w-4 h-4 text-[var(--text-muted)]')}<span>প্রবন্ধ আর্কাইভ</span></a>
+            <a href="/pillars" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.bookOpen('w-4 h-4 text-[var(--text-muted)]')}<span>সব জ্ঞানস্তম্ভ</span></a>
+            <a href="/search" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.search('w-4 h-4 text-[var(--text-muted)]')}<span>অনুসন্ধান</span></a>
+            <a href="/writers" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.users('w-4 h-4 text-[var(--text-muted)]')}<span>লেখক ও অবদানকারী</span></a>
+            <a href="/collections" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.layers('w-4 h-4 text-[var(--text-muted)]')}<span>পাঠ-তালিকা ও সিরিজ</span></a>
+            <a href="/saved" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.bookmark('w-4 h-4 text-[var(--text-muted)]')}<span>সংরক্ষিত প্রবন্ধ (${toBnDigits(bookmarkCount)})</span></a>
+            <a href="/about" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.info('w-4 h-4 text-[var(--text-muted)]')}<span>আমাদের সম্পর্কে</span></a>
+            <a href="/contact" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.mail('w-4 h-4 text-[var(--text-muted)]')}<span>যোগাযোগ ও মতামত</span></a>
           </nav>
         </div>
         <div class="pt-5 mt-5 border-t border-[var(--border-hairline)] flex flex-col gap-3">
