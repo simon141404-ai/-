@@ -34,6 +34,20 @@ import {
   verifyPendingOtp,
 } from '../services/readerPrefs';
 
+
+function renderBrandLogo(extraClass = ''): string {
+  return `
+    <span class="porishor-brand ${extraClass}">
+      <svg class="porishor-brand-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <path d="M5 14.5c7.4-4.1 13.9-3.6 19 1.5 5.1-5.1 11.6-5.6 19-1.5v20c-7.4-4.1-13.9-3.6-19 1.5-5.1-5.1-11.6-5.6-19-1.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M24 16v20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <path d="M24 13c-1-5 1-8 5-10 1 5-1 8-5 10zm1 2c3-5 7-6 11-5-2 5-6 7-11 5z" fill="#6d9d5c"/>
+        <path d="M8 39c5-2 10-1 16 2 6-3 11-4 16-2" fill="none" stroke="#6d9d5c" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="porishor-brand-name">${escapeHtml(getDb().settings.siteName || 'পরিসর')}</span>
+    </span>`;
+}
+
 /** Convert ISO 3166-1 alpha-2 code to Unicode flag emoji (fallback globe for Antarctica/non-alpha) */
 function isoToFlag(iso: string): string {
   const code = (iso || '').toUpperCase();
@@ -95,9 +109,7 @@ export function renderHeader(currentPath: string): string {
     <header class="sticky top-0 z-40 liquid-navbar">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8 relative">
         <!-- Zone 1: Single-line Brand Wordmark -->
-        <a href="/" data-link class="font-editorial text-2xl font-bold leading-none text-[var(--text-primary)] whitespace-nowrap shrink-0">
-          ${escapeHtml(settings.siteName)}
-        </a>
+        <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
 
         <!-- Zone 2: 5 Concise Single-Line Navigation Links (all direct flex children for exact vertical alignment) -->
         <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="hidden md:flex items-center gap-6 lg:gap-7 h-full">
@@ -413,7 +425,7 @@ export function renderHeader(currentPath: string): string {
       <aside class="absolute right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-[var(--bg-canvas)] border-l border-[var(--border-hairline)] p-6 flex flex-col justify-between shadow-xl overflow-y-auto subtle-scroll">
         <div>
           <div class="flex items-center justify-between pb-5 border-b border-[var(--border-hairline)]">
-            <span class="font-editorial text-xl font-bold">${escapeHtml(settings.siteName)}</span>
+            ${renderBrandLogo("porishor-brand-mobile")}
             <button type="button" id="mobile-menu-close" aria-label="মেনু বন্ধ করুন" class="p-2 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer">
               ${icons.x('w-5 h-5')}
             </button>
@@ -969,9 +981,7 @@ export function renderFooter(): string {
         <div class="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[var(--border-hairline)]">
           <!-- Column 1: পরিচিতি + ডিসক্লেইমার + সাপ্তাহিক জ্ঞানপত্র -->
           <div class="md:col-span-4">
-            <a href="/" data-link class="font-editorial text-2xl font-bold text-[var(--text-primary)]">
-              ${escapeHtml(settings.siteName)}
-            </a>
+            <a href="/" data-link aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-footer")}</a>
             <p class="mt-3 text-sm text-[var(--text-secondary)] max-w-sm leading-relaxed">
               ${escapeHtml(settings.footerNote)}
             </p>
