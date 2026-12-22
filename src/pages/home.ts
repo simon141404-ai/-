@@ -38,7 +38,7 @@ export function renderHomePage(): string {
   );
 
   updateDocumentMeta({
-    title: `${settings.siteName} — ${settings.siteTagline}`,
+    title: settings.siteName,
     description: settings.heroSubtitle,
     robots: 'index, follow',
     ogType: 'website',
@@ -60,9 +60,7 @@ export function renderHomePage(): string {
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           <div class="lg:col-span-5 flex flex-col justify-between py-1">
             <div>
-              <p class="text-xs font-medium text-[var(--accent-text)] mb-4">
-                ${escapeHtml(settings.siteTagline)}
-              </p>
+              ${settings.siteTagline ? `<p class="text-xs font-medium text-[var(--accent-text)] mb-4">${escapeHtml(settings.siteTagline)}</p>` : ''}
               <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-bold leading-[1.24] text-[var(--text-primary)] mb-5">
                 ${escapeHtml(settings.heroHeadline)}
               </h1>
