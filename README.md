@@ -9,7 +9,7 @@
 - Save-for-later bookmarks and reading lists
 - Reader themes, font size, typography and reading preferences
 - About, contact, editorial policy, privacy and terms pages
-- Admin login, dashboard, article editor, taxonomy manager and media tools
+- Development-only admin dashboard/editor preview; production admin authentication requires Supabase Auth integration
 - Optional Supabase PostgreSQL schema and seed data with Row Level Security
 
 ## Run locally
@@ -17,16 +17,16 @@
 Prerequisites: Node.js (or Bun).
 
     cp .env.example .env
-    npm install
-    npm run dev
+    bun install --frozen-lockfile
+    bun run dev
 
 The application runs on the Vite development server (port 3000 by default).
 
 ## Verify the production build
 
-    npm run lint
-    npm run build
-    npm run preview
+    bun run lint
+    bun run build
+    bun run preview
 
 The production output is written to the dist directory.
 
@@ -34,7 +34,7 @@ The production output is written to the dist directory.
 
 See DEPLOYMENT.md. It explains the required public environment variables, the PostgreSQL migration and seed data, Storage bucket, admin-user provisioning, and deployment steps.
 
-Never expose SUPABASE_SERVICE_ROLE_KEY in a browser bundle or in a variable prefixed with VITE_. Use Supabase Auth and Row Level Security for production authorization. The local preview admin credentials in the source are demo-only and must not be used as production credentials.
+Never expose SUPABASE_SERVICE_ROLE_KEY in a browser bundle or in a variable prefixed with VITE_. The current data store uses browser localStorage and is not yet connected to Supabase. The database migration and seed are prepared, but production persistence, Supabase Auth, Storage and RLS enforcement still need application integration. The local preview admin login works only in the Vite development server; it is deliberately disabled in production builds.
 
 ## Project structure
 
