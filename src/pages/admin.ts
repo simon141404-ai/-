@@ -32,6 +32,7 @@ import {
   logoutAdmin,
 } from '../services/authService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
+import { uploadPodcastAudio } from '../services/remoteStore';
 import { icons } from '../components/icons';
 import { showToast } from '../components/ui';
 import {
@@ -486,6 +487,19 @@ function renderEditorTab(): string {
         <input id="ed-cover-caption" type="text" value="${escapeHtml(existing?.coverCaption || '')}" placeholder="ছবির ক্যাপশন (ঐচ্ছিক)" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
       </div>
 
+
+      <section class="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/60 space-y-3">
+        <h3 class="text-sm font-semibold">পডকাস্ট অডিও (ঐচ্ছিক)</h3>
+        <p class="text-xs text-[var(--text-muted)]">MP3 / M4A / AAC / OGG / WAV / WebM · সর্বোচ্চ ২০০ MB</p>
+        <label class="inline-flex px-4 py-2 rounded-lg border text-sm cursor-pointer">অডিও ফাইল আপলোড<input type="file" id="ed-audio-file" accept="audio/*" class="hidden" /></label>
+        <p id="ed-audio-status" class="text-xs text-[var(--text-muted)]">${existing?.audioUrl ? 'অডিও যুক্ত আছে।' : 'এখনো অডিও আপলোড করা হয়নি।'}</p>
+        <input id="ed-audio-url" type="hidden" value="${escapeHtml(existing?.audioUrl || '')}" />
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <input id="ed-audio-title" value="${escapeHtml(existing?.audioTitle || existing?.title || '')}" placeholder="অডিওর শিরোনাম" class="h-10 px-3 rounded-lg border bg-[var(--bg-reading)] text-sm" />
+          <input id="ed-audio-duration" type="number" min="0" value="${existing?.audioDurationSeconds || ''}" placeholder="সময় (সেকেন্ড)" class="h-10 px-3 rounded-lg border bg-[var(--bg-reading)] text-sm" />
+        </div>
+        <textarea id="ed-audio-description" rows="2" placeholder="পডকাস্ট পর্বের বিবরণ">${escapeHtml(existing?.audioDescription || existing?.summary || '')}</textarea>
+      </section>
       <!-- Body Editor with Formatting Toolbar + Sanitized Preview -->
       <div>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -972,6 +986,26 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     }
   });
 
+
+  const audioFile = document.getElementById('ed-audio-file') as HTMLInputElement | null;
+  audioFile?.addEventListener('change', async () => {
+    const file = audioFile.files?.[0]; if (!file) return;
+    const idInput = document.getElementById('ed-id') as HTMLInputElement;
+    const status = document.getElementById('ed-audio-status');
+    try {
+      if (status) status.textContent = 'অডিও আপলোড হচ্ছে…';
+      if (!idInput.value) idInput.value = crypto.randomUUID();
+      const uploaded = await uploadPodcastAudio(file, idInput.value);
+      (document.getElementById('ed-audio-url') as HTMLInputElement).value = uploaded.url;
+      const title = document.getElementById('ed-audio-title') as HTMLInputElement;
+      if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '');
+      const audio = document.createElement('audio'); audio.preload = 'metadata'; audio.src = URL.createObjectURL(file);
+      audio.onloadedmetadata = () => { (document.getElementById('ed-audio-duration') as HTMLInputElement).value = String(Math.round(audio.duration)); URL.revokeObjectURL(audio.src); };
+      if (status) status.textContent = 'অডিও আপলোড হয়েছে। এবার প্রবন্ধ সংরক্ষণ করুন।';
+      showToast('অডিও আপলোড সম্পন্ন।', 'success');
+    } catch (err) { if (status) status.textContent = err instanceof Error ? err.message : 'আপলোড ব্যর্থ'; showToast(err instanceof Error ? err.message : 'আপলোড ব্যর্থ', 'error'); }
+  });
+
   const edBody = document.getElementById('ed-body') as HTMLTextAreaElement | null;
   const edPreview = document.getElementById('ed-preview-box');
 
@@ -1033,6 +1067,12 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       coverImageUrl: (document.getElementById('ed-cover-url') as HTMLInputElement).value,
       coverAlt: (document.getElementById('ed-cover-alt') as HTMLInputElement).value,
       coverCaption: (document.getElementById('ed-cover-caption') as HTMLInputElement).value,
+      audioUrl: (document.getElementById('ed-audio-url') as HTMLInputElement).value,
+      audioTitle: (document.getElementById('ed-audio-title') as HTMLInputElement).value,
+      audioDescription: (document.getElementById('ed-audio-description') as HTMLTextAreaElement).value,
+      audioDurationSeconds: Number((document.getElementById('ed-audio-duration') as HTMLInputElement).value) || 0,
+      audioFileSizeBytes: Number((document.getElementById('ed-audio-file') as HTMLInputElement).files?.[0]?.size || 0),
+      audioMimeType: (document.getElementById('ed-audio-file') as HTMLInputElement).files?.[0]?.type || '',
       authorName: (document.getElementById('ed-author') as HTMLInputElement).value,
       status: (document.getElementById('ed-status') as HTMLSelectElement).value as 'draft' | 'published',
       isFeatured: (document.getElementById('ed-featured') as HTMLInputElement).checked,

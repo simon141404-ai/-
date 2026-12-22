@@ -87,6 +87,12 @@ function mapPost(row: Row, mediaById: Map<string, MediaItem>, viewsByPost: Map<s
     coverImageUrl: cover?.dataUrl || '',
     coverAlt: row.cover_alt || cover?.altText || '',
     coverCaption: row.cover_caption || '',
+    audioUrl: row.audio_url || '',
+    audioTitle: row.audio_title || '',
+    audioDescription: row.audio_description || '',
+    audioDurationSeconds: Number(row.audio_duration_seconds || 0),
+    audioFileSizeBytes: Number(row.audio_file_size_bytes || 0),
+    audioMimeType: row.audio_mime_type || '',
     authorName: row.author_name || 'সম্পাদনা পর্ষদ',
     status: row.status === 'published' ? 'published' : 'draft',
     isFeatured: Boolean(row.is_featured),
@@ -131,7 +137,7 @@ export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatab
   const [pillarRows, topicRows, postRows, mediaRows, viewRows, settingsRows, messageRows, newsletterRows] = await Promise.all([
     fetchRows('pillars', 'select=id,slug,name_en,name_bn,description,sort_order,is_active&order=sort_order.asc', token),
     fetchRows('topics', 'select=id,pillar_id,slug,name_en,name_bn,description,is_active&order=slug.asc', token),
-    fetchRows('posts', 'select=id,slug,title,summary,body_html,pillar_id,topic_id,cover_image_id,cover_alt,cover_caption,author_name,status,is_featured,featured_order,word_count,reading_minutes,published_at,updated_at,created_at&order=published_at.desc.nullslast', token),
+    fetchRows('posts', 'select=id,slug,title,summary,body_html,pillar_id,topic_id,cover_image_id,cover_alt,cover_caption,audio_url,audio_title,audio_description,audio_duration_seconds,audio_file_size_bytes,audio_mime_type,author_name,status,is_featured,featured_order,word_count,reading_minutes,published_at,updated_at,created_at&order=published_at.desc.nullslast', token),
     fetchRows('media', 'select=id,storage_path,public_url,alt_text,width,height,mime_type,file_size_bytes,created_at&order=created_at.desc', token),
     fetchRows('post_views', 'select=post_id,view_day,view_count', token),
     fetchRows('site_settings', 'select=setting_key,setting_value&setting_key=eq.general&limit=1', token),
@@ -218,6 +224,12 @@ export async function saveRemotePost(post: Post, db: AppDatabase): Promise<void>
     cover_image_id: media && isUuid(media.id) ? media.id : null,
     cover_alt: post.coverAlt,
     cover_caption: post.coverCaption || '',
+    audio_url: post.audioUrl || null,
+    audio_title: post.audioTitle || '',
+    audio_description: post.audioDescription || '',
+    audio_duration_seconds: post.audioDurationSeconds || null,
+    audio_file_size_bytes: post.audioFileSizeBytes || null,
+    audio_mime_type: post.audioMimeType || null,
     author_name: post.authorName,
     status: post.status,
     is_featured: post.isFeatured,
@@ -425,4 +437,32 @@ export async function saveRemoteNewsletterSubscriber(
       body: JSON.stringify({ email, source, is_active: true }),
     },
   );
+}
+
+
+/** Upload a podcast audio file to the public bucket; only active admins may upload. */
+export async function uploadPodcastAudio(file: File, postId: string): Promise<{ url: string; path: string }> {
+  const session = await adminSession();
+  const allowed = ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/webm', 'audio/x-m4a'];
+  if (!allowed.includes(file.type)) throw new Error('MP3, M4A, AAC, OGG, WAV বা WebM অডিও ফাইল দিন।');
+  if (file.size > 200 * 1024 * 1024) throw new Error('অডিও ফাইল ২০০ MB-এর বেশি হতে পারবে না।');
+  const { url, key } = getSupabaseConfig();
+  const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-90) || 'audio';
+  const path = `${postId}/${crypto.randomUUID()}-${safeName}`;
+  const response = await fetch(`${url}/storage/v1/object/porishor-audio/${path.split('/').map(encodeURIComponent).join('/')}`, {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': file.type,
+      'x-upsert': 'false',
+    },
+    body: file,
+  });
+  if (!response.ok) {
+    let message = 'অডিও আপলোড করা যায়নি।';
+    try { const body = await response.json(); message = body.message || body.error || message; } catch {}
+    throw new Error(message);
+  }
+  return { url: `${url}/storage/v1/object/public/porishor-audio/${path.split('/').map(encodeURIComponent).join('/')}`, path };
 }

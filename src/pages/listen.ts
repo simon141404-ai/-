@@ -27,10 +27,7 @@ export function renderListenPage(): string {
       <div class="text-[11px] text-[var(--text-muted)] mb-2">পর্ব ${toBnDigits(index + 1)} · ${escapeHtml(formatDhakaDate(post.publishedAt))}</div>
       <h2 class="font-editorial text-xl font-semibold text-[var(--text-primary)]">${escapeHtml(post.title)}</h2>
       <p class="text-sm text-[var(--text-secondary)] mt-2">${escapeHtml(post.summary)}</p>
-      <div class="flex justify-between items-center mt-4">
-        <span class="text-xs text-[var(--text-muted)]">${toBnDigits(post.readingMinutes)} মিনিটের পাঠ</span>
-        <button type="button" data-listen-post="${escapeHtml(post.id)}" class="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold">▶ শুনুন</button>
-      </div>
+      ${post.audioUrl ? `<audio class="w-full mt-4" controls preload="none" src="${escapeHtml(post.audioUrl)}"></audio>` : `<div class="flex justify-between items-center mt-4"><span class="text-xs text-[var(--text-muted)]">${toBnDigits(post.readingMinutes)} মিনিটের পাঠ</span><button type="button" data-listen-post="${escapeHtml(post.id)}" class="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold">▶ শুনুন</button></div>`}
       <a href="/post/${encodeURIComponent(post.slug)}" data-link class="inline-block mt-3 text-xs text-[var(--accent-text)]">প্রবন্ধ পড়ুন →</a>
     </article>
   `).join('');
@@ -40,7 +37,7 @@ export function renderListenPage(): string {
       <header class="max-w-3xl mb-9">
         <p class="text-xs font-semibold text-[var(--accent-text)] mb-2">শুনুন · AUDIO LIBRARY</p>
         <h1 class="font-editorial text-3xl sm:text-4xl font-bold">অডিও পাঠাগার</h1>
-        <p class="mt-3 text-base text-[var(--text-secondary)]">প্রবন্ধ বেছে নিন—আপনার ডিভাইসের উপলভ্য ভয়েসে পড়ে শোনানো হবে।</p>
+        <p class="mt-3 text-base text-[var(--text-secondary)]">প্রকাশিত অডিও শুনুন, অথবা ডিভাইসের বাংলা ভয়েসে প্রবন্ধ শুনুন।</p><a href="/audio-rss.xml" target="_blank" rel="noopener" class="inline-flex mt-4 px-4 py-2 rounded-full border text-sm">RSS পডকাস্ট ফিড</a>
       </header>
 
       <section class="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 mb-8" aria-label="অডিও প্লেয়ার">
@@ -72,7 +69,7 @@ export function renderListenPage(): string {
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         ${cards || '<p class="text-sm text-[var(--text-muted)]">এখনো কোনো প্রকাশিত প্রবন্ধ নেই।</p>'}
       </div>
-      <p class="text-[11px] text-[var(--text-muted)] mt-8">ভয়েস ও ভাষার মান ডিভাইস/ব্রাউজারে ইনস্টল থাকা স্পিচ ইঞ্জিনের ওপর নির্ভর করে। বাংলা ভয়েস না থাকলে স্বয়ংক্রিয় ভয়েস ব্যবহার হবে। এটি লাইভ Text-to-Speech; MP3 ফাইল নয়।</p>
+      <p class="text-[11px] text-[var(--text-muted)] mt-8">যেসব প্রবন্ধে অডিও ফাইল যুক্ত আছে সেগুলো সরাসরি প্লে হবে। অন্য প্রবন্ধে ডিভাইসের Text-to-Speech ব্যবহার হবে।</p>
     </div>
   `;
 }
