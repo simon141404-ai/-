@@ -108,8 +108,8 @@ export function renderHeader(currentPath: string): string {
         <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
 
         <!-- Zone 2: 5 Concise Single-Line Navigation Links (all direct flex children for exact vertical alignment) -->
-        <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="hidden md:flex items-center gap-6 lg:gap-7 h-full">
-          <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}">মূলপাতা</a>
+        <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="hidden md:flex items-center gap-3 lg:gap-4 h-full">
+          <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}"><span>${icons.home('w-3.5 h-3.5')}</span><span>মূলপাতা</span></a>
 
           <!-- 1. বিশ্ব ও দেশ Dropdown Trigger (opens on hover & click) -->
           <button
@@ -122,7 +122,7 @@ export function renderHeader(currentPath: string): string {
             aria-controls="nav-world-dropdown"
             class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/world'))}"
           >
-            <span>বিশ্ব ও দেশ</span>
+            <span>${icons.globe('w-3.5 h-3.5')}</span><span>বিশ্ব ও দেশ</span>
             <span id="nav-world-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
           </button>
 
@@ -137,16 +137,16 @@ export function renderHeader(currentPath: string): string {
             aria-controls="nav-pillars-dropdown"
             class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/pillar'))}"
           >
-            <span>স্তম্ভসমূহ</span>
+            <span>${icons.bookOpen('w-3.5 h-3.5')}</span><span>স্তম্ভসমূহ</span>
             <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
           </button>
 
-          <a href="/listen" data-link data-nav-item class="inline-flex items-center h-10 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">শুনুন</a>
-          <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} max-lg:hidden">আর্কাইভ</a>
-          <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden">লেখক</a>
-          <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden">পাঠ-তালিকা</a>
-          <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))}">সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
-          <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))}">যোগাযোগ</a>
+          <a href="/listen" data-link data-nav-item data-route-active="${isActive('/listen') ? 'true' : 'false'}" class="${linkCls(isActive('/listen'))} gap-1.5"><span>${icons.headphones('w-3.5 h-3.5')}</span><span>শুনুন</span></a>
+          <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} gap-1.5 max-lg:hidden"><span>${icons.archive('w-3.5 h-3.5')}</span><span>আর্কাইভ</span></a>
+          <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} gap-1.5 max-lg:hidden"><span>${icons.users('w-3.5 h-3.5')}</span><span>লেখক</span></a>
+          <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} gap-1.5 max-lg:hidden"><span>${icons.layers('w-3.5 h-3.5')}</span><span>পাঠ-তালিকা</span></a>
+          <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))} gap-1.5"><span>${icons.bookmark('w-3.5 h-3.5')}</span><span>সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</span></a>
+          <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))} gap-1.5"><span>${icons.mail('w-3.5 h-3.5')}</span><span>যোগাযোগ</span></a>
         </nav>
 
         <!-- Expandable Pill Search Bar (replaces Zone 2 smoothly on desktop, overlays cleanly on mobile) -->
@@ -243,6 +243,8 @@ export function renderHeader(currentPath: string): string {
             type="button"
             id="mobile-menu-open"
             aria-label="মেনু খুলুন"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
             class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
           >
             ${icons.menu('w-4 h-4')}
@@ -419,7 +421,7 @@ export function renderHeader(currentPath: string): string {
     <!-- Mobile Navigation Drawer (বিশ্ব ও দেশ FIRST, স্তম্ভসমূহ AFTER) -->
     <div id="mobile-drawer" class="fixed inset-0 z-50 hidden" aria-hidden="true">
       <div id="mobile-drawer-backdrop" class="absolute inset-0 bg-black/40"></div>
-      <aside class="absolute right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-[var(--bg-canvas)] border-l border-[var(--border-hairline)] p-6 flex flex-col justify-between shadow-xl overflow-y-auto subtle-scroll">
+      <aside role="dialog" aria-modal="true" aria-label="মোবাইল নেভিগেশন" tabindex="-1" class="absolute right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-[var(--bg-canvas)] border-l border-[var(--border-hairline)] p-6 flex flex-col justify-between shadow-xl overflow-y-auto subtle-scroll">
         <div>
           <div class="flex items-center justify-between pb-5 border-b border-[var(--border-hairline)]">
             ${renderBrandLogo("porishor-brand-mobile")}
@@ -1979,7 +1981,16 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     if (!inSearch) closeExpandSearch();
   };
   const onDocKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') closeEverything();
+    if (e.key === 'Escape') {
+      closeEverything();
+      const mobileDrawer = document.getElementById('mobile-drawer');
+      if (mobileDrawer && !mobileDrawer.classList.contains('hidden')) {
+        mobileDrawer.classList.add('hidden');
+        mobileDrawer.setAttribute('aria-hidden', 'true');
+        document.getElementById('mobile-menu-open')?.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('overflow-hidden');
+      }
+    }
   };
   document.addEventListener('click', onDocClick);
   document.addEventListener('keydown', onDocKey);
@@ -1995,16 +2006,22 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const closeBtn = document.getElementById('mobile-menu-close');
   const backdrop = document.getElementById('mobile-drawer-backdrop');
 
-  const closeDrawer = () => {
+  const closeDrawer = (restoreFocus = true) => {
     if (!drawer) return;
     drawer.classList.add('hidden');
     drawer.setAttribute('aria-hidden', 'true');
+    openBtn?.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('overflow-hidden');
+    if (restoreFocus) openBtn?.focus();
   };
 
   openBtn?.addEventListener('click', () => {
     if (!drawer) return;
     drawer.classList.remove('hidden');
     drawer.setAttribute('aria-hidden', 'false');
+    openBtn.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('overflow-hidden');
+    closeBtn?.focus();
   });
   closeBtn?.addEventListener('click', closeDrawer);
   backdrop?.addEventListener('click', closeDrawer);
