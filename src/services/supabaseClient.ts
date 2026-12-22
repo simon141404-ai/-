@@ -9,7 +9,7 @@ type AdminProfile = {
 type SupabaseSession = {
   access_token: string;
   refresh_token: string;
-  expires_at?: number;
+  expires_at?: number; // milliseconds since epoch in this client
   expires_in?: number;
   token_type?: string;
   user: { id: string; email?: string };
@@ -28,7 +28,7 @@ export function readSupabaseSession(): SupabaseSession | null {
     if (!raw) return null;
     const session = JSON.parse(raw) as SupabaseSession;
     if (!session.access_token || !session.refresh_token || !session.user?.id) return null;
-    if (session.expires_at && Date.now() > session.expires_at) {
+    if (session.expires_at && Date.now() > session.expires_at + 60_000) {
       localStorage.removeItem(SESSION_KEY);
       return null;
     }
@@ -94,10 +94,39 @@ export async function signInWithPassword(email: string, password: string): Promi
 
   const session: SupabaseSession = {
     ...response,
-    expires_at: response.expires_at ?? Date.now() + (response.expires_in ?? 3600) * 1000,
+    expires_at: response.expires_at ? response.expires_at * 1000 : Date.now() + (response.expires_in ?? 3600) * 1000,
   };
   saveSupabaseSession(session);
   return session;
+}
+
+let refreshInFlight: Promise<SupabaseSession | null> | null = null;
+
+export async function refreshSupabaseSession(): Promise<SupabaseSession | null> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    const session = readSupabaseSession();
+    if (!session?.refresh_token) return null;
+    try {
+      const response = await supabaseRequest<SupabaseSession>(
+        '/auth/v1/token?grant_type=refresh_token',
+        { method: 'POST', body: JSON.stringify({ refresh_token: session.refresh_token }) },
+      );
+      const refreshed: SupabaseSession = {
+        ...response,
+        expires_at: response.expires_at ? response.expires_at * 1000 : Date.now() + (response.expires_in ?? 3600) * 1000,
+        admin_profile: session.admin_profile,
+      };
+      saveSupabaseSession(refreshed);
+      return refreshed;
+    } catch {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
 }
 
 export async function signOutSupabase(): Promise<void> {
