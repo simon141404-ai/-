@@ -387,25 +387,17 @@ export function renderHomePage(): string {
             <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">লেখক ও অবদানকারী</h2>
             <p class="text-sm text-[var(--text-secondary)] mt-1">লেখকভিত্তিক সব প্রকাশিত লেখা এক জায়গায় খুঁজে নিন।</p>
           </div>
-          <a href="/writers" data-link class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">
-            সব লেখক দেখুন →
-          </a>
+          <a href="/writers" data-link class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">সব লেখক দেখুন →</a>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          ${writers.map((writer) => \`
-            <a href="/writer/${encodeURIComponent(writer.name)}" data-link class="group flex items-center gap-4 p-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-soft)] transition-all">
-              <span class="w-12 h-12 rounded-full grid place-items-center shrink-0 bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--glass-border)] font-editorial text-lg font-bold">${escapeHtml(getWriterMonogram(writer.name))}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-text)] truncate">${escapeHtml(writer.name)}</span>
-                <span class="block mt-1 text-xs text-[var(--text-muted)] tabular-nums">${toBnDigits(writer.postCount)}টি প্রকাশিত লেখা</span>
-              </span>
-              <span class="text-xs text-[var(--accent-text)]">→</span>
-            </a>
-          \`).join('')}
+          ${writers.map((writer) => '<a href="/writer/' + encodeURIComponent(writer.name) + '" data-link class="group flex items-center gap-4 p-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-soft)] transition-all">' +
+            '<span class="w-12 h-12 rounded-full grid place-items-center shrink-0 bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--glass-border)] font-editorial text-lg font-bold">' + escapeHtml(getWriterMonogram(writer.name)) + '</span>' +
+            '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-text)] truncate">' + escapeHtml(writer.name) + '</span>' +
+            '<span class="block mt-1 text-xs text-[var(--text-muted)] tabular-nums">' + toBnDigits(writer.postCount) + 'টি প্রকাশিত লেখা</span></span>' +
+            '<span class="text-xs text-[var(--accent-text)]">→</span></a>').join('')}
           ${writers.length === 0 ? '<p class="text-sm text-[var(--text-muted)]">প্রথম লেখা প্রকাশিত হলে লেখক তালিকা এখানে দেখা যাবে।</p>' : ''}
         </div>
       </section>
-
       <!-- 5. Pillar-by-Pillar Text-First Category Grid with Live Piece Counts -->
       <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16" aria-label="স্তম্ভভিত্তিক সূচি">
         <div class="flex flex-wrap items-end justify-between gap-4 mb-8 pb-4 border-b border-[var(--border-hairline)]">
