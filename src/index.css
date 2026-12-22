@@ -1310,8 +1310,8 @@ body::before {
   background:
     linear-gradient(rgba(248, 247, 244, .90), rgba(248, 247, 244, .94)),
     url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2000&q=80") center / cover no-repeat;
-  filter: blur(7px);
-  transform: scale(1.02);
+  filter: blur(13px);
+  transform: scale(1.06);
 }
 html.dark body::before {
   background:
