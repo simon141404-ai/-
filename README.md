@@ -10,11 +10,16 @@
 - Persistent newsletter subscription list with admin-only visibility
 - Search, topic filters, article pages, table of contents and reading progress
 - Save-for-later bookmarks, reading lists and reader preferences
+- Article audio metadata, listen library and RSS feed
+- Dynamic XML sitemap containing published article URLs
 - About, contact, editorial policy, privacy and terms pages
 - Supabase Auth-based production admin login
 - Supabase PostgreSQL persistence for posts, taxonomy, media metadata, contact messages and site settings
 - Supabase Storage uploads for editorial media with admin-only write policies
 - Row Level Security (RLS) for all application tables
+
+## Competitive audit
+See [docs/COMPETITIVE_AUDIT.md](./docs/COMPETITIVE_AUDIT.md) for the section-by-section comparison with হয়তোবা and চিন্তাপরাধ, the verified strengths/gaps, and the prioritized product roadmap. The audit explicitly distinguishes source observations from tests that still require a real device or authenticated account.
 
 ## Run locally
 
@@ -46,10 +51,13 @@ Set these public Vite variables in your local environment and Vercel project:
 
 The frontend uses the publishable key and the signed-in user's access token. Never put a Supabase service-role or secret key in a `VITE_*` variable or browser bundle. Admin writes are authorized by RLS and the active `public.admin_users` row; client-side role data is never the security boundary.
 
+The server-side `/sitemap.xml` function uses `SUPABASE_URL` (or `VITE_SUPABASE_URL`) and an anon/publishable key to list published article slugs. Never configure a service-role key for this public sitemap function.
+
 See [DEPLOYMENT.md](./DEPLOYMENT.md) and [OWNER_ACCOUNT_SETUP.md](./OWNER_ACCOUNT_SETUP.md) for database setup and owner activation.
 
 ## Project structure
 
+- `api/` — serverless RSS and dynamic sitemap endpoints
 - `src/pages/` — homepage, article, taxonomy, search, saved, admin and static pages
 - `src/components/` — shared navigation, UI and icons
 - `src/services/` — data store, Supabase Auth/REST client and remote persistence adapter
@@ -57,8 +65,8 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) and [OWNER_ACCOUNT_SETUP.md](./OWNER_ACCOUN
 - `src/assets/images/` — editorial image assets
 - `src/utils/` — formatting, SEO metadata and RSS helpers
 - `supabase/` — SQL migrations and seed scripts
-- `public/` — static assets, sitemap and robots policy
+- `public/` — static assets and robots policy
 
 ## Deployment
 
-The project is linked to Vercel through GitHub. Vercel builds the Vite app from the production branch. `vercel.json` rewrites direct client-side routes (such as `/post/example` and `/pillar/example`) to `index.html`. Update `public/sitemap.xml` and `public/robots.txt` whenever the canonical production domain changes.
+The project is linked to Vercel through GitHub. Vercel builds the Vite app from the production branch. `vercel.json` rewrites direct client-side routes (such as `/post/example` and `/pillar/example`) to `index.html`, and routes `/sitemap.xml` and `/audio-rss.xml` to their serverless endpoints. The canonical production domain is `https://porishor.vercel.app`.
