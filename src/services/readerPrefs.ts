@@ -1,3 +1,5 @@
+import { readSupabaseSession } from './supabaseClient';
+
 export type ResolvedReaderTheme =
   | 'paper'
   | 'sepia'
@@ -29,8 +31,6 @@ export interface ReaderPrefs {
   sizePct: number;
   lineHeight: ReaderLineHeight;
 }
-
-import { readSupabaseSession } from './supabaseClient';
 
 export interface SignedInReader {
   email: string;
