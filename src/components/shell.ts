@@ -39,12 +39,7 @@ import {
 function renderBrandLogo(extraClass = ''): string {
   return `
     <span class="porishor-brand ${extraClass}">
-      <svg class="porishor-brand-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-        <path d="M5 14.5c7.4-4.1 13.9-3.6 19 1.5 5.1-5.1 11.6-5.6 19-1.5v20c-7.4-4.1-13.9-3.6-19 1.5-5.1-5.1-11.6-5.6-19-1.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M24 16v20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        <path d="M24 13c-1-5 1-8 5-10 1 5-1 8-5 10zm1 2c3-5 7-6 11-5-2 5-6 7-11 5z" fill="#6d9d5c"/>
-        <path d="M8 39c5-2 10-1 16 2 6-3 11-4 16-2" fill="none" stroke="#6d9d5c" stroke-width="2" stroke-linecap="round"/>
-      </svg>
+      <img class="porishor-brand-mark" src="/porishor-mark.svg" alt="" aria-hidden="true" />
       <span class="porishor-brand-name">${escapeHtml(getDb().settings.siteName || 'পরিসর')}</span>
     </span>`;
 }
