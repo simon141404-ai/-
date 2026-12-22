@@ -1169,3 +1169,41 @@ html.dark .other-categories-widget {
     backdrop-filter: none;
   }
 }
+
+
+/* Narrow-screen guardrails: keep long Bangla strings and wide tables inside the viewport. */
+html,
+body,
+#app {
+  width: 100%;
+  min-width: 320px;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+.article-prose,
+.article-prose p,
+.article-prose li,
+.article-prose a {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .article-prose {
+    font-size: clamp(1rem, 4vw, 1.075rem);
+    line-height: 1.78;
+  }
+
+  pre,
+  .overflow-x-auto {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}

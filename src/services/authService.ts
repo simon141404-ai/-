@@ -1,11 +1,11 @@
 import type { AdminSession } from '../types';
 import {
   getAdminProfile,
+  getValidSupabaseSession,
   isSupabaseConfigured,
   readSupabaseSession,
   saveSupabaseSession,
   signInWithPassword,
-  refreshSupabaseSession,
   signOutSupabase,
 } from './supabaseClient';
 
@@ -33,7 +33,7 @@ export function getAdminSession(): AdminSession | null {
   }
 
   const remote = readSupabaseSession();
-  if (!remote || !remote.admin_profile) return null;
+  if (!remote?.admin_profile || remote.expires_at <= Date.now()) return null;
   return {
     email: remote.admin_profile.email,
     displayName: remote.admin_profile.display_name,
@@ -41,6 +41,29 @@ export function getAdminSession(): AdminSession | null {
     token: remote.access_token,
     expiresAt: remote.expires_at || Date.now() + SESSION_TTL_MS,
   };
+}
+
+/** Refreshes an existing Auth session and revalidates the server-side admin profile. */
+export async function restoreAdminSession(): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const remote = await getValidSupabaseSession();
+    if (!remote) return;
+    const profile = await getAdminProfile(remote.user.id, remote.access_token);
+    if (profile.email.toLowerCase() !== (remote.user.email || profile.email).toLowerCase()) {
+      throw new Error('অ্যাকাউন্টের ইমেইল যাচাই করা যায়নি।');
+    }
+    saveSupabaseSession({
+      ...remote,
+      admin_profile: {
+        email: profile.email,
+        display_name: profile.display_name,
+        role: profile.role,
+      },
+    });
+  } catch {
+    await signOutSupabase().catch(() => undefined);
+  }
 }
 
 export function isAdminAuthenticated(): boolean {
@@ -60,7 +83,6 @@ export async function loginAdmin(
     if (normalizedEmail !== DEFAULT_DEMO_EMAIL || password !== DEFAULT_DEMO_PASS) {
       return { ok: false, error: 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।' };
     }
-
     const bytes = new Uint8Array(24);
     crypto.getRandomValues(bytes);
     const token = Array.from(bytes).map((value) => value.toString(16).padStart(2, '0')).join('');
@@ -95,13 +117,12 @@ export async function loginAdmin(
       },
     };
     saveSupabaseSession(authenticatedSession);
-
     const session: AdminSession = {
       email: profile.email,
       displayName: profile.display_name,
       role: profile.role,
       token: remote.access_token,
-      expiresAt: remote.expires_at || Date.now() + SESSION_TTL_MS,
+      expiresAt: remote.expires_at,
     };
     return { ok: true, session };
   } catch (error) {

@@ -1,4 +1,4 @@
-type AdminProfile = {
+export type AdminProfile = {
   user_id: string;
   email: string;
   display_name: string;
@@ -6,10 +6,10 @@ type AdminProfile = {
   is_active: boolean;
 };
 
-type SupabaseSession = {
+export type SupabaseSession = {
   access_token: string;
   refresh_token: string;
-  expires_at?: number;
+  expires_at: number; // milliseconds since epoch
   expires_in?: number;
   token_type?: string;
   user: { id: string; email?: string };
@@ -17,29 +17,55 @@ type SupabaseSession = {
 };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '');
-const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_KEY =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 const SESSION_KEY = 'porishor_supabase_session_v1';
 
+let refreshPromise: Promise<SupabaseSession> | null = null;
+
 export const isSupabaseConfigured = (): boolean => Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+export function getSupabaseConfig(): { url: string; key: string } {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
+    throw new Error('Supabase environment variables are not configured.');
+  }
+  return { url: SUPABASE_URL, key: SUPABASE_KEY };
+}
+
+function normalizeExpiresAt(value?: number, expiresIn?: number): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value < 1_000_000_000_000 ? value * 1000 : value;
+  }
+  return Date.now() + Math.max(60, expiresIn || 3600) * 1000;
+}
+
+function normalizeSession(session: SupabaseSession): SupabaseSession {
+  return {
+    ...session,
+    expires_at: normalizeExpiresAt(session.expires_at, session.expires_in),
+  };
+}
 
 export function readSupabaseSession(): SupabaseSession | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    const session = JSON.parse(raw) as SupabaseSession;
-    if (!session.access_token || !session.refresh_token || !session.user?.id) return null;
-    if (session.expires_at && Date.now() > session.expires_at) {
-      localStorage.removeItem(SESSION_KEY);
-      return null;
-    }
-    return session;
+    const parsed = JSON.parse(raw) as SupabaseSession;
+    if (!parsed?.access_token || !parsed?.refresh_token || !parsed?.user?.id) return null;
+    const normalized = normalizeSession(parsed);
+    if (normalized.expires_at !== parsed.expires_at) saveSupabaseSession(normalized);
+    return normalized;
   } catch {
     return null;
   }
 }
 
 export function saveSupabaseSession(session: SupabaseSession): void {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(normalizeSession(session)));
+  } catch {
+    throw new Error('এই ব্রাউজারে নিরাপদ সেশন সংরক্ষণ করা যাচ্ছে না।');
+  }
 }
 
 function getErrorMessage(data: unknown): string {
@@ -58,20 +84,17 @@ export async function supabaseRequest<T>(
   options: RequestInit = {},
   accessToken?: string,
 ): Promise<T> {
-  if (!isSupabaseConfigured()) {
-    throw new Error('Supabase environment variables are not configured.');
+  const { url, key } = getSupabaseConfig();
+  const headers = new Headers(options.headers);
+  headers.set('apikey', key);
+  if (!headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken || key}`);
+  }
+  if (typeof options.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${SUPABASE_URL}${path}`, {
-    ...options,
-    headers: {
-      apikey: SUPABASE_KEY!,
-      'Content-Type': 'application/json',
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      ...options.headers,
-    },
-  });
-
+  const response = await fetch(`${url}${path}`, { ...options, headers });
   const raw = await response.text();
   let data: unknown = null;
   if (raw) {
@@ -81,8 +104,9 @@ export async function supabaseRequest<T>(
       data = raw;
     }
   }
-
-  if (!response.ok) throw new Error(getErrorMessage(data));
+  if (!response.ok) {
+    throw new Error(getErrorMessage(data) || `Supabase request failed (${response.status}).`);
+  }
   return data as T;
 }
 
@@ -91,23 +115,55 @@ export async function signInWithPassword(email: string, password: string): Promi
     '/auth/v1/token?grant_type=password',
     { method: 'POST', body: JSON.stringify({ email, password }) },
   );
-
-  const session: SupabaseSession = {
-    ...response,
-    expires_at: response.expires_at ?? Date.now() + (response.expires_in ?? 3600) * 1000,
-  };
+  const session = normalizeSession(response);
   saveSupabaseSession(session);
   return session;
 }
 
+export async function refreshSupabaseSession(
+  refreshToken?: string,
+  previousProfile?: SupabaseSession['admin_profile'],
+): Promise<SupabaseSession> {
+  const current = readSupabaseSession();
+  const token = refreshToken || current?.refresh_token;
+  if (!token) throw new Error('সেশন রিফ্রেশ টোকেন পাওয়া যায়নি।');
+
+  const response = await supabaseRequest<SupabaseSession>(
+    '/auth/v1/token?grant_type=refresh_token',
+    { method: 'POST', body: JSON.stringify({ refresh_token: token }) },
+  );
+  const session = normalizeSession({
+    ...response,
+    admin_profile: previousProfile || current?.admin_profile,
+  });
+  saveSupabaseSession(session);
+  return session;
+}
+
+/** Refresh is single-flight because Supabase rotates refresh tokens on use. */
+export async function getValidSupabaseSession(forceRefresh = false): Promise<SupabaseSession | null> {
+  const session = readSupabaseSession();
+  if (!session) return null;
+  if (!forceRefresh && session.expires_at > Date.now() + 60_000) return session;
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = refreshSupabaseSession(session.refresh_token, session.admin_profile)
+    .catch((error) => {
+      localStorage.removeItem(SESSION_KEY);
+      throw error;
+    })
+    .finally(() => {
+      refreshPromise = null;
+    });
+  return refreshPromise;
+}
+
 export async function signOutSupabase(): Promise<void> {
   const session = readSupabaseSession();
-  try {
-    if (session) {
-      await supabaseRequest('/auth/v1/logout', { method: 'POST' }, session.access_token);
-    }
-  } finally {
-    localStorage.removeItem(SESSION_KEY);
+  // Clear local authorization synchronously before navigating away from protected routes.
+  localStorage.removeItem(SESSION_KEY);
+  if (session) {
+    await supabaseRequest('/auth/v1/logout', { method: 'POST' }, session.access_token).catch(() => undefined);
   }
 }
 
@@ -117,7 +173,6 @@ export async function getAdminProfile(userId: string, accessToken: string): Prom
     { method: 'GET' },
     accessToken,
   );
-
   const profile = rows[0];
   if (!profile || profile.user_id !== userId || !profile.is_active) {
     throw new Error('এই অ্যাকাউন্টের Admin access সক্রিয় নেই।');

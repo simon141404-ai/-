@@ -1,56 +1,72 @@
-# পরিসর — Deployment & Supabase Integration
+# পরিসর — Production deployment
 
-## Current implementation status
+## Architecture
 
-The Vite application builds successfully. The content experience currently uses seeded sample content and a browser-local data store (localStorage).
+- Frontend: Vite + TypeScript, deployed from GitHub to Vercel.
+- Database/Auth: Supabase PostgreSQL and Supabase Auth.
+- Media: Supabase Storage bucket `editorial-media`.
+- Authorization: PostgreSQL Row Level Security (RLS), backed by `private.is_admin()` and active rows in `public.admin_users`.
+- Browser configuration uses only the Supabase publishable key. No service-role key is required in the frontend.
 
-The Supabase SQL migration and seed files are prepared, but the current frontend data store is not yet wired to Supabase. Likewise, the admin login is a local development preview only. It is disabled in production builds until real Supabase Auth and server-enforced authorization are connected.
+## Vercel environment variables
 
-Do not treat the local admin preview, localStorage data, or the SQL schema alone as a production CMS.
+Configure these for Production, Preview and Development:
 
-## 1. Environment variables
+```env
+VITE_SUPABASE_URL=https://fimhtrygwxnattglwxih.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PROJECT_PUBLISHABLE_KEY
+VITE_SITE_URL=https://porishor.vercel.app
+```
 
-Copy .env.example to .env and configure:
+The legacy `VITE_SUPABASE_ANON_KEY` is also accepted. Never expose `SUPABASE_SERVICE_ROLE_KEY` or a Supabase secret key to the browser.
 
-- VITE_SUPABASE_URL — public Supabase project URL
-- VITE_SUPABASE_ANON_KEY — public anon/publishable key; protect data with RLS
-- VITE_SITE_URL — final public website URL
-- SUPABASE_SERVICE_ROLE_KEY — server-only secret; never expose to client-side code and never prefix it with VITE_
+## Supabase database
 
-The current static frontend does not yet consume the Supabase variables for database or authentication operations.
+Apply these SQL files in order when creating a fresh project:
 
-## 2. Database schema and seed data
+1. `supabase/migrations/001_schema.sql`
+2. `supabase/seed.sql`
+3. `supabase/migrations/20261222130836_porishor_owner_bootstrap.sql`
+4. `supabase/migrations/20261222135400_add_post_cover_caption.sql`
+5. `supabase/migrations/20261222141000_editorial_media_bucket_hardening.sql`
+6. `supabase/migrations/20261222143000_newsletter_subscribers_rls.sql`
 
-1. Open the Supabase SQL Editor.
-2. Run supabase/migrations/001_schema.sql to create the database tables, indexes, RPC and Row Level Security policies.
-3. Run supabase/seed.sql to insert the 12 pillars and 140 topics.
-4. Create a public Storage bucket named editorial-media for article cover images.
-5. Create an admin account in Supabase Authentication and add its user UUID to public.admin_users using the SQL example in the migration/deployment plan.
+The schema migration creates the application tables and RLS rules. The storage migration creates/updates the public-read media bucket with a 5 MB limit and admin-only object writes. The database's `private.is_admin()` helper is not in an exposed API schema and has a fixed empty search path.
 
-These steps prepare the backend schema; the frontend still needs a Supabase client/service layer before these records will appear in the site.
+## Owner activation
 
-## 3. Build and run
+The first administrator is allowlisted by the owner bootstrap trigger. Follow [OWNER_ACCOUNT_SETUP.md](./OWNER_ACCOUNT_SETUP.md) to send the Supabase Auth invitation. The owner must accept the email invitation and verify the address before the trigger creates the `owner` record in `public.admin_users`.
 
-Prerequisites: Bun (recommended) or Node.js.
+Do not manually share passwords or add public admin signup. An Auth account without an active admin row cannot use the CMS.
 
-    bun install --frozen-lockfile
-    bun run lint
-    bun run build
-    bun run preview
+## Application behavior
 
-Vite writes the production bundle to dist/.
+- Public pages read published posts, active taxonomy, public media and public site settings through the Supabase Data API.
+- Admin login uses Supabase Auth password sign-in and refresh-token renewal. The frontend revalidates the admin profile on startup.
+- Admin create/update/delete actions for posts, taxonomy, media, contact messages and settings use the signed-in user's token.
+- Newsletter signups use an insert-only public policy; subscriber emails are visible only to active admins. RLS remains the final authorization boundary.
+- Contact form submissions use the public insert-only policy; visitors cannot read or manage submitted messages.
+- Media files are uploaded to `editorial-media`; only admins can upload, replace or delete objects.
+- Reader preferences, bookmarks and reading progress remain browser-local because they are individual reader preferences, not editorial CMS records.
 
-## 4. Deployment and route fallback
+## Build and verification
 
-Deploy the dist/ directory to a static host or CDN. Configure an SPA fallback so direct visits and page refreshes for routes such as /post/example, /pillar/example, /search and /admin/login serve index.html.
+```bash
+bun install --frozen-lockfile
+bun run lint
+bun run build
+bun run preview
+```
 
-Update public/robots.txt and public/sitemap.xml with the final production domain before launch.
+Vercel is configured with an SPA rewrite so direct visits and refreshes to client routes work. After each deployment, test the homepage, one article route, one pillar route, the contact form and the admin login route. Verify that public requests cannot read drafts or contact messages and that an authenticated non-admin cannot write editorial content.
 
-## 5. Production security checklist
+## SEO and responsive layout
 
-- Integrate Supabase Auth in the login flow.
-- Verify admin role and ownership on the server/database; never trust a role stored in localStorage or sessionStorage.
-- Enforce Row Level Security on every private table and Storage policy.
-- Replace the current localStorage data store with Supabase queries and mutations.
-- Keep the service-role key exclusively in trusted server-side code.
-- Review the privacy, terms, editorial and contact information before public release.
+- The app updates route titles, descriptions, Open Graph/Twitter metadata and canonical URLs during client-side navigation.
+- `public/robots.txt` excludes private/admin routes and points to the canonical sitemap.
+- `public/sitemap.xml` lists the current canonical public pages and pillar routes.
+- The stylesheet uses responsive layouts and narrow-screen overflow safeguards. Test at 320 px, 375 px, 768 px and desktop widths before release.
+
+## Current database content
+
+The database initially contains the 12 pillars and 140 topics. The posts table is empty until editorial content is created and published through the admin editor. Existing local sample posts are used as a fallback only while the remote posts table is empty; they are not a replacement for a published database record.

@@ -4,7 +4,9 @@
 -- =============================================================================
 
 create extension if not exists "pgcrypto";
-create extension if not exists "pg_trgm";
+create schema if not exists extensions;
+create extension if not exists "pg_trgm" with schema extensions;
+alter extension pg_trgm set schema extensions;
 
 -- -----------------------------------------------------------------------------
 -- 1. Admin Roles & Authorization Helper
@@ -18,12 +20,15 @@ create table if not exists public.admin_users (
   created_at timestamptz not null default now()
 );
 
-create or replace function public.is_admin()
+create schema if not exists private;
+grant usage on schema private to anon, authenticated;
+
+create or replace function private.is_admin()
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   select exists (
     select 1
@@ -33,6 +38,10 @@ as $$
       and role in ('owner', 'editor')
   );
 $$;
+
+revoke all on function private.is_admin() from public;
+grant execute on function private.is_admin() to anon, authenticated;
+
 
 -- -----------------------------------------------------------------------------
 -- 2. Pillars (12 Core Knowledge Pillars)
@@ -67,7 +76,7 @@ create table if not exists public.topics (
 );
 
 create index if not exists idx_topics_pillar on public.topics (pillar_id, is_active);
-create index if not exists idx_topics_name_trgm on public.topics using gin (name_bn gin_trgm_ops);
+create index if not exists idx_topics_name_trgm on public.topics using gin (name_bn extensions.gin_trgm_ops);
 
 -- -----------------------------------------------------------------------------
 -- 4. Media Library (EXIF stripped prior to upload; alt_text required)
@@ -98,6 +107,7 @@ create table if not exists public.posts (
   topic_id uuid not null references public.topics(id) on delete restrict,
   cover_image_id uuid references public.media(id) on delete set null,
   cover_alt text not null default '',
+  cover_caption text not null default '',
   author_name text not null default 'সম্পাদনা পর্ষদ',
   status text not null check (status in ('draft', 'scheduled', 'published', 'archived')) default 'draft',
   is_featured boolean not null default false,
@@ -139,7 +149,7 @@ create index if not exists idx_posts_pillar_pub on public.posts (pillar_id, stat
 create index if not exists idx_posts_topic_pub on public.posts (topic_id, status, published_at desc);
 create index if not exists idx_posts_featured on public.posts (is_featured, featured_order asc) where status = 'published';
 create index if not exists idx_posts_search_gin on public.posts using gin (search_vector);
-create index if not exists idx_posts_title_trgm on public.posts using gin (title gin_trgm_ops);
+create index if not exists idx_posts_title_trgm on public.posts using gin (title extensions.gin_trgm_ops);
 
 -- -----------------------------------------------------------------------------
 -- 6. Daily Aggregated Post Views (Avoids write contention on posts table)
@@ -155,7 +165,7 @@ create or replace function public.increment_post_view(target_post_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   dhaka_day date := (timezone('Asia/Dhaka', now()))::date;
@@ -171,7 +181,10 @@ begin
   on conflict (post_id, view_day)
   do update set view_count = public.post_views.view_count + 1;
 end;
-$$;
+$;
+
+revoke all on function public.increment_post_view(uuid) from public, anon, authenticated;
+grant execute on function public.increment_post_view(uuid) to service_role;
 
 -- -----------------------------------------------------------------------------
 -- 7. Contact Messages (Anon Insert Only; Admin Read/Manage)
@@ -212,53 +225,53 @@ alter table public.site_settings enable row level security;
 
 -- admin_users: only admins can view/manage
 create policy "admin_users_select" on public.admin_users
-  for select using (public.is_admin());
+  for select using (private.is_admin());
 
 -- pillars: public can read active; admin full access
 create policy "pillars_public_read" on public.pillars
-  for select using (is_active = true or public.is_admin());
+  for select using (is_active = true or private.is_admin());
 create policy "pillars_admin_write" on public.pillars
-  for all using (public.is_admin()) with check (public.is_admin());
+  for all using (private.is_admin()) with check (private.is_admin());
 
 -- topics: public can read active; admin full access
 create policy "topics_public_read" on public.topics
-  for select using (is_active = true or public.is_admin());
+  for select using (is_active = true or private.is_admin());
 create policy "topics_admin_write" on public.topics
-  for all using (public.is_admin()) with check (public.is_admin());
+  for all using (private.is_admin()) with check (private.is_admin());
 
 -- media: public read for cover display; admin write
 create policy "media_public_read" on public.media
   for select using (true);
 create policy "media_admin_write" on public.media
-  for all using (public.is_admin()) with check (public.is_admin());
+  for all using (private.is_admin()) with check (private.is_admin());
 
 -- posts: public reads only published posts; admin full CRUD
 create policy "posts_public_read" on public.posts
-  for select using (status = 'published' or public.is_admin());
+  for select using (status = 'published' or private.is_admin());
 create policy "posts_admin_write" on public.posts
-  for all using (public.is_admin()) with check (public.is_admin());
+  for all using (private.is_admin()) with check (private.is_admin());
 
 -- post_views: public reads aggregated totals; increment via RPC; admin manages
 create policy "post_views_public_read" on public.post_views
   for select using (true);
 create policy "post_views_admin_write" on public.post_views
-  for all using (public.is_admin()) with check (public.is_admin());
+  for all using (private.is_admin()) with check (private.is_admin());
 
 -- contact_messages: anonymous insert only; strictly admin read/update/delete
 create policy "contact_public_insert" on public.contact_messages
   for insert with check (spam_flag = false);
 create policy "contact_admin_select" on public.contact_messages
-  for select using (public.is_admin());
+  for select using (private.is_admin());
 create policy "contact_admin_update" on public.contact_messages
-  for update using (public.is_admin()) with check (public.is_admin());
+  for update using (private.is_admin()) with check (private.is_admin());
 create policy "contact_admin_delete" on public.contact_messages
-  for delete using (public.is_admin());
+  for delete using (private.is_admin());
 
 -- site_settings: public read; admin write
 create policy "site_settings_public_read" on public.site_settings
   for select using (true);
 create policy "site_settings_admin_write" on public.site_settings
-  for all using (public.is_admin()) with check (public.is_admin());
+  for all using (private.is_admin()) with check (private.is_admin());
 
 -- Supabase Storage bucket reminder (run in Storage SQL setup):
 -- insert into storage.buckets (id, name, public) values ('editorial-media', 'editorial-media', true)

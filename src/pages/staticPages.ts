@@ -1,4 +1,4 @@
-import { getDb, submitContactMessage } from '../services/dataStore';
+import { flushRemoteWrites, getDb, initializeRemoteData, submitContactMessage } from '../services/dataStore';
 import { escapeHtml, toBnDigits, updateDocumentMeta } from '../utils/format';
 import { icons } from '../components/icons';
 
@@ -133,7 +133,7 @@ export function bindContactFormEvents(): void {
     feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const hp = (document.getElementById('cf-website') as HTMLInputElement).value;
     if (hp) {
@@ -161,8 +161,14 @@ export function bindContactFormEvents(): void {
     }
 
     submitContactMessage({ name, email, subject, message });
-    showFeedback('ধন্যবাদ! আপনার বার্তা সফলভাবে সংরক্ষিত হয়েছে। সম্পাদক প্যানেলের ইনবক্স থেকে এটি পর্যালোচনা করা হবে।', true);
-    form.reset();
+    try {
+      await flushRemoteWrites();
+      showFeedback('ধন্যবাদ! আপনার বার্তা সফলভাবে সংরক্ষিত হয়েছে। সম্পাদক প্যানেলের ইনবক্স থেকে এটি পর্যালোচনা করা হবে।', true);
+      form.reset();
+    } catch (error) {
+      await initializeRemoteData().catch(() => undefined);
+      showFeedback(`বার্তাটি সংরক্ষণ করা যায়নি: ${error instanceof Error ? error.message : 'আবার চেষ্টা করুন।'}`, false);
+    }
   });
 }
 

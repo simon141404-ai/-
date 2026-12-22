@@ -5,6 +5,7 @@ import {
   getPostCountByPillar,
   getPostCountByTopic,
   getTheme,
+  subscribeToNewsletter,
 } from '../services/dataStore';
 import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTypes';
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
@@ -131,6 +132,8 @@ export function renderHeader(currentPath: string): string {
             <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
           </button>
 
+          <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden">লেখক</a>
+          <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden">পাঠ-তালিকা</a>
           <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))}">সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
           <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))}">যোগাযোগ</a>
         </nav>
@@ -525,6 +528,8 @@ export function renderHeader(currentPath: string): string {
             </div>
 
             <a href="/search" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">অনুসন্ধান</a>
+            <a href="/writers" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">লেখক ও অবদানকারী</a>
+            <a href="/collections" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">পাঠ-তালিকা ও সিরিজ</a>
             <a href="/saved" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">সংরক্ষিত প্রবন্ধ (${toBnDigits(bookmarkCount)})</a>
             <a href="/about" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">আমাদের সম্পর্কে</a>
             <a href="/contact" data-link class="px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">যোগাযোগ ও মতামত</a>
@@ -1009,7 +1014,8 @@ export function renderFooter(): string {
             <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
               <li><a href="/world" data-link class="hover:text-[var(--accent-text)]">বিশ্ব ভৌগোলিক সূচি</a></li>
               <li><a href="/pillars" data-link class="hover:text-[var(--accent-text)]">জ্ঞানস্তম্ভ ও বিষয়সমূহ</a></li>
-              <li><a href="/lists" data-link class="hover:text-[var(--accent-text)]">পাঠ-তালিকা ও সিরিজ</a></li>
+              <li><a href="/collections" data-link class="hover:text-[var(--accent-text)]">পাঠ-তালিকা ও সিরিজ</a></li>
+              <li><a href="/writers" data-link class="hover:text-[var(--accent-text)]">লেখক ও অবদানকারী</a></li>
               <li><a href="/search" data-link class="hover:text-[var(--accent-text)]">প্রবন্ধ অনুসন্ধান</a></li>
               <li><a href="/saved" data-link class="hover:text-[var(--accent-text)]">সংরক্ষিত তালিকা</a></li>
             </ul>
@@ -2037,13 +2043,10 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const footerNewsletterForm = document.getElementById('footer-newsletter-form') as HTMLFormElement | null;
   const footerNewsletterEmail = document.getElementById('footer-newsletter-email') as HTMLInputElement | null;
   const footerNewsletterStatus = document.getElementById('footer-newsletter-status');
-  const NEWSLETTER_KEY = 'porishor_newsletter_emails_v1';
-
-  footerNewsletterForm?.addEventListener('submit', (e) => {
+  footerNewsletterForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const raw = (footerNewsletterEmail?.value || '').trim().toLowerCase();
-    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
-    if (!valid) {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(raw)) {
       if (footerNewsletterStatus) {
         footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
         footerNewsletterStatus.textContent = 'সঠিক ইমেইল ঠিকানা লিখুন।';
@@ -2052,23 +2055,26 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       return;
     }
 
+    const button = footerNewsletterForm?.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (button) { button.disabled = true; button.textContent = 'যোগ হচ্ছে…'; }
     try {
-      const existingRaw = localStorage.getItem(NEWSLETTER_KEY);
-      const list: string[] = existingRaw ? JSON.parse(existingRaw) : [];
-      if (!list.includes(raw)) {
-        list.push(raw);
-        localStorage.setItem(NEWSLETTER_KEY, JSON.stringify(list));
+      const result = await subscribeToNewsletter(raw, 'footer');
+      if (footerNewsletterStatus) {
+        footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-success)]';
+        footerNewsletterStatus.textContent = result.alreadySubscribed
+          ? 'এই ইমেইলটি আগে থেকেই তালিকায় আছে।'
+          : 'ধন্যবাদ! সাপ্তাহিক জ্ঞানপত্রে যুক্ত হয়েছেন।';
       }
-    } catch {
-      // Storage unavailable
+      if (footerNewsletterEmail) footerNewsletterEmail.value = '';
+      showToast(result.alreadySubscribed ? 'আপনি আগে থেকেই সাবস্ক্রাইব করেছেন।' : 'সাপ্তাহিক জ্ঞানপত্রে যুক্ত হওয়ার জন্য ধন্যবাদ।', 'success');
+    } catch (error) {
+      if (footerNewsletterStatus) {
+        footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
+        footerNewsletterStatus.textContent = error instanceof Error ? error.message : 'সাবস্ক্রিপশন যোগ করা যায়নি। আবার চেষ্টা করুন।';
+      }
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'যুক্ত হন'; }
     }
-
-    if (footerNewsletterStatus) {
-      footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-success)]';
-      footerNewsletterStatus.textContent = `ধন্যবাদ! “${raw}” এই ডিভাইসের তালিকায় যুক্ত হয়েছে।`;
-    }
-    if (footerNewsletterEmail) footerNewsletterEmail.value = '';
-    showToast('সাপ্তাহিক জ্ঞানপত্রে যুক্ত হওয়ার জন্য ধন্যবাদ।', 'success');
   });
 
   const backToTop = document.getElementById('back-to-top');
