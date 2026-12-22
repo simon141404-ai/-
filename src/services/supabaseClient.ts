@@ -110,6 +110,25 @@ export async function supabaseRequest<T>(
   return data as T;
 }
 
+/** Send a real Supabase email OTP for a reader account. */
+export async function sendReaderEmailOtp(email: string): Promise<void> {
+  await supabaseRequest('/auth/v1/otp', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: true }),
+  });
+}
+
+/** Verify a Supabase email OTP and persist the authenticated reader session. */
+export async function verifyReaderEmailOtp(email: string, token: string): Promise<SupabaseSession> {
+  const response = await supabaseRequest<SupabaseSession>('/auth/v1/verify', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase(), token: token.replace(/\\D/g, ''), type: 'email' }),
+  });
+  const session = normalizeSession(response);
+  saveSupabaseSession(session);
+  return session;
+}
+
 export async function signInWithPassword(email: string, password: string): Promise<SupabaseSession> {
   const response = await supabaseRequest<SupabaseSession>(
     '/auth/v1/token?grant_type=password',
