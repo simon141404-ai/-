@@ -20,3 +20,13 @@ export async function signOutGoogleReader(): Promise<void> {
  let session: GoogleSession | null = null; try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as GoogleSession | null; } catch {} localStorage.removeItem(SESSION_KEY); if (!session?.access_token) return;
  const { url, key } = getSupabaseConfig(); await fetch(url+'/auth/v1/logout',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+session.access_token}}).catch(()=>undefined);
 }
+export async function restoreGoogleReaderSession(): Promise<void> {
+ let session: GoogleSession | null = null; try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as GoogleSession | null; } catch {}
+ if (!session) return; if (session.expires_at > Date.now() + 60000) return;
+ const { url, key } = getSupabaseConfig();
+ try {
+  const response = await fetch(url + '/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+  if (!response.ok) throw new Error('Reader session refresh failed');
+  const next = await response.json(); localStorage.setItem(SESSION_KEY,JSON.stringify({access_token:next.access_token,refresh_token:next.refresh_token,expires_at:Date.now()+Number(next.expires_in || 3600)*1000}));
+ } catch { localStorage.removeItem(SESSION_KEY); localStorage.removeItem(READER_KEY); }
+}
