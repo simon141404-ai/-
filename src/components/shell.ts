@@ -13,6 +13,7 @@ import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
 import { downloadRssFeed } from '../utils/rss';
 import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
+import { sendReaderEmailOtp, verifyReaderEmailOtp, signOutSupabase } from '../services/supabaseClient';
 import { showToast } from './ui';
 import {
   DARK_THEME_OPTIONS,
@@ -31,7 +32,7 @@ import {
   resetReaderPrefs,
   saveReaderPrefs,
   signOutReader,
-  verifyPendingOtp,
+  saveSignedInReader,
 } from '../services/readerPrefs';
 
 
@@ -1344,14 +1345,7 @@ function renderAuthPopoverContent(errorMsg = ''): string {
           <p class="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">${escapeHtml(pending.email)}</p>
         </div>
 
-        <div class="rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] p-3 space-y-1">
-          <div class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-            প্রিভিউ মোডে ইমেইল সার্ভার সংযুক্ত নেই। পরীক্ষার জন্য আপনার ৬ সংখ্যার কোড:
-          </div>
-          <div class="font-mono text-lg font-bold tracking-[0.2em] text-[var(--accent-text)] select-all text-center pt-0.5">
-            ${escapeHtml(pending.code)}
-          </div>
-        </div>
+        <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন। কোডের মেয়াদ ১০ মিনিট।</p>
 
         <div>
           <label for="nav-auth-otp-input" class="block text-[11px] font-medium text-[var(--text-muted)] mb-1">৬ সংখ্যার কোড</label>
@@ -1418,7 +1412,7 @@ function renderAuthPopoverContent(errorMsg = ''): string {
         কোড পাঠান
       </button>
       <p class="text-[10px] text-[var(--text-muted)] leading-relaxed">
-        নোট: প্রিভিউ সংস্করণে অ্যাকাউন্ট তথ্য কেবল আপনার ব্রাউজারে সংরক্ষিত থাকে।
+        ইমেইল যাচাইয়ের পর নিরাপদে অ্যাকাউন্ট তৈরি হবে বা প্রবেশ সম্পন্ন হবে।
       </p>
     </form>
   `;
@@ -1879,36 +1873,46 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     authPopover.querySelector<HTMLButtonElement>('[data-google-signin]')?.addEventListener('click', () => { try { startGoogleReaderSignIn(); } catch (error) { showToast(error instanceof Error ? error.message : 'Google লগইন চালু করা যায়নি।', 'error'); } });
 
     const emailForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-email-form');
-    emailForm?.addEventListener('submit', (e) => {
+    emailForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = emailForm.querySelector<HTMLInputElement>('#nav-auth-email-input');
-      const email = input?.value.trim() || '';
+      const email = input?.value.trim().toLowerCase() || '';
+      const submit = emailForm.querySelector<HTMLButtonElement>('button[type="submit"]');
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         refreshAuthUi('সঠিক ইমেইল ঠিকানা লিখুন।');
         return;
       }
-      createPendingOtp(email);
-      refreshAuthUi();
-      showToast('৬ সংখ্যার প্রিভিউ কোড তৈরি হয়েছে।', 'info');
-      window.setTimeout(() => authPopover.querySelector<HTMLInputElement>('#nav-auth-otp-input')?.focus(), 40);
+      if (submit) { submit.disabled = true; submit.textContent = 'কোড পাঠানো হচ্ছে…'; }
+      try {
+        await sendReaderEmailOtp(email);
+        createPendingOtp(email);
+        refreshAuthUi();
+        showToast('আপনার ইমেইলে ৬ সংখ্যার কোড পাঠানো হয়েছে।', 'success');
+        window.setTimeout(() => authPopover?.querySelector<HTMLInputElement>('#nav-auth-otp-input')?.focus(), 40);
+      } catch (error) {
+        refreshAuthUi(error instanceof Error ? error.message : 'ইমেইলে কোড পাঠানো যায়নি।');
+      }
     });
 
     const otpForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-otp-form');
-    otpForm?.addEventListener('submit', (e) => {
+    otpForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const pending = getPendingOtp();
       const input = otpForm.querySelector<HTMLInputElement>('#nav-auth-otp-input');
-      if (!pending) {
-        refreshAuthUi('কোডের মেয়াদ শেষ। আবার চেষ্টা করুন।');
-        return;
+      const submit = otpForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const code = input?.value.trim() || '';
+      if (!pending) { refreshAuthUi('কোডের মেয়াদ শেষ। আবার ইমেইল দিন।'); return; }
+      if (!/^\d{6}$/.test(code)) { refreshAuthUi('৬ সংখ্যার সঠিক কোডটি লিখুন।'); return; }
+      if (submit) { submit.disabled = true; submit.textContent = 'যাচাই হচ্ছে…'; }
+      try {
+        const session = await verifyReaderEmailOtp(pending.email, code);
+        const authUser = session.user as typeof session.user & { user_metadata?: { full_name?: string; name?: string } };
+        const reader = saveSignedInReader(pending.email, authUser.user_metadata?.full_name || authUser.user_metadata?.name);
+        refreshAuthUi();
+        showToast(`স্বাগতম, ${reader.name}!`, 'success');
+      } catch (error) {
+        refreshAuthUi(error instanceof Error ? error.message : 'কোড যাচাই করা যায়নি।');
       }
-      const res = verifyPendingOtp(pending.email, input?.value || '');
-      if (!res.ok) {
-        refreshAuthUi(res.error);
-        return;
-      }
-      refreshAuthUi();
-      showToast(`স্বাগতম, ${res.reader.name}!`, 'success');
     });
 
     authPopover.querySelector<HTMLButtonElement>('[data-auth-change-email]')?.addEventListener('click', () => {
@@ -1916,17 +1920,22 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       refreshAuthUi();
     });
 
-    authPopover.querySelector<HTMLButtonElement>('[data-auth-resend]')?.addEventListener('click', () => {
+    authPopover.querySelector<HTMLButtonElement>('[data-auth-resend]')?.addEventListener('click', async () => {
       const pending = getPendingOtp();
-      if (pending) {
+      if (!pending) { refreshAuthUi('কোডের মেয়াদ শেষ। আবার ইমেইল দিন।'); return; }
+      try {
+        await sendReaderEmailOtp(pending.email);
         createPendingOtp(pending.email);
         refreshAuthUi();
-        showToast('নতুন ৬ সংখ্যার প্রিভিউ কোড তৈরি হয়েছে।', 'info');
+        showToast('নতুন কোড ইমেইলে পাঠানো হয়েছে।', 'success');
+      } catch (error) {
+        refreshAuthUi(error instanceof Error ? error.message : 'নতুন কোড পাঠানো যায়নি।');
       }
     });
 
     authPopover.querySelector<HTMLButtonElement>('[data-auth-signout]')?.addEventListener('click', () => {
       signOutReader();
+      void signOutSupabase();
       void signOutGoogleReader();
       refreshAuthUi();
       showToast('সফলভাবে সাইন আউট হয়েছে।', 'info');
@@ -2064,7 +2073,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   footerNewsletterForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const raw = (footerNewsletterEmail?.value || '').trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(raw)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
       if (footerNewsletterStatus) {
         footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
         footerNewsletterStatus.textContent = 'সঠিক ইমেইল ঠিকানা লিখুন।';

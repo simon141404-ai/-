@@ -1,3 +1,5 @@
+import { readSupabaseSession } from './supabaseClient';
+
 export type ResolvedReaderTheme =
   | 'paper'
   | 'sepia'
@@ -38,7 +40,6 @@ export interface SignedInReader {
 
 interface PendingOtp {
   email: string;
-  code: string;
   expiresAt: number;
 }
 
@@ -265,6 +266,10 @@ export function syncThemeToggleToReaderPrefs(): 'dark' | 'light' {
 // Passwordless 6-Digit OTP Reader Sign-in (Local Preview Mode — no SMTP server)
 // -----------------------------------------------------------------------------
 export function getSignedInReader(): SignedInReader | null {
+  if (!readSupabaseSession()) {
+    try { localStorage.removeItem(READER_AUTH_KEY); } catch {}
+    return null;
+  }
   try {
     const raw = localStorage.getItem(READER_AUTH_KEY);
     if (!raw) return null;
@@ -283,23 +288,8 @@ export function getReaderInitial(reader: SignedInReader): string {
 }
 
 export function createPendingOtp(emailInput: string): PendingOtp {
-  const email = emailInput.trim().toLowerCase();
-  let code = '';
-  if (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues) {
-    const arr = new Uint32Array(1);
-    window.crypto.getRandomValues(arr);
-    code = String(100000 + (arr[0] % 900000));
-  } else {
-    code = String(Math.floor(100000 + Math.random() * 900000));
-  }
-  const otp: PendingOtp = {
-    email,
-    code,
-    expiresAt: Date.now() + 10 * 60 * 1000,
-  };
-  try {
-    sessionStorage.setItem(PENDING_OTP_KEY, JSON.stringify(otp));
-  } catch {}
+  const otp: PendingOtp = { email: emailInput.trim().toLowerCase(), expiresAt: Date.now() + 10 * 60 * 1000 };
+  try { sessionStorage.setItem(PENDING_OTP_KEY, JSON.stringify(otp)); } catch {}
   return otp;
 }
 
@@ -308,52 +298,24 @@ export function getPendingOtp(): PendingOtp | null {
     const raw = sessionStorage.getItem(PENDING_OTP_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PendingOtp;
-    if (!parsed || typeof parsed.email !== 'string' || typeof parsed.code !== 'string') return null;
-    if (Date.now() > parsed.expiresAt) {
-      sessionStorage.removeItem(PENDING_OTP_KEY);
-      return null;
-    }
+    if (!parsed || typeof parsed.email !== 'string' || typeof parsed.expiresAt !== 'number') return null;
+    if (Date.now() > parsed.expiresAt) { sessionStorage.removeItem(PENDING_OTP_KEY); return null; }
     return parsed;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 export function clearPendingOtp(): void {
-  try {
-    sessionStorage.removeItem(PENDING_OTP_KEY);
-  } catch {}
+  try { sessionStorage.removeItem(PENDING_OTP_KEY); } catch {}
 }
 
-export function verifyPendingOtp(
-  emailInput: string,
-  codeInput: string,
-): { ok: true; reader: SignedInReader } | { ok: false; error: string } {
-  const pending = getPendingOtp();
+export function saveSignedInReader(emailInput: string, displayName?: string): SignedInReader {
   const email = emailInput.trim().toLowerCase();
-  const normalizedCode = codeInput.replace(/\D/g, '');
-  if (!pending || pending.email !== email) {
-    return { ok: false, error: 'প্রথমে ইমেইল দিয়ে একটি যাচাইকরণ কোড তৈরি করুন।' };
-  }
-  if (Date.now() > pending.expiresAt) {
-    clearPendingOtp();
-    return { ok: false, error: 'কোডের মেয়াদ শেষ হয়ে গেছে। নতুন কোড তৈরি করুন।' };
-  }
-  if (normalizedCode !== pending.code) {
-    return { ok: false, error: 'কোডটি মেলেনি। ৬ সংখ্যার সঠিক কোডটি লিখুন।' };
-  }
-
   const localPart = email.split('@')[0] || 'পাঠক';
-  const reader: SignedInReader = {
-    email,
-    name: localPart,
-    signedInAt: new Date().toISOString(),
-  };
-  try {
-    localStorage.setItem(READER_AUTH_KEY, JSON.stringify(reader));
-  } catch {}
+  const reader: SignedInReader = { email, name: (displayName || localPart).trim() || localPart, signedInAt: new Date().toISOString() };
+  try { localStorage.setItem(READER_AUTH_KEY, JSON.stringify(reader)); }
+  catch { throw new Error('এই ব্রাউজারে পাঠক সেশন সংরক্ষণ করা যাচ্ছে না।'); }
   clearPendingOtp();
-  return { ok: true, reader };
+  return reader;
 }
 
 export function signOutReader(): void {
