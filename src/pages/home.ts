@@ -717,44 +717,6 @@ export function bindHomePageEvents(): void {
     renderResults();
   });
 
-  // Newsletter subscription form (client-side local persistence with honest confirmation)
-  const newsletterForm = document.getElementById('home-newsletter-form') as HTMLFormElement | null;
-  const newsletterEmail = document.getElementById('home-newsletter-email') as HTMLInputElement | null;
-  const newsletterStatus = document.getElementById('home-newsletter-status');
-  const NEWSLETTER_KEY = 'porishor_newsletter_emails_v1';
-
-  newsletterForm?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const raw = (newsletterEmail?.value || '').trim().toLowerCase();
-    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
-    if (!valid) {
-      if (newsletterStatus) {
-        newsletterStatus.className = 'text-xs font-medium text-[var(--status-error)]';
-        newsletterStatus.textContent = 'অনুগ্রহ করে একটি সঠিক ইমেইল ঠিকানা লিখুন।';
-      }
-      newsletterEmail?.focus();
-      return;
-    }
-
-    try {
-      const existingRaw = localStorage.getItem(NEWSLETTER_KEY);
-      const list: string[] = existingRaw ? JSON.parse(existingRaw) : [];
-      if (!list.includes(raw)) {
-        list.push(raw);
-        localStorage.setItem(NEWSLETTER_KEY, JSON.stringify(list));
-      }
-    } catch {
-      // Storage unavailable
-    }
-
-    if (newsletterStatus) {
-      newsletterStatus.className = 'text-xs font-medium text-[var(--status-success)]';
-      newsletterStatus.textContent = `ধন্যবাদ! “${raw}” ঠিকানাটি স্থানীয় তালিকায় যুক্ত হয়েছে।`;
-    }
-    if (newsletterEmail) newsletterEmail.value = '';
-    showToast('নিউজলেটারে যুক্ত হওয়ার জন্য ধন্যবাদ।', 'success');
-  });
-
   renderTopicOptions();
   // Quick helper read so TypeScript keeps helpers imported cleanly if needed
   void getTopicById;
