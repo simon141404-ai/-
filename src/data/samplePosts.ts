@@ -4,7 +4,7 @@ import { calculateReadingStats } from '../utils/format';
 
 export const INITIAL_SETTINGS: SiteSettings = {
   siteName: 'পরিসর',
-  siteTagline: 'বাংলা জ্ঞান ও পাঠের শান্ত পরিসর',
+  siteTagline: '',
   heroHeadline: 'গভীর পাঠ, সুশৃঙ্খল জ্ঞান ও তথ্যভিত্তিক বাংলা প্রবন্ধ',
   heroSubtitle:
     'শিক্ষা, সমাজ, বিজ্ঞান, প্রকৃতি, অর্থনীতি ও সংস্কৃতিসহ ১২টি স্তম্ভ এবং ১৪০টি বিষয়ে সাজানো নির্ভরযোগ্য একটি বাংলা জ্ঞানভান্ডার।',
