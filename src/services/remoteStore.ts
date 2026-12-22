@@ -155,7 +155,7 @@ export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatab
     (topicOrder.get(a.slug) ?? Number.MAX_SAFE_INTEGER) -
     (topicOrder.get(b.slug) ?? Number.MAX_SAFE_INTEGER),
   );
-  const media = mediaRows.length ? mediaRows.map(mapMedia) : current.media;
+  const media = mediaRows.map(mapMedia);
   const mediaById = new Map(media.map((item) => [item.id, item]));
   const viewsByPost = new Map<string, number>();
   const dailyViews = viewRows.map((row) => {
@@ -163,7 +163,7 @@ export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatab
     viewsByPost.set(row.post_id, (viewsByPost.get(row.post_id) || 0) + count);
     return { postId: row.post_id, day: String(row.view_day), count };
   });
-  const posts = postRows.length ? postRows.map((row) => mapPost(row, mediaById, viewsByPost)) : current.posts;
+  const posts = postRows.map((row) => mapPost(row, mediaById, viewsByPost));
   const storedSettings = settingsRows[0]?.setting_value;
   const settings = storedSettings && typeof storedSettings === 'object'
     ? { ...current.settings, ...(storedSettings as Partial<SiteSettings>) }
