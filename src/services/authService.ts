@@ -4,7 +4,8 @@ import {
   isSupabaseConfigured,
   readSupabaseSession,
   saveSupabaseSession,
-  signInWithPassword,\n  refreshSupabaseSession,
+  signInWithPassword,
+  refreshSupabaseSession,
   signOutSupabase,
 } from './supabaseClient';
 
