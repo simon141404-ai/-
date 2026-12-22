@@ -492,13 +492,13 @@ function renderEditorTab(): string {
         <h3 class="text-sm font-semibold">পডকাস্ট অডিও (ঐচ্ছিক)</h3>
         <p class="text-xs text-[var(--text-muted)]">MP3 / M4A / AAC / OGG / WAV / WebM · সর্বোচ্চ ২০০ MB</p>
         <label class="inline-flex px-4 py-2 rounded-lg border text-sm cursor-pointer">অডিও ফাইল আপলোড<input type="file" id="ed-audio-file" accept="audio/*" class="hidden" /></label>
-        <p id="ed-audio-status" class="text-xs text-[var(--text-muted)]">\${existing?.audioUrl ? 'অডিও যুক্ত আছে।' : 'এখনো অডিও আপলোড করা হয়নি।'}</p>
-        <input id="ed-audio-url" type="hidden" value="\${escapeHtml(existing?.audioUrl || '')}" />
+        <p id="ed-audio-status" class="text-xs text-[var(--text-muted)]">${existing?.audioUrl ? 'অডিও যুক্ত আছে।' : 'এখনো অডিও আপলোড করা হয়নি।'}</p>
+        <input id="ed-audio-url" type="hidden" value="${escapeHtml(existing?.audioUrl || '')}" />
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <input id="ed-audio-title" value="\${escapeHtml(existing?.audioTitle || existing?.title || '')}" placeholder="অডিওর শিরোনাম" class="h-10 px-3 rounded-lg border bg-[var(--bg-reading)] text-sm" />
-          <input id="ed-audio-duration" type="number" min="0" value="\${existing?.audioDurationSeconds || ''}" placeholder="সময় (সেকেন্ড)" class="h-10 px-3 rounded-lg border bg-[var(--bg-reading)] text-sm" />
+          <input id="ed-audio-title" value="${escapeHtml(existing?.audioTitle || existing?.title || '')}" placeholder="অডিওর শিরোনাম" class="h-10 px-3 rounded-lg border bg-[var(--bg-reading)] text-sm" />
+          <input id="ed-audio-duration" type="number" min="0" value="${existing?.audioDurationSeconds || ''}" placeholder="সময় (সেকেন্ড)" class="h-10 px-3 rounded-lg border bg-[var(--bg-reading)] text-sm" />
         </div>
-        <textarea id="ed-audio-description" rows="2" placeholder="পডকাস্ট পর্বের বিবরণ">\${escapeHtml(existing?.audioDescription || existing?.summary || '')}</textarea>
+        <textarea id="ed-audio-description" rows="2" placeholder="পডকাস্ট পর্বের বিবরণ">${escapeHtml(existing?.audioDescription || existing?.summary || '')}</textarea>
       </section>
       <!-- Body Editor with Formatting Toolbar + Sanitized Preview -->
       <div>
