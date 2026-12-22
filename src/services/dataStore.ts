@@ -78,6 +78,13 @@ export function getDb(): AppDatabase {
     if (raw) {
       const parsed = JSON.parse(raw) as AppDatabase;
       if (parsed && parsed.schemaVersion === SCHEMA_VERSION && Array.isArray(parsed.pillars)) {
+        // Remove the retired default tagline from browsers that already saved the old seed settings.
+        if (parsed.settings?.siteTagline === 'বাংলা জ্ঞান ও পাঠের শান্ত পরিসর') {
+          parsed.settings.siteTagline = '';
+          try {
+            localStorage.setItem(DB_KEY, JSON.stringify(parsed));
+          } catch {}
+        }
         memoryDb = parsed;
         return memoryDb;
       }
