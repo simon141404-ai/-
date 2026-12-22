@@ -1,56 +1,64 @@
 # পরিসর — বাংলা জ্ঞান ও পাঠের প্ল্যাটফর্ম
 
-পরিসর একটি বাংলা জ্ঞান ও প্রবন্ধ প্ল্যাটফর্ম। এতে শিক্ষা, সংবাদ ও বিশ্লেষণ, সমাজ, পরিবেশ, বিজ্ঞান ও প্রযুক্তি, স্বাস্থ্য, অর্থনীতি, ইতিহাস ও সংস্কৃতি-সহ ১২টি জ্ঞানস্তম্ভ এবং ১৪০টি বিষয় রয়েছে।
+পরিসর একটি বাংলা জ্ঞান ও প্রবন্ধ প্ল্যাটফর্ম। এতে ১২টি জ্ঞানস্তম্ভ ও ১৪০টি বিষয়, বাংলা প্রবন্ধ, অনুসন্ধান, পাঠ-সংরক্ষণ এবং responsive reading experience রয়েছে।
 
 ## Features
-- বাংলা editorial homepage, featured writing এবং latest/popular articles
-- ১২টি pillar page ও ১৪০টি topic taxonomy
+- বাংলা editorial homepage, featured writing, latest/popular articles
+- ১২টি pillar এবং ১৪০টি topic taxonomy
+- লেখক directory ও প্রতিটি লেখকের পৃথক article archive
+- Curated collections/reading series এবং per-writer archives
+- Persistent newsletter subscription list with admin-only visibility
 - Search, topic filters, article pages, table of contents and reading progress
-- Save-for-later bookmarks and reading lists
-- Reader themes, font size, typography and reading preferences
+- Save-for-later bookmarks, reading lists and reader preferences
 - About, contact, editorial policy, privacy and terms pages
-- Development-only admin dashboard/editor preview; production admin authentication requires Supabase Auth integration
-- Optional Supabase PostgreSQL schema and seed data with Row Level Security
+- Supabase Auth-based production admin login
+- Supabase PostgreSQL persistence for posts, taxonomy, media metadata, contact messages and site settings
+- Supabase Storage uploads for editorial media with admin-only write policies
+- Row Level Security (RLS) for all application tables
 
 ## Run locally
 
-Prerequisites: Node.js (or Bun).
+Prerequisites: Node.js 20+ (or Bun).
 
-    cp .env.example .env
-    bun install --frozen-lockfile
-    bun run dev
+```bash
+cp .env.example .env
+bun install --frozen-lockfile
+bun run dev
+```
 
-The application runs on the Vite development server (port 3000 by default).
+The Vite development server runs on port 3000 by default. The local demo login exists only when running in development without Supabase environment variables.
 
-## Verify the production build
+## Verify
 
-    bun run lint
-    bun run build
-    bun run preview
+```bash
+bun run lint
+bun run build
+bun run preview
+```
 
-The production output is written to the dist directory.
+## Supabase configuration
 
-## Supabase setup
+Set these public Vite variables in your local environment and Vercel project:
 
-See DEPLOYMENT.md. It explains the required public environment variables, the PostgreSQL migration and seed data, Storage bucket, admin-user provisioning, and deployment steps.
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY` (or legacy `VITE_SUPABASE_ANON_KEY`)
+- `VITE_SITE_URL`
 
-Never expose SUPABASE_SERVICE_ROLE_KEY in a browser bundle or in a variable prefixed with VITE_. The current data store uses browser localStorage and is not yet connected to Supabase. The database migration and seed are prepared, but production persistence, Supabase Auth, Storage and RLS enforcement still need application integration. The local preview admin login works only in the Vite development server; it is deliberately disabled in production builds.
+The frontend uses the publishable key and the signed-in user's access token. Never put a Supabase service-role or secret key in a `VITE_*` variable or browser bundle. Admin writes are authorized by RLS and the active `public.admin_users` row; client-side role data is never the security boundary.
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) and [OWNER_ACCOUNT_SETUP.md](./OWNER_ACCOUNT_SETUP.md) for database setup and owner activation.
 
 ## Project structure
 
-- src/pages/ — homepage, article, taxonomy, search, saved, admin and static pages
-- src/components/ — shared navigation, UI and icons
-- src/services/ — data store, reader preferences, presence and authentication helpers
-- src/data/ — pillars, topics, sample posts and world datasets
-- src/assets/images/ — editorial image assets
-- src/utils/ — formatting and RSS helpers
-- supabase/ — database migration and seed scripts
-- public/ — static SEO and metadata files
+- `src/pages/` — homepage, article, taxonomy, search, saved, admin and static pages
+- `src/components/` — shared navigation, UI and icons
+- `src/services/` — data store, Supabase Auth/REST client and remote persistence adapter
+- `src/data/` — pillar/topic taxonomy, sample posts and world datasets
+- `src/assets/images/` — editorial image assets
+- `src/utils/` — formatting, SEO metadata and RSS helpers
+- `supabase/` — SQL migrations and seed scripts
+- `public/` — static assets, sitemap and robots policy
 
-## Content and production checklist
+## Deployment
 
-- Review sample posts and citations before publication.
-- Set the production domain in public/robots.txt and public/sitemap.xml.
-- Configure Supabase environment variables and run the migration/seed steps before enabling the production CMS.
-- Replace local demo authentication with Supabase Auth for production.
-- Configure a hosting provider's SPA fallback so direct links such as /post/example load the application entry point.
+The project is linked to Vercel through GitHub. Vercel builds the Vite app from the production branch. `vercel.json` rewrites direct client-side routes (such as `/post/example` and `/pillar/example`) to `index.html`. Update `public/sitemap.xml` and `public/robots.txt` whenever the canonical production domain changes.

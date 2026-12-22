@@ -3,4 +3,5 @@ Allow: /
 Disallow: /admin
 Disallow: /admin/login
 Disallow: /saved
-Sitemap: https://your-domain.com/sitemap.xml
+
+Sitemap: https://porishor.vercel.app/sitemap.xml

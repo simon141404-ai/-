@@ -21,6 +21,24 @@ import {
   stripHtml,
 } from '../utils/format';
 
+import { isSupabaseConfigured } from './supabaseClient';
+import {
+  createRemoteTopic,
+  deleteRemoteMedia,
+  deleteRemoteMessage,
+  deleteRemotePost,
+  loadRemoteDatabase,
+  saveRemoteContactMessage,
+  saveRemotePillar,
+  saveRemotePost,
+  saveRemoteSettings,
+  saveRemoteTopic,
+  setRemoteMessageRead,
+  updateRemoteMediaAlt,
+  uploadRemoteMedia,
+  saveRemoteNewsletterSubscriber,
+} from './remoteStore';
+
 const DB_KEY = 'porishor_db_v1';
 const BOOKMARKS_KEY = 'porishor_bookmarks_v1';
 const COMPLETED_KEY = 'porishor_completed_v1';
@@ -55,12 +73,47 @@ function createSeedDatabase(): AppDatabase {
         createdAt: '2026-12-20T05:15:00Z',
       },
     ],
+    newsletterSubscribers: [],
     settings: { ...INITIAL_SETTINGS },
   };
 }
 
 let memoryDb: AppDatabase | null = null;
 const listeners = new Set<() => void>();
+const pendingRemoteWrites = new Set<Promise<void>>();
+const remoteWriteErrors: unknown[] = [];
+
+function queueRemoteWrite(task: () => Promise<void>): void {
+  if (!isSupabaseConfigured()) return;
+  let pending: Promise<void>;
+  pending = Promise.resolve()
+    .then(task)
+    .catch((error) => {
+      remoteWriteErrors.push(error);
+    })
+    .finally(() => pendingRemoteWrites.delete(pending));
+  pendingRemoteWrites.add(pending);
+}
+
+/** Wait for all queued CMS writes and surface any RLS/network/database failure. */
+export async function flushRemoteWrites(): Promise<void> {
+  await Promise.all([...pendingRemoteWrites]);
+  if (remoteWriteErrors.length) {
+    const error = remoteWriteErrors.shift();
+    const message = error instanceof Error ? error.message : 'ডেটাবেসে সংরক্ষণ করা যায়নি।';
+    remoteWriteErrors.length = 0;
+    throw new Error(message);
+  }
+}
+
+/** Load the canonical Supabase data before a route is rendered. */
+export async function initializeRemoteData(): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  const loaded = await loadRemoteDatabase(getDb());
+  memoryDb = loaded;
+  saveDb();
+}
+
 
 function notify(): void {
   listeners.forEach((fn) => fn());
@@ -108,6 +161,7 @@ function saveDb(): void {
 }
 
 export function resetDemoDatabase(): void {
+  if (isSupabaseConfigured()) throw new Error('লাইভ ডেটাবেস রিসেট এখানে নিষ্ক্রিয়।');
   memoryDb = createSeedDatabase();
   saveDb();
   applyAccent(memoryDb.settings.accentPreset);
@@ -413,7 +467,7 @@ export function submitContactMessage(input: {
 }): ContactMessage {
   const db = getDb();
   const msg: ContactMessage = {
-    id: `msg-${Date.now().toString(36)}`,
+    id: isSupabaseConfigured() ? crypto.randomUUID() : `msg-${Date.now().toString(36)}`,
     name: input.name.trim(),
     email: input.email.trim(),
     subject: input.subject.trim() || 'সাধারণ মতামত',
@@ -423,10 +477,52 @@ export function submitContactMessage(input: {
   };
   db.messages.unshift(msg);
   saveDb();
+  queueRemoteWrite(() => saveRemoteContactMessage(msg));
   return msg;
 }
 
 // -----------------------------------------------------------------------------
+/** Save newsletter signups in Supabase; browser-local only in development preview. */
+export async function subscribeToNewsletter(
+  email: string,
+  source: 'homepage' | 'footer',
+): Promise<{ alreadySubscribed: boolean }> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    throw new Error('সঠিক ইমেইল ঠিকানা লিখুন।');
+  }
+
+  if (isSupabaseConfigured()) {
+    try {
+      await saveRemoteNewsletterSubscriber(normalizedEmail, source);
+      return { alreadySubscribed: false };
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : '';
+      if (message.includes('duplicate key') || message.includes('already exists') || message.includes('23505')) {
+        return { alreadySubscribed: true };
+      }
+      throw error;
+    }
+  }
+
+  const key = 'porishor_newsletter_emails_v1';
+  const existing = (() => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) as string[] : [];
+    } catch {
+      return [];
+    }
+  })();
+  if (existing.includes(normalizedEmail)) return { alreadySubscribed: true };
+  try {
+    localStorage.setItem(key, JSON.stringify([...existing, normalizedEmail]));
+  } catch {
+    throw new Error('এই ব্রাউজারে সাবস্ক্রিপশন সংরক্ষণ করা যাচ্ছে না।');
+  }
+  return { alreadySubscribed: false };
+}
+
 // Admin Mutations (Always called from authenticated admin workspace)
 // -----------------------------------------------------------------------------
 export function upsertPost(payload: {
@@ -482,6 +578,10 @@ export function upsertPost(payload: {
       existing.readingMinutes = readingMinutes;
       existing.updatedAt = now;
       saveDb();
+      queueRemoteWrite(async () => {
+        await saveRemotePost(existing, getDb());
+        saveDb();
+      });
       return existing;
     }
   }
@@ -509,6 +609,10 @@ export function upsertPost(payload: {
   };
   db.posts.unshift(created);
   saveDb();
+  queueRemoteWrite(async () => {
+    await saveRemotePost(created, getDb());
+    saveDb();
+  });
   return created;
 }
 
@@ -517,6 +621,7 @@ export function deletePost(postId: string): void {
   db.posts = db.posts.filter((p) => p.id !== postId);
   db.dailyViews = db.dailyViews.filter((d) => d.postId !== postId);
   saveDb();
+  queueRemoteWrite(() => deleteRemotePost(postId));
 }
 
 export function togglePostPublish(postId: string): void {
@@ -527,6 +632,7 @@ export function togglePostPublish(postId: string): void {
   if (post.status === 'published') post.publishedAt = new Date().toISOString();
   post.updatedAt = new Date().toISOString();
   saveDb();
+  queueRemoteWrite(() => saveRemotePost(post, getDb()));
 }
 
 export function togglePostFeatured(postId: string): void {
@@ -537,6 +643,7 @@ export function togglePostFeatured(postId: string): void {
   post.featuredOrder = post.isFeatured ? 1 : null;
   post.updatedAt = new Date().toISOString();
   saveDb();
+  queueRemoteWrite(() => saveRemotePost(post, getDb()));
 }
 
 export function updatePillar(id: string, patch: Partial<Pick<Pillar, 'nameBn' | 'nameEn' | 'description' | 'isActive' | 'sortOrder'>>): void {
@@ -545,6 +652,7 @@ export function updatePillar(id: string, patch: Partial<Pick<Pillar, 'nameBn' | 
   if (!p) return;
   Object.assign(p, patch);
   saveDb();
+  queueRemoteWrite(() => saveRemotePillar(p));
 }
 
 export function addTopic(input: {
@@ -572,6 +680,10 @@ export function addTopic(input: {
   };
   db.topics.push(topic);
   saveDb();
+  queueRemoteWrite(async () => {
+    await createRemoteTopic(topic);
+    saveDb();
+  });
   return topic;
 }
 
@@ -581,6 +693,7 @@ export function updateTopic(id: string, patch: Partial<Pick<Topic, 'nameBn' | 'n
   if (!t) return;
   Object.assign(t, patch);
   saveDb();
+  queueRemoteWrite(() => saveRemoteTopic(t));
 }
 
 export function addMediaItem(item: Omit<MediaItem, 'id' | 'createdAt'>): MediaItem {
@@ -592,6 +705,10 @@ export function addMediaItem(item: Omit<MediaItem, 'id' | 'createdAt'>): MediaIt
   };
   db.media.unshift(created);
   saveDb();
+  queueRemoteWrite(async () => {
+    await uploadRemoteMedia(created);
+    saveDb();
+  });
   return created;
 }
 
@@ -601,12 +718,15 @@ export function updateMediaAlt(id: string, altText: string): void {
   if (!m) return;
   m.altText = altText.trim();
   saveDb();
+  queueRemoteWrite(() => updateRemoteMediaAlt(id, m.altText));
 }
 
 export function deleteMediaItem(id: string): void {
   const db = getDb();
+  const item = db.media.find((x) => x.id === id);
   db.media = db.media.filter((x) => x.id !== id);
   saveDb();
+  if (item) queueRemoteWrite(() => deleteRemoteMedia(item, getDb().posts));
 }
 
 export function markMessageRead(id: string, isRead = true): void {
@@ -615,12 +735,14 @@ export function markMessageRead(id: string, isRead = true): void {
   if (!m) return;
   m.isRead = isRead;
   saveDb();
+  queueRemoteWrite(() => setRemoteMessageRead(id, isRead));
 }
 
 export function deleteMessage(id: string): void {
   const db = getDb();
   db.messages = db.messages.filter((x) => x.id !== id);
   saveDb();
+  queueRemoteWrite(() => deleteRemoteMessage(id));
 }
 
 export function updateSettings(patch: Partial<SiteSettings>): void {
@@ -628,6 +750,7 @@ export function updateSettings(patch: Partial<SiteSettings>): void {
   db.settings = { ...db.settings, ...patch };
   if (patch.accentPreset) applyAccent(patch.accentPreset);
   saveDb();
+  queueRemoteWrite(() => saveRemoteSettings(db.settings));
 }
 
 export function exportDatabaseJson(): string {

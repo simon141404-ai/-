@@ -25,7 +25,8 @@ export interface Topic {
 
 export interface MediaItem {
   id: string;
-  dataUrl: string; // Local preview asset URL or EXIF-stripped WebP/JPEG data URL
+  dataUrl: string; // Public Storage URL or local preview data URL
+  storagePath?: string;
   altText: string;
   mimeType: string;
   width: number;
@@ -93,6 +94,14 @@ export interface AdminSession {
   expiresAt: number;
 }
 
+export interface NewsletterSubscriber {
+  id: string;
+  email: string;
+  source: 'homepage' | 'footer';
+  isActive: boolean;
+  subscribedAt: string;
+}
+
 export interface AppDatabase {
   schemaVersion: number;
   pillars: Pillar[];
@@ -101,6 +110,7 @@ export interface AppDatabase {
   media: MediaItem[];
   dailyViews: DailyViewRecord[];
   messages: ContactMessage[];
+  newsletterSubscribers: NewsletterSubscriber[];
   settings: SiteSettings;
 }
 

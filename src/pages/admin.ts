@@ -21,6 +21,8 @@ import {
   updateSettings,
   updateTopic,
   upsertPost,
+  flushRemoteWrites,
+  initializeRemoteData,
 } from '../services/dataStore';
 import {
   DEFAULT_DEMO_EMAIL,
@@ -29,6 +31,7 @@ import {
   loginAdmin,
   logoutAdmin,
 } from '../services/authService';
+import { isSupabaseConfigured } from '../services/supabaseClient';
 import { icons } from '../components/icons';
 import { showToast } from '../components/ui';
 import {
@@ -66,6 +69,17 @@ export function renderAdminLoginPage(): string {
     robots: 'noindex, nofollow',
   });
 
+  const localPreviewCredentials = import.meta.env.DEV && !isSupabaseConfigured()
+    ? `<div class="mt-6 pt-5 border-t border-[var(--border-hairline)] text-xs text-[var(--text-muted)] space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-medium text-[var(--text-secondary)]">স্থানীয় প্রিভিউ তথ্য</span>
+          <button type="button" id="fill-demo-creds" class="text-[var(--accent-text)] font-medium hover:underline cursor-pointer">তথ্য বসিয়ে নিন</button>
+        </div>
+        <p class="font-mono text-[11px] leading-relaxed">ইমেইল: ${escapeHtml(DEFAULT_DEMO_EMAIL)}<br />পাসওয়ার্ড: ${escapeHtml(DEFAULT_DEMO_PASS)}</p>
+        <p class="leading-relaxed">এই তথ্য কেবল স্থানীয় development preview-এর জন্য।</p>
+      </div>`
+    : '';
+
   return `
     <div class="page-enter max-w-md mx-auto px-4 py-16 lg:py-24">
       <div class="p-7 sm:p-8 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] shadow-[var(--shadow-soft)]">
@@ -83,7 +97,7 @@ export function renderAdminLoginPage(): string {
         <form id="admin-login-form" class="space-y-4">
           <div>
             <label for="login-email" class="block text-sm font-medium mb-1.5">ইমেইল ঠিকানা</label>
-            <input id="login-email" type="email" required autocomplete="username" placeholder="admin@porishor.example" class="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
+            <input id="login-email" type="email" required autocomplete="username" placeholder="আপনার Admin ইমেইল" class="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
           </div>
           <div>
             <label for="login-password" class="block text-sm font-medium mb-1.5">পাসওয়ার্ড</label>
@@ -94,19 +108,7 @@ export function renderAdminLoginPage(): string {
           </button>
         </form>
 
-        <div class="mt-6 pt-5 border-t border-[var(--border-hairline)] text-xs text-[var(--text-muted)] space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-medium text-[var(--text-secondary)]">স্থানীয় প্রিভিউ তথ্য</span>
-            <button type="button" id="fill-demo-creds" class="text-[var(--accent-text)] font-medium hover:underline cursor-pointer">তথ্য বসিয়ে নিন</button>
-          </div>
-          <p class="font-mono text-[11px] leading-relaxed">
-            ইমেইল: ${escapeHtml(DEFAULT_DEMO_EMAIL)}<br />
-            পাসওয়ার্ড: ${escapeHtml(DEFAULT_DEMO_PASS)}
-          </p>
-          <p class="leading-relaxed">
-            উৎপাদন (Production) পরিবেশে Supabase Auth ও RLS নীতি ব্যবহারের পূর্ণাঙ্গ SQL স্কিমা <span class="font-mono">/supabase/migrations/001_schema.sql</span> ফাইলে যুক্ত আছে।
-          </p>
-        </div>
+        ${localPreviewCredentials}
       </div>
     </div>
   `;
@@ -132,8 +134,13 @@ export function bindAdminLoginEvents(navigate: (url: string) => void): void {
       errEl.classList.remove('hidden');
       return;
     }
-    showToast('সম্পাদক প্যানেলে স্বাগতম।', 'success');
-    navigate('/admin');
+    try {
+      await initializeRemoteData();
+      showToast('সম্পাদক প্যানেলে স্বাগতম।', 'success');
+      navigate('/admin');
+    } catch (error) {
+      showToast(`ডেটাবেস লোড করা যায়নি: ${(error as Error).message}`, 'error');
+    }
   });
 }
 
@@ -658,40 +665,64 @@ function renderMediaTab(): string {
 }
 
 function renderMessagesTab(): string {
-  const { messages } = getDb();
+  const { messages, newsletterSubscribers = [] } = getDb();
   return `
-    <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
-      <div class="px-5 py-4 border-b border-[var(--border-hairline)]">
-        <h2 class="font-editorial text-xl font-semibold">পাঠকদের বার্তা (${toBnDigits(messages.length)})</h2>
-      </div>
-      <div class="divide-y divide-[var(--border-hairline)]">
-        ${
-          messages.length > 0
-            ? messages
-                .map(
-                  (m) => `
-              <div class="p-5 ${m.isRead ? '' : 'bg-[var(--accent-soft)]/50'}">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+    <div class="space-y-6">
+      <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+        <div class="px-5 py-4 border-b border-[var(--border-hairline)]">
+          <h2 class="font-editorial text-xl font-semibold">পাঠকদের বার্তা (${toBnDigits(messages.length)})</h2>
+        </div>
+        <div class="divide-y divide-[var(--border-hairline)]">
+          ${
+            messages.length > 0
+              ? messages
+                  .map((m) => `
+                    <div class="p-5 ${m.isRead ? '' : 'bg-[var(--accent-soft)]/50'}">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div>
+                          <span class="font-semibold text-sm text-[var(--text-primary)]">${escapeHtml(m.name)}</span>
+                          <span class="text-xs text-[var(--text-muted)]"> · ${escapeHtml(m.email)} · ${escapeHtml(m.subject)}</span>
+                          ${m.isRead ? '' : `<span class="text-xs font-medium text-[var(--accent-text)]"> · নতুন</span>`}
+                        </div>
+                        <span class="text-xs tabular-nums text-[var(--text-muted)]">${escapeHtml(formatDhakaDate(m.createdAt, true))}</span>
+                      </div>
+                      <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-3">${escapeHtml(m.message)}</p>
+                      <div class="flex items-center gap-4 text-xs">
+                        <button type="button" data-msg-read="${escapeHtml(m.id)}" data-read-next="${m.isRead ? '0' : '1'}" class="text-[var(--accent-text)] font-medium hover:underline cursor-pointer">
+                          ${m.isRead ? 'অপঠিত হিসেবে চিহ্নিত করুন' : 'পঠিত হিসেবে চিহ্নিত করুন'}
+                        </button>
+                        <button type="button" data-msg-del="${escapeHtml(m.id)}" class="text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
+                      </div>
+                    </div>`)
+                  .join('')
+              : `<p class="p-10 text-center text-sm text-[var(--text-muted)]">এখনো কোনো বার্তা আসেনি।</p>`
+          }
+        </div>
+      </section>
+
+      <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+        <div class="px-5 py-4 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-editorial text-xl font-semibold">সাপ্তাহিক জ্ঞানপত্রের সাবস্ক্রাইবার (${toBnDigits(newsletterSubscribers.length)})</h2>
+            <p class="text-xs text-[var(--text-muted)] mt-1">এই তালিকা শুধু active Admin দেখতে পারবেন।</p>
+          </div>
+          <span class="text-xs text-[var(--text-muted)]">Newsletter</span>
+        </div>
+        <div class="divide-y divide-[var(--border-hairline)]">
+          ${
+            newsletterSubscribers.length
+              ? newsletterSubscribers.map((subscriber) => `
+                <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <span class="font-semibold text-sm text-[var(--text-primary)]">${escapeHtml(m.name)}</span>
-                    <span class="text-xs text-[var(--text-muted)]"> · ${escapeHtml(m.email)} · ${escapeHtml(m.subject)}</span>
-                    ${m.isRead ? '' : `<span class="text-xs font-medium text-[var(--accent-text)]"> · নতুন</span>`}
+                    <p class="text-sm font-medium text-[var(--text-primary)]">${escapeHtml(subscriber.email)}</p>
+                    <p class="text-xs text-[var(--text-muted)] mt-0.5">${subscriber.source === 'footer' ? 'ফুটার ফর্ম' : 'মূলপাতার ফর্ম'} · ${escapeHtml(formatDhakaDate(subscriber.subscribedAt, true))}</p>
                   </div>
-                  <span class="text-xs tabular-nums text-[var(--text-muted)]">${escapeHtml(formatDhakaDate(m.createdAt, true))}</span>
-                </div>
-                <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-3">${escapeHtml(m.message)}</p>
-                <div class="flex items-center gap-4 text-xs">
-                  <button type="button" data-msg-read="${escapeHtml(m.id)}" data-read-next="${m.isRead ? '0' : '1'}" class="text-[var(--accent-text)] font-medium hover:underline cursor-pointer">
-                    ${m.isRead ? 'অপঠিত হিসেবে চিহ্নিত করুন' : 'পঠিত হিসেবে চিহ্নিত করুন'}
-                  </button>
-                  <button type="button" data-msg-del="${escapeHtml(m.id)}" class="text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
-                </div>
-              </div>`,
-                )
-                .join('')
-            : `<p class="p-10 text-center text-sm text-[var(--text-muted)]">এখনো কোনো বার্তা আসেনি।</p>`
-        }
-      </div>
+                  <span class="text-xs ${subscriber.isActive ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}">${subscriber.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</span>
+                </div>`).join('')
+              : `<p class="p-8 text-center text-sm text-[var(--text-muted)]">এখনো কোনো সাবস্ক্রাইবার নেই।</p>`
+          }
+        </div>
+      </section>
     </div>
   `;
 }
@@ -781,20 +812,34 @@ function renderSettingsTab(): string {
             ${icons.download('w-4 h-4')}
             <span>JSON ব্যাকআপ ডাউনলোড</span>
           </button>
-          <button type="button" id="reset-demo-btn" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--status-error)]/40 text-sm font-medium text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer">
-            প্রাথমিক ডেমো ডেটা ফিরিয়ে আনুন
-          </button>
+          ${isSupabaseConfigured() ? '' : `<button type="button" id="reset-demo-btn" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--status-error)]/40 text-sm font-medium text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer">প্রাথমিক ডেমো ডেটা ফিরিয়ে আনুন</button>`}
         </div>
-        <div id="reset-confirm-row" class="hidden pt-3 flex items-center justify-between gap-4 text-sm border-t border-[var(--border-hairline)]">
+        ${isSupabaseConfigured() ? '' : `<div id="reset-confirm-row" class="hidden pt-3 flex items-center justify-between gap-4 text-sm border-t border-[var(--border-hairline)]">
           <span>সব স্থানীয় পরিবর্তন মুছে প্রাথমিক ডেমো ডেটা ফিরিয়ে আনবেন?</span>
           <div class="flex gap-2">
             <button type="button" id="reset-confirm-yes" class="px-3.5 py-1.5 rounded-lg bg-[var(--status-error)] text-white text-xs font-medium cursor-pointer">হ্যাঁ, রিসেট করুন</button>
             <button type="button" id="reset-confirm-no" class="px-3.5 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium cursor-pointer">বাতিল</button>
           </div>
-        </div>
+        </div>`}
       </div>
     </div>
   `;
+}
+
+async function finishRemoteSave(
+  message: string,
+  onSuccess: () => void,
+  onFailure: () => void = onSuccess,
+): Promise<void> {
+  try {
+    await flushRemoteWrites();
+    showToast(message, 'success');
+    onSuccess();
+  } catch (error) {
+    showToast(`ডেটাবেসে সংরক্ষণ ব্যর্থ: ${error instanceof Error ? error.message : 'অজানা সমস্যা'}`, 'error');
+    await initializeRemoteData().catch(() => undefined);
+    onFailure();
+  }
 }
 
 function downloadFile(filename: string, content: string, mime: string): void {
@@ -855,15 +900,13 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   document.querySelectorAll<HTMLButtonElement>('[data-toggle-pub]').forEach((btn) => {
     btn.addEventListener('click', () => {
       togglePostPublish(btn.dataset.togglePub || '');
-      showToast('প্রবন্ধের অবস্থা হালনাগাদ হয়েছে।', 'success');
-      rerender();
+      void finishRemoteSave('প্রবন্ধের অবস্থা হালনাগাদ হয়েছে।', rerender);
     });
   });
   document.querySelectorAll<HTMLButtonElement>('[data-toggle-feat]').forEach((btn) => {
     btn.addEventListener('click', () => {
       togglePostFeatured(btn.dataset.toggleFeat || '');
-      showToast('নির্বাচিত অবস্থা হালনাগাদ হয়েছে।', 'success');
-      rerender();
+      void finishRemoteSave('নির্বাচিত অবস্থা হালনাগাদ হয়েছে।', rerender);
     });
   });
   document.querySelectorAll<HTMLButtonElement>('[data-del-post]').forEach((btn) => {
@@ -878,10 +921,9 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   });
   document.getElementById('confirm-delete-post-yes')?.addEventListener('click', () => {
     if (pendingDeletePostId) {
-      deletePost(pendingDeletePostId);
-      pendingDeletePostId = null;
-      showToast('প্রবন্ধটি মুছে ফেলা হয়েছে।', 'info');
-      rerender();
+      const id = pendingDeletePostId;
+      deletePost(id);
+      void finishRemoteSave('প্রবন্ধটি মুছে ফেলা হয়েছে।', () => { pendingDeletePostId = null; rerender(); });
     }
   });
 
@@ -921,6 +963,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
         height: processed.height,
         sizeBytes: processed.sizeBytes,
       });
+      await flushRemoteWrites();
       if (edCoverUrl) edCoverUrl.value = saved.dataUrl;
       if (edCoverAlt && !edCoverAlt.value.trim()) edCoverAlt.value = saved.altText;
       showToast('ছবি EXIF-মুক্ত WebP আকারে যুক্ত হয়েছে।', 'success');
@@ -995,10 +1038,12 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       isFeatured: (document.getElementById('ed-featured') as HTMLInputElement).checked,
       featuredOrder: Number((document.getElementById('ed-featured-order') as HTMLInputElement).value) || 1,
     });
-    showToast(saved.status === 'published' ? 'প্রবন্ধ প্রকাশিত ও সংরক্ষিত হয়েছে।' : 'খসড়া সংরক্ষিত হয়েছে।', 'success');
-    editingPostId = null;
-    activeTab = 'articles';
-    rerender();
+    const message = saved.status === 'published' ? 'প্রবন্ধ প্রকাশিত ও সংরক্ষিত হয়েছে।' : 'খসড়া সংরক্ষিত হয়েছে।';
+    void finishRemoteSave(message, () => {
+      editingPostId = null;
+      activeTab = 'articles';
+      rerender();
+    }, rerender);
   });
 
   // Taxonomy events
@@ -1009,8 +1054,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       const nameEn = (document.querySelector(`[data-pillar-en="${id}"]`) as HTMLInputElement)?.value || '';
       const isActive = (document.querySelector(`[data-pillar-active="${id}"]`) as HTMLInputElement)?.checked ?? true;
       updatePillar(id, { nameBn, nameEn, isActive });
-      showToast('স্তম্ভ হালনাগাদ হয়েছে।', 'success');
-      rerender();
+      void finishRemoteSave('স্তম্ভ হালনাগাদ হয়েছে।', rerender);
     });
   });
 
@@ -1030,8 +1074,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     const nameEn = (document.getElementById('new-topic-en') as HTMLInputElement).value.trim();
     if (!nameBn || !nameEn) return;
     addTopic({ pillarId, nameBn, nameEn, description: '' });
-    showToast('নতুন বিষয় যুক্ত হয়েছে।', 'success');
-    rerender();
+    void finishRemoteSave('নতুন বিষয় যুক্ত হয়েছে।', rerender);
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-save-topic]').forEach((btn) => {
@@ -1040,8 +1083,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       const nameBn = (document.querySelector(`[data-topic-bn="${id}"]`) as HTMLInputElement)?.value || '';
       const isActive = (document.querySelector(`[data-topic-active="${id}"]`) as HTMLInputElement)?.checked ?? true;
       updateTopic(id, { nameBn, isActive });
-      showToast('বিষয় হালনাগাদ হয়েছে।', 'success');
-      rerender();
+      void finishRemoteSave('বিষয় হালনাগাদ হয়েছে।', rerender);
     });
   });
 
@@ -1057,6 +1099,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     try {
       const processed = await processImageUpload(file);
       addMediaItem({ ...processed, altText: alt });
+      await flushRemoteWrites();
       showToast('ছবি সফলভাবে আপলোড হয়েছে।', 'success');
       rerender();
     } catch (err) {
@@ -1065,7 +1108,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-save-media]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const id = btn.dataset.saveMedia || '';
       const alt = (document.querySelector(`[data-media-alt="${id}"]`) as HTMLInputElement)?.value || '';
       if (alt.trim().length < 3) {
@@ -1073,35 +1116,33 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
         return;
       }
       updateMediaAlt(id, alt);
-      showToast('অল্ট টেক্সট সংরক্ষিত হয়েছে।', 'success');
+      await finishRemoteSave('অল্ট টেক্সট সংরক্ষিত হয়েছে।', () => undefined);
     });
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-del-media]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       deleteMediaItem(btn.dataset.delMedia || '');
-      showToast('মিডিয়া মুছে ফেলা হয়েছে।', 'info');
-      rerender();
+      await finishRemoteSave('মিডিয়া মুছে ফেলা হয়েছে।', rerender);
     });
   });
 
   // Messages events
   document.querySelectorAll<HTMLButtonElement>('[data-msg-read]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       markMessageRead(btn.dataset.msgRead || '', btn.dataset.readNext === '1');
-      rerender();
+      await finishRemoteSave('বার্তার অবস্থা হালনাগাদ হয়েছে।', rerender);
     });
   });
   document.querySelectorAll<HTMLButtonElement>('[data-msg-del]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       deleteMessage(btn.dataset.msgDel || '');
-      showToast('বার্তা মুছে ফেলা হয়েছে।', 'info');
-      rerender();
+      await finishRemoteSave('বার্তা মুছে ফেলা হয়েছে।', rerender);
     });
   });
 
   // Settings events
-  document.getElementById('admin-settings-form')?.addEventListener('submit', (e) => {
+  document.getElementById('admin-settings-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const accentRadio = document.querySelector('input[name="st-accent"]:checked') as HTMLInputElement | null;
     updateSettings({
@@ -1114,8 +1155,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       accentPreset: (accentRadio?.value as AccentPreset) || 'lapis',
       showEmptyTopicsInNav: (document.getElementById('st-show-empty') as HTMLInputElement).checked,
     });
-    showToast('সাইট সেটিংস সংরক্ষিত হয়েছে।', 'success');
-    rerender();
+    await finishRemoteSave('সাইট সেটিংস সংরক্ষিত হয়েছে।', rerender);
   });
 
   document.getElementById('export-sql-btn')?.addEventListener('click', () => {

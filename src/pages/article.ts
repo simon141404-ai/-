@@ -109,7 +109,7 @@ export function renderArticlePage(slug: string): string {
           <div class="pt-5 pb-5 border-t border-b border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="text-xs text-[var(--text-muted)] space-y-1">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span class="font-medium text-[var(--text-primary)]">${escapeHtml(post.authorName)}</span>
+                <a href="/writer/${encodeURIComponent(post.authorName)}" data-link class="font-medium text-[var(--text-primary)] hover:text-[var(--accent-text)] hover:underline underline-offset-2">${escapeHtml(post.authorName)}</a>
                 <span aria-hidden="true">·</span>
                 <span class="tabular-nums">প্রকাশ: ${escapeHtml(formatDhakaDate(post.publishedAt))}</span>
                 ${showUpdated ? `<span aria-hidden="true">·</span><span class="tabular-nums">হালনাগাদ: ${escapeHtml(formatDhakaDate(post.updatedAt))}</span>` : ''}

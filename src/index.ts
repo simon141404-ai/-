@@ -1,6 +1,6 @@
-import { applyAccent, getDb, toggleBookmark } from './services/dataStore';
+import { applyAccent, getDb, initializeRemoteData, toggleBookmark } from './services/dataStore';
 import { applyReaderPrefs, syncThemeToggleToReaderPrefs } from './services/readerPrefs';
-import { isAdminAuthenticated } from './services/authService';
+import { isAdminAuthenticated, restoreAdminSession } from './services/authService';
 import { bindShellEvents, renderFooter, renderHeader } from './components/shell';
 import { showToast } from './components/ui';
 import { bindHomePageEvents, renderHomePage } from './pages/home';
@@ -19,6 +19,7 @@ import {
 } from './pages/article';
 import { bindSavedPageEvents, renderSavedPage } from './pages/saved';
 import { renderListDetailPage, renderListsIndexPage } from './pages/lists';
+import { renderWriterPage, renderWritersPage } from './pages/writers';
 import {
   bindContactFormEvents,
   renderAboutPage,
@@ -78,11 +79,17 @@ function renderRoute(): void {
     const slug = decodeURIComponent(pathname.slice('/post/'.length));
     contentHtml = renderArticlePage(slug);
     afterMount = () => bindArticlePageEvents(slug);
-  } else if (pathname === '/lists') {
+  } else if (pathname === '/lists' || pathname === '/collections') {
     contentHtml = renderListsIndexPage();
-  } else if (pathname.startsWith('/lists/')) {
-    const slug = decodeURIComponent(pathname.slice('/lists/'.length));
+  } else if (pathname.startsWith('/lists/') || pathname.startsWith('/collections/')) {
+    const basePath = pathname.startsWith('/collections/') ? '/collections/' : '/lists/';
+    const slug = decodeURIComponent(pathname.slice(basePath.length));
     contentHtml = renderListDetailPage(slug);
+  } else if (pathname === '/writers') {
+    contentHtml = renderWritersPage();
+  } else if (pathname.startsWith('/writer/')) {
+    const name = decodeURIComponent(pathname.slice('/writer/'.length));
+    contentHtml = renderWriterPage(name, params);
   } else if (pathname === '/saved') {
     contentHtml = renderSavedPage();
     afterMount = () => bindSavedPageEvents(renderRoute);
@@ -201,7 +208,14 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('popstate', () => renderRoute());
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  // Restore a Supabase Auth session first so RLS-aware CMS data can be loaded.
+  await restoreAdminSession();
+  try {
+    await initializeRemoteData();
+  } catch (error) {
+    console.error('Porishor remote data initialization failed:', error);
+  }
   const db = getDb();
   applyAccent(db.settings.accentPreset);
   applyReaderPrefs();

@@ -219,8 +219,7 @@ export function updateDocumentMeta(opts: {
   ogType?: string;
   jsonLd?: Record<string, unknown>;
 }): void {
-  // Keep the browser/tab title intentionally minimal across every route.
-  document.title = 'পরিসর';
+  document.title = opts.title;
 
   const setMeta = (selector: string, attr: string, content: string) => {
     let el = document.querySelector(selector);
@@ -239,10 +238,21 @@ export function updateDocumentMeta(opts: {
   };
 
   setMeta('meta[name="description"]', 'content', opts.description);
-  setMeta('meta[property="og:title"]', 'content', 'পরিসর');
+  setMeta('meta[property="og:title"]', 'content', opts.title);
+  setMeta('meta[name="twitter:title"]', 'content', opts.title);
+  setMeta('meta[name="twitter:description"]', 'content', opts.description);
   setMeta('meta[property="og:description"]', 'content', opts.description);
   setMeta('meta[property="og:type"]', 'content', opts.ogType ?? 'website');
   setMeta('meta[name="robots"]', 'content', opts.robots ?? 'index, follow');
+  const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+  let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+  if (!canonical) {
+    canonical = document.createElement('link');
+    canonical.rel = 'canonical';
+    document.head.appendChild(canonical);
+  }
+  canonical.href = canonicalUrl;
+  setMeta('meta[property="og:url"]', 'content', canonicalUrl);
 
   if (opts.jsonLd) {
     let script = document.getElementById('structured-data') as HTMLScriptElement | null;

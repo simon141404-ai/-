@@ -10,6 +10,7 @@ import {
   getTopicById,
   isBookmarked,
   searchPublishedPosts,
+  subscribeToNewsletter,
 } from '../services/dataStore';
 import {
   renderArticleCard,
@@ -22,6 +23,7 @@ import {
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { READING_LISTS } from '../data/readingLists';
 import { getPillarIcon, icons } from '../components/icons';
+import { getWriterMonogram, getWriterSummaries } from './writers';
 import { escapeHtml, formatDhakaDate, normalizeBn, toBnDigits, updateDocumentMeta } from '../utils/format';
 
 export function renderHomePage(): string {
@@ -33,6 +35,7 @@ export function renderHomePage(): string {
   const secondaryFeatured = featured.slice(1, 4);
   const allPublished = getPublishedPosts();
   const popular = getPopularPosts(5);
+  const writers = getWriterSummaries().slice(0, 6);
   const activeTopicsWithPosts = topics.filter(
     (t) => t.isActive && getPostCountByTopic(t.id) > 0,
   );
@@ -375,6 +378,26 @@ export function renderHomePage(): string {
         </div>
       </section>
 
+
+      <!-- 4B. Writers directory inspired by author-first editorial archives -->
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 border-b border-[var(--border-hairline)]" aria-label="লেখক ও অবদানকারী">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
+          <div>
+            <p class="text-xs font-medium text-[var(--accent-text)] mb-1.5">লেখক পরিচিতি</p>
+            <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">লেখক ও অবদানকারী</h2>
+            <p class="text-sm text-[var(--text-secondary)] mt-1">লেখকভিত্তিক সব প্রকাশিত লেখা এক জায়গায় খুঁজে নিন।</p>
+          </div>
+          <a href="/writers" data-link class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">সব লেখক দেখুন →</a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${writers.map((writer) => '<a href="/writer/' + encodeURIComponent(writer.name) + '" data-link class="group flex items-center gap-4 p-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-soft)] transition-all">' +
+            '<span class="w-12 h-12 rounded-full grid place-items-center shrink-0 bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--glass-border)] font-editorial text-lg font-bold">' + escapeHtml(getWriterMonogram(writer.name)) + '</span>' +
+            '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-text)] truncate">' + escapeHtml(writer.name) + '</span>' +
+            '<span class="block mt-1 text-xs text-[var(--text-muted)] tabular-nums">' + toBnDigits(writer.postCount) + 'টি প্রকাশিত লেখা</span></span>' +
+            '<span class="text-xs text-[var(--accent-text)]">→</span></a>').join('')}
+          ${writers.length === 0 ? '<p class="text-sm text-[var(--text-muted)]">প্রথম লেখা প্রকাশিত হলে লেখক তালিকা এখানে দেখা যাবে।</p>' : ''}
+        </div>
+      </section>
       <!-- 5. Pillar-by-Pillar Text-First Category Grid with Live Piece Counts -->
       <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16" aria-label="স্তম্ভভিত্তিক সূচি">
         <div class="flex flex-wrap items-end justify-between gap-4 mb-8 pb-4 border-b border-[var(--border-hairline)]">
@@ -481,7 +504,7 @@ export function renderHomePage(): string {
               </form>
               <div id="home-newsletter-status" class="hidden text-xs font-medium"></div>
               <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--text-muted)]">
-                <span>বর্তমান ব্রাউজারে নিরাপদে সংরক্ষিত হয়।</span>
+                <span>ইমেইল ঠিকানা নিরাপদে সাবস্ক্রিপশন তালিকায় জমা হয়।</span>
                 <button
                   type="button"
                   data-rss-download
@@ -513,6 +536,41 @@ export function bindHomePageEvents(): void {
   const loadMoreWrap = document.getElementById('home-load-more-wrap');
   const loadMoreBtn = document.getElementById('home-load-more');
   const filterForm = document.getElementById('home-filter-form');
+
+  const newsletterForm = document.getElementById('home-newsletter-form') as HTMLFormElement | null;
+  const newsletterEmail = document.getElementById('home-newsletter-email') as HTMLInputElement | null;
+  const newsletterStatus = document.getElementById('home-newsletter-status');
+  newsletterForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const value = (newsletterEmail?.value || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      if (newsletterStatus) {
+        newsletterStatus.className = 'text-xs font-medium text-[var(--status-error)]';
+        newsletterStatus.textContent = 'সঠিক ইমেইল ঠিকানা লিখুন।';
+      }
+      newsletterEmail?.focus();
+      return;
+    }
+    const button = newsletterForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (button) { button.disabled = true; button.textContent = 'যোগ করা হচ্ছে…'; }
+    try {
+      const result = await subscribeToNewsletter(value, 'homepage');
+      if (newsletterStatus) {
+        newsletterStatus.className = 'text-xs font-medium text-[var(--status-success)]';
+        newsletterStatus.textContent = result.alreadySubscribed
+          ? 'এই ইমেইলটি আগে থেকেই তালিকায় আছে।'
+          : 'ধন্যবাদ! নতুন লেখা প্রকাশিত হলে আপনাকে জানানো হবে।';
+      }
+      newsletterForm.reset();
+    } catch (error) {
+      if (newsletterStatus) {
+        newsletterStatus.className = 'text-xs font-medium text-[var(--status-error)]';
+        newsletterStatus.textContent = error instanceof Error ? error.message : 'সাবস্ক্রিপশন যোগ করা যায়নি। আবার চেষ্টা করুন।';
+      }
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'সাবস্ক্রাইব করুন'; }
+    }
+  });
 
   if (!grid || !searchInput || !pillarSelect) return;
 
@@ -657,44 +715,6 @@ export function bindHomePageEvents(): void {
   loadMoreBtn?.addEventListener('click', () => {
     visibleCount += 6;
     renderResults();
-  });
-
-  // Newsletter subscription form (client-side local persistence with honest confirmation)
-  const newsletterForm = document.getElementById('home-newsletter-form') as HTMLFormElement | null;
-  const newsletterEmail = document.getElementById('home-newsletter-email') as HTMLInputElement | null;
-  const newsletterStatus = document.getElementById('home-newsletter-status');
-  const NEWSLETTER_KEY = 'porishor_newsletter_emails_v1';
-
-  newsletterForm?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const raw = (newsletterEmail?.value || '').trim().toLowerCase();
-    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
-    if (!valid) {
-      if (newsletterStatus) {
-        newsletterStatus.className = 'text-xs font-medium text-[var(--status-error)]';
-        newsletterStatus.textContent = 'অনুগ্রহ করে একটি সঠিক ইমেইল ঠিকানা লিখুন।';
-      }
-      newsletterEmail?.focus();
-      return;
-    }
-
-    try {
-      const existingRaw = localStorage.getItem(NEWSLETTER_KEY);
-      const list: string[] = existingRaw ? JSON.parse(existingRaw) : [];
-      if (!list.includes(raw)) {
-        list.push(raw);
-        localStorage.setItem(NEWSLETTER_KEY, JSON.stringify(list));
-      }
-    } catch {
-      // Storage unavailable
-    }
-
-    if (newsletterStatus) {
-      newsletterStatus.className = 'text-xs font-medium text-[var(--status-success)]';
-      newsletterStatus.textContent = `ধন্যবাদ! “${raw}” ঠিকানাটি স্থানীয় তালিকায় যুক্ত হয়েছে।`;
-    }
-    if (newsletterEmail) newsletterEmail.value = '';
-    showToast('নিউজলেটারে যুক্ত হওয়ার জন্য ধন্যবাদ।', 'success');
   });
 
   renderTopicOptions();
