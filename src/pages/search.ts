@@ -10,8 +10,14 @@ export function renderSearchPage(params: URLSearchParams): string {
   const pillarSlug = params.get('pillar') || '';
   const topicSlug = params.get('topic') || '';
   const sort: 'latest' | 'popular' = params.get('sort') === 'popular' ? 'popular' : 'latest';
+  const author = params.get('author') || '';
+  const audioOnly = params.get('audio') === '1';
+  const minRead = params.has('minRead') ? Number(params.get('minRead')) : undefined;
+  const maxRead = params.has('maxRead') ? Number(params.get('maxRead')) : undefined;
+  const from = params.get('from') || '';
+  const to = params.get('to') || '';
 
-  const results = searchPublishedPosts({ q, pillarSlug, topicSlug, sort });
+  const results = searchPublishedPosts({ q, pillarSlug, topicSlug, author, audioOnly, minRead, maxRead, from, to, sort });
   const visibleTopics = topics.filter((t) => {
     if (!t.isActive) return false;
     if (pillarSlug) {
@@ -72,6 +78,14 @@ export function renderSearchPage(params: URLSearchParams): string {
               <option value="popular" ${sort === 'popular' ? 'selected' : ''}>জনপ্রিয়</option>
             </select>
           </div>
+          <div class="md:col-span-12 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-1">
+            <div><label for="sp-author" class="block text-xs text-[var(--text-muted)] mb-1">লেখক</label><input id="sp-author" type="search" value="${escapeHtml(author)}" placeholder="লেখকের নাম" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" /></div>
+            <div><label for="sp-min-read" class="block text-xs text-[var(--text-muted)] mb-1">সর্বনিম্ন পাঠ (মিনিট)</label><input id="sp-min-read" type="number" min="1" max="240" value="${minRead ?? ''}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" /></div>
+            <div><label for="sp-max-read" class="block text-xs text-[var(--text-muted)] mb-1">সর্বোচ্চ পাঠ (মিনিট)</label><input id="sp-max-read" type="number" min="1" max="240" value="${maxRead ?? ''}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" /></div>
+            <div><label for="sp-from" class="block text-xs text-[var(--text-muted)] mb-1">প্রকাশের শুরু</label><input id="sp-from" type="date" value="${escapeHtml(from)}" class="w-full h-10 px-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs" /></div>
+            <div><label for="sp-to" class="block text-xs text-[var(--text-muted)] mb-1">প্রকাশের শেষ</label><input id="sp-to" type="date" value="${escapeHtml(to)}" class="w-full h-10 px-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs" /></div>
+            <label class="flex items-center gap-2 self-end min-h-10 text-xs text-[var(--text-secondary)]"><input id="sp-audio" type="checkbox" ${audioOnly ? 'checked' : ''} class="accent-[var(--accent)]" /> শুধু অডিও</label>
+          </div>
         </form>
       </header>
 
@@ -103,7 +117,13 @@ export function bindSearchPageEvents(navigate: (url: string) => void): void {
   const pillarEl = document.getElementById('sp-pillar') as HTMLSelectElement | null;
   const topicEl = document.getElementById('sp-topic') as HTMLSelectElement | null;
   const sortEl = document.getElementById('sp-sort') as HTMLSelectElement | null;
-  if (!form || !qEl || !pillarEl || !topicEl || !sortEl) return;
+  const authorEl = document.getElementById('sp-author') as HTMLInputElement | null;
+  const audioEl = document.getElementById('sp-audio') as HTMLInputElement | null;
+  const minReadEl = document.getElementById('sp-min-read') as HTMLInputElement | null;
+  const maxReadEl = document.getElementById('sp-max-read') as HTMLInputElement | null;
+  const fromEl = document.getElementById('sp-from') as HTMLInputElement | null;
+  const toEl = document.getElementById('sp-to') as HTMLInputElement | null;
+  if (!form || !qEl || !pillarEl || !topicEl || !sortEl || !authorEl || !audioEl || !minReadEl || !maxReadEl || !fromEl || !toEl) return;
 
   const pushSearch = () => {
     const sp = new URLSearchParams();
@@ -111,6 +131,12 @@ export function bindSearchPageEvents(navigate: (url: string) => void): void {
     if (pillarEl.value) sp.set('pillar', pillarEl.value);
     if (topicEl.value) sp.set('topic', topicEl.value);
     if (sortEl.value === 'popular') sp.set('sort', 'popular');
+    if (authorEl.value.trim()) sp.set('author', authorEl.value.trim());
+    if (audioEl.checked) sp.set('audio', '1');
+    if (minReadEl.value) sp.set('minRead', minReadEl.value);
+    if (maxReadEl.value) sp.set('maxRead', maxReadEl.value);
+    if (fromEl.value) sp.set('from', fromEl.value);
+    if (toEl.value) sp.set('to', toEl.value);
     const qs = sp.toString();
     navigate(qs ? `/search?${qs}` : '/search');
   };
@@ -126,4 +152,7 @@ export function bindSearchPageEvents(navigate: (url: string) => void): void {
   });
   topicEl.addEventListener('change', pushSearch);
   sortEl.addEventListener('change', pushSearch);
+  audioEl.addEventListener('change', pushSearch);
+  authorEl.addEventListener('change', pushSearch);
+  [minReadEl, maxReadEl, fromEl, toEl].forEach((input) => input.addEventListener('change', pushSearch));
 }

@@ -257,6 +257,9 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('popstate', () => renderRoute());
 
 document.addEventListener('DOMContentLoaded', async () => {
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Porishor offline support could not start:', error));
+  }
   await completeGoogleReaderSignIn().catch((error) => console.error('Google sign-in callback failed:', error));
   await restoreGoogleReaderSession();
   // Restore a Supabase Auth session first so RLS-aware CMS data can be loaded.

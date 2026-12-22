@@ -42,6 +42,8 @@ import {
 const DB_KEY = 'porishor_db_v1';
 const BOOKMARKS_KEY = 'porishor_bookmarks_v1';
 const COMPLETED_KEY = 'porishor_completed_v1';
+const READING_HISTORY_KEY = 'porishor_reading_history_v1';
+const BOOKMARK_FOLDERS_KEY = 'porishor_bookmark_folders_v1';
 const VIEWED_SESSION_KEY = 'porishor_viewed_today_v1';
 const THEME_KEY = 'porishor_theme_v1';
 const ACCENT_KEY = 'porishor_accent_v1';
@@ -223,6 +225,80 @@ export function getBookmarks(): string[] {
   }
 }
 
+export interface BookmarkFolder {
+  id: string;
+  name: string;
+  postIds: string[];
+}
+
+export interface ReadingHistoryEntry {
+  postId: string;
+  viewedAt: string;
+}
+
+const DEFAULT_BOOKMARK_FOLDERS: BookmarkFolder[] = [
+  { id: 'later', name: 'পরে পড়ব', postIds: [] },
+  { id: 'favorites', name: 'প্রিয়', postIds: [] },
+  { id: 'research', name: 'গবেষণা', postIds: [] },
+];
+
+export function getBookmarkFolders(): BookmarkFolder[] {
+  try {
+    const raw = localStorage.getItem(BOOKMARK_FOLDERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as BookmarkFolder[];
+      if (Array.isArray(parsed)) return parsed.filter((folder) => folder && typeof folder.id === 'string' && typeof folder.name === 'string' && Array.isArray(folder.postIds));
+    }
+  } catch {}
+  const legacy = getBookmarks();
+  const initial = DEFAULT_BOOKMARK_FOLDERS.map((folder) => ({ ...folder, postIds: folder.id === 'later' ? legacy : [] }));
+  try { localStorage.setItem(BOOKMARK_FOLDERS_KEY, JSON.stringify(initial)); } catch {}
+  return initial;
+}
+
+export function createBookmarkFolder(name: string): BookmarkFolder | null {
+  const cleanName = name.trim().slice(0, 32);
+  if (!cleanName) return null;
+  const folders = getBookmarkFolders();
+  if (folders.some((folder) => folder.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase())) return null;
+  const folder = { id: `folder-${Date.now().toString(36)}`, name: cleanName, postIds: [] };
+  folders.push(folder);
+  try { localStorage.setItem(BOOKMARK_FOLDERS_KEY, JSON.stringify(folders)); } catch {}
+  notify();
+  return folder;
+}
+
+export function assignBookmarkToFolder(postId: string, folderId: string): void {
+  const folders = getBookmarkFolders().map((folder) => ({ ...folder, postIds: folder.postIds.filter((id) => id !== postId) }));
+  const target = folders.find((folder) => folder.id === folderId);
+  if (!target) return;
+  target.postIds.push(postId);
+  try {
+    localStorage.setItem(BOOKMARK_FOLDERS_KEY, JSON.stringify(folders));
+    localStorage.setItem(BOOKMARKS_KEY, JSON.stringify([...new Set(folders.flatMap((folder) => folder.postIds))]));
+  } catch {}
+  notify();
+}
+
+export function getReadingHistory(limit = 30): ReadingHistoryEntry[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(READING_HISTORY_KEY) || '[]') as ReadingHistoryEntry[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry) => entry && typeof entry.postId === 'string' && typeof entry.viewedAt === 'string').slice(0, limit);
+  } catch { return []; }
+}
+
+export function clearReadingHistory(): void {
+  try { localStorage.setItem(READING_HISTORY_KEY, '[]'); } catch {}
+  notify();
+}
+
+function recordReadingHistory(postId: string): void {
+  const entries = getReadingHistory(100).filter((entry) => entry.postId !== postId);
+  entries.unshift({ postId, viewedAt: new Date().toISOString() });
+  try { localStorage.setItem(READING_HISTORY_KEY, JSON.stringify(entries.slice(0, 100))); } catch {}
+}
+
 export function isBookmarked(postId: string): boolean {
   return getBookmarks().includes(postId);
 }
@@ -239,6 +315,10 @@ export function toggleBookmark(postId: string): boolean {
   }
   try {
     localStorage.setItem(BOOKMARKS_KEY, JSON.stringify([...current]));
+    const folders = getBookmarkFolders().map((folder) => ({ ...folder, postIds: saved
+      ? (folder.id === 'later' ? [...new Set([...folder.postIds, postId])] : folder.postIds)
+      : folder.postIds.filter((id) => id !== postId) }));
+    localStorage.setItem(BOOKMARK_FOLDERS_KEY, JSON.stringify(folders));
   } catch {}
   notify();
   return saved;
@@ -247,6 +327,7 @@ export function toggleBookmark(postId: string): boolean {
 export function clearBookmarks(): void {
   try {
     localStorage.setItem(BOOKMARKS_KEY, '[]');
+    localStorage.setItem(BOOKMARK_FOLDERS_KEY, JSON.stringify(getBookmarkFolders().map((folder) => ({ ...folder, postIds: [] }))));
   } catch {}
   notify();
 }
@@ -336,6 +417,12 @@ export interface SearchQuery {
   q?: string;
   pillarSlug?: string;
   topicSlug?: string;
+  author?: string;
+  audioOnly?: boolean;
+  minRead?: number;
+  maxRead?: number;
+  from?: string;
+  to?: string;
   sort?: 'latest' | 'popular';
 }
 
@@ -363,6 +450,16 @@ export function searchPublishedPosts(query: SearchQuery): Post[] {
       return [];
     }
   }
+
+  if (query.author?.trim()) {
+    const author = normalizeBn(query.author.trim());
+    results = results.filter((post) => normalizeBn(post.authorName).includes(author));
+  }
+  if (query.audioOnly) results = results.filter((post) => Boolean(post.audioUrl));
+  if (typeof query.minRead === 'number' && Number.isFinite(query.minRead)) results = results.filter((post) => post.readingMinutes >= query.minRead!);
+  if (typeof query.maxRead === 'number' && Number.isFinite(query.maxRead)) results = results.filter((post) => post.readingMinutes <= query.maxRead!);
+  if (query.from) results = results.filter((post) => post.publishedAt.slice(0, 10) >= query.from!);
+  if (query.to) results = results.filter((post) => post.publishedAt.slice(0, 10) <= query.to!);
 
   if (tokens.length > 0) {
     const pillarMap = new Map(db.pillars.map((p) => [p.id, p]));
@@ -445,6 +542,7 @@ export function recordPostView(postId: string): void {
   const db = getDb();
   const post = db.posts.find((p) => p.id === postId && p.status === 'published');
   if (!post) return;
+  recordReadingHistory(postId);
   post.totalViews += 1;
 
   const daily = db.dailyViews.find((d) => d.postId === postId && d.day === day);

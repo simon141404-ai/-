@@ -27,7 +27,7 @@ export function renderListenPage(): string {
       <div class="text-[11px] text-[var(--text-muted)] mb-2">পর্ব ${toBnDigits(index + 1)} · ${escapeHtml(formatDhakaDate(post.publishedAt))}</div>
       <h2 class="font-editorial text-xl font-semibold text-[var(--text-primary)]">${escapeHtml(post.title)}</h2>
       <p class="text-sm text-[var(--text-secondary)] mt-2">${escapeHtml(post.summary)}</p>
-      ${post.audioUrl ? `<audio class="w-full mt-4" controls preload="none" src="${escapeHtml(post.audioUrl)}"></audio>` : `<div class="flex justify-between items-center mt-4"><span class="text-xs text-[var(--text-muted)]">${toBnDigits(post.readingMinutes)} মিনিটের পাঠ</span><button type="button" data-listen-post="${escapeHtml(post.id)}" class="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold">▶ শুনুন</button></div>`}
+      ${post.audioUrl ? `<audio data-audio-post="${escapeHtml(post.id)}" class="w-full mt-4" controls preload="none" src="${escapeHtml(post.audioUrl)}"></audio>` : `<div class="flex justify-between items-center mt-4"><span class="text-xs text-[var(--text-muted)]">${toBnDigits(post.readingMinutes)} মিনিটের পাঠ</span><button type="button" data-listen-post="${escapeHtml(post.id)}" class="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold">▶ শুনুন</button></div>`}
       <a href="/post/${encodeURIComponent(post.slug)}" data-link class="inline-block mt-3 text-xs text-[var(--accent-text)]">প্রবন্ধ পড়ুন →</a>
     </article>
   `).join('');
@@ -80,6 +80,29 @@ export function bindListenPageEvents(): void {
   const status = document.getElementById('listen-now-status');
   const rate = document.getElementById('listen-rate') as HTMLSelectElement | null;
   const voiceSelect = document.getElementById('listen-voice') as HTMLSelectElement | null;
+  const audioProgressKey = 'porishor_audio_progress_v1';
+  const readAudioProgress = (): Record<string, number> => {
+    try { return JSON.parse(localStorage.getItem(audioProgressKey) || '{}') as Record<string, number>; } catch { return {}; }
+  };
+  document.querySelectorAll<HTMLAudioElement>('audio[data-audio-post]').forEach((player) => {
+    const postId = player.dataset.audioPost;
+    if (!postId) return;
+    const savedSeconds = readAudioProgress()[postId] || 0;
+    player.addEventListener('loadedmetadata', () => {
+      if (savedSeconds > 0 && savedSeconds < player.duration - 3) player.currentTime = savedSeconds;
+    }, { once: true });
+    player.addEventListener('timeupdate', () => {
+      const progress = readAudioProgress();
+      progress[postId] = Math.floor(player.currentTime);
+      try { localStorage.setItem(audioProgressKey, JSON.stringify(progress)); } catch {}
+    });
+    player.addEventListener('ended', () => {
+      const progress = readAudioProgress();
+      delete progress[postId];
+      try { localStorage.setItem(audioProgressKey, JSON.stringify(progress)); } catch {}
+    });
+    if (rate) player.playbackRate = Number(rate.value);
+  });
 
   const populateVoices = () => {
     if (!voiceSelect) return;
@@ -126,7 +149,10 @@ export function bindListenPageEvents(): void {
     if (title) title.textContent = 'এখন কিছু চলছে না';
     if (status) status.textContent = 'অডিও বন্ধ করা হয়েছে।';
   });
-  rate?.addEventListener('change', () => setAudioReadingRate(Number(rate.value)));
+  rate?.addEventListener('change', () => {
+    setAudioReadingRate(Number(rate.value));
+    document.querySelectorAll<HTMLAudioElement>('audio[data-audio-post]').forEach((player) => { player.playbackRate = Number(rate.value); });
+  });
   voiceSelect?.addEventListener('change', () => {
     setAudioReadingVoice(voiceSelect.value);
     if (status) status.textContent = 'ভয়েস পছন্দ সংরক্ষণ হয়েছে। নতুন করে চালালে প্রয়োগ হবে।';
