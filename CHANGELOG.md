@@ -8,6 +8,8 @@
 
 ### Changed
 - Route `/sitemap.xml` to the dynamic sitemap endpoint while preserving the existing robots.txt sitemap declaration.
+- Remove the old `public/sitemap.xml` asset because Vercel serves static files before applying rewrites; leaving it in place prevented the dynamic endpoint from receiving sitemap requests.
 
 ### Verification
-- Pending CI and production deployment for this change. Do not treat the sitemap endpoint as live until the Vercel deployment is READY and the endpoint returns valid XML.
+- The first production check exposed the static-file precedence issue: the old 23-URL sitemap was still served.
+- This correction removes that static asset. Recheck the public sitemap after the follow-up deployment and confirm it includes the current published article URLs before marking sitemap SEO complete.
