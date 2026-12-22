@@ -243,6 +243,8 @@ export function renderHeader(currentPath: string): string {
             type="button"
             id="mobile-menu-open"
             aria-label="মেনু খুলুন"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
             class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
           >
             ${icons.menu('w-4 h-4')}
@@ -419,7 +421,7 @@ export function renderHeader(currentPath: string): string {
     <!-- Mobile Navigation Drawer (বিশ্ব ও দেশ FIRST, স্তম্ভসমূহ AFTER) -->
     <div id="mobile-drawer" class="fixed inset-0 z-50 hidden" aria-hidden="true">
       <div id="mobile-drawer-backdrop" class="absolute inset-0 bg-black/40"></div>
-      <aside class="absolute right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-[var(--bg-canvas)] border-l border-[var(--border-hairline)] p-6 flex flex-col justify-between shadow-xl overflow-y-auto subtle-scroll">
+      <aside role="dialog" aria-modal="true" aria-label="মোবাইল নেভিগেশন" tabindex="-1" class="absolute right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-[var(--bg-canvas)] border-l border-[var(--border-hairline)] p-6 flex flex-col justify-between shadow-xl overflow-y-auto subtle-scroll">
         <div>
           <div class="flex items-center justify-between pb-5 border-b border-[var(--border-hairline)]">
             ${renderBrandLogo("porishor-brand-mobile")}
@@ -1979,7 +1981,16 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     if (!inSearch) closeExpandSearch();
   };
   const onDocKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') closeEverything();
+    if (e.key === 'Escape') {
+      closeEverything();
+      const mobileDrawer = document.getElementById('mobile-drawer');
+      if (mobileDrawer && !mobileDrawer.classList.contains('hidden')) {
+        mobileDrawer.classList.add('hidden');
+        mobileDrawer.setAttribute('aria-hidden', 'true');
+        document.getElementById('mobile-menu-open')?.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('overflow-hidden');
+      }
+    }
   };
   document.addEventListener('click', onDocClick);
   document.addEventListener('keydown', onDocKey);
@@ -1995,16 +2006,22 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const closeBtn = document.getElementById('mobile-menu-close');
   const backdrop = document.getElementById('mobile-drawer-backdrop');
 
-  const closeDrawer = () => {
+  const closeDrawer = (restoreFocus = true) => {
     if (!drawer) return;
     drawer.classList.add('hidden');
     drawer.setAttribute('aria-hidden', 'true');
+    openBtn?.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('overflow-hidden');
+    if (restoreFocus) openBtn?.focus();
   };
 
   openBtn?.addEventListener('click', () => {
     if (!drawer) return;
     drawer.classList.remove('hidden');
     drawer.setAttribute('aria-hidden', 'false');
+    openBtn.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('overflow-hidden');
+    closeBtn?.focus();
   });
   closeBtn?.addEventListener('click', closeDrawer);
   backdrop?.addEventListener('click', closeDrawer);
