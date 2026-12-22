@@ -16,6 +16,7 @@ export async function GET(_req: Request): Promise<Response> {
     status: 'eq.published',
     audio_url: 'not.is.null',
     order: 'published_at.desc',
+    limit: '200',
   });
 
   let posts: Array<Record<string, unknown>>;
@@ -27,6 +28,7 @@ export async function GET(_req: Request): Promise<Response> {
           apikey: apiKey,
           Authorization: 'Bearer ' + apiKey,
         },
+        signal: AbortSignal.timeout(8_000),
       },
     );
     if (!response.ok) {
