@@ -11,6 +11,7 @@ import {
 } from '../services/dataStore';
 import { getReaderPrefs, saveReaderPrefs } from '../services/readerPrefs';
 import { trackActiveReaders } from '../services/presenceTracker';
+import { startAudioReading, pauseAudioReading, resumeAudioReading, stopAudioReading, setAudioReadingRate } from '../services/audioReader';
 import { renderArticleCard, renderEmptyState, showToast } from '../components/ui';
 import { icons } from '../components/icons';
 import {
@@ -189,6 +190,8 @@ export function renderArticlePage(slug: string): string {
           </figure>`
             : ''
         }
+
+<section class="max-w-4xl mb-8 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5" aria-label="অডিওতে শুনুন"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-[var(--text-primary)]">প্রবন্ধটি শুনুন</div><p class="text-xs text-[var(--text-muted)] mt-1">বাংলা টেক্সট-টু-স্পিচ · ভয়েস ডিভাইসভেদে আলাদা হতে পারে</p></div><a href="/listen" data-link class="text-xs font-medium text-[var(--accent-text)] hover:underline">অডিও পাঠাগার →</a></div><div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" id="article-audio-play" class="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold">▶ শুনুন</button><button type="button" id="article-audio-pause" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">বিরতি</button><button type="button" id="article-audio-resume" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">চালু</button><button type="button" id="article-audio-stop" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">বন্ধ</button><label class="text-xs text-[var(--text-muted)] ml-auto">গতি <select id="article-audio-rate" class="ml-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"><option value="0.8">০.৮×</option><option value="1" selected>১×</option><option value="1.15">১.১৫×</option><option value="1.3">১.৩×</option><option value="1.5">১.৫×</option></select></label></div><p id="article-audio-status" class="mt-2 text-[11px] text-[var(--text-muted)]" aria-live="polite">শোনার জন্য Play চাপুন।</p></section>
 
         <!-- Two-Column Asymmetric Reading Canvas (Body + Sticky Margin Rail) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
@@ -426,6 +429,13 @@ export function bindArticlePageEvents(slug: string): void {
   if (!post) return;
 
   const progressBar = document.getElementById('reading-progress-bar');
+  const audioStatus = document.getElementById('article-audio-status');
+  const articleAudioText = () => (document.querySelector('#article-body-container .article-prose')?.textContent || post.summary).replace(/\s+/g, ' ').trim();
+  document.getElementById('article-audio-play')?.addEventListener('click', () => { try { startAudioReading(articleAudioText(), () => { if (audioStatus) audioStatus.textContent = 'শোনা সম্পন্ন হয়েছে।'; }); if (audioStatus) audioStatus.textContent = 'প্রবন্ধটি পড়ে শোনানো হচ্ছে…'; } catch (error) { if (audioStatus) audioStatus.textContent = error instanceof Error ? error.message : 'অডিও চালু করা যায়নি।'; } });
+  document.getElementById('article-audio-pause')?.addEventListener('click', () => { pauseAudioReading(); if (audioStatus) audioStatus.textContent = 'অডিও বিরতিতে আছে।'; });
+  document.getElementById('article-audio-resume')?.addEventListener('click', () => resumeAudioReading());
+  document.getElementById('article-audio-stop')?.addEventListener('click', () => { stopAudioReading(); if (audioStatus) audioStatus.textContent = 'অডিও বন্ধ করা হয়েছে।'; });
+  document.getElementById('article-audio-rate')?.addEventListener('change', (event) => setAudioReadingRate(Number((event.target as HTMLSelectElement).value)));
   const remainingEl = document.getElementById('remaining-read-time');
   const endMarker = document.getElementById('article-end-marker');
   const bodyEl = document.getElementById('article-body-container');
@@ -695,6 +705,7 @@ export function bindArticlePageEvents(slug: string): void {
 
   cleanupArticleListeners = () => {
     stopPresence();
+    stopAudioReading();
     window.removeEventListener('scroll', onScroll);
     document.removeEventListener('keydown', onPrintModalKey);
     observer?.disconnect();

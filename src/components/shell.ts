@@ -12,6 +12,7 @@ import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worl
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
 import { downloadRssFeed } from '../utils/rss';
+import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
 import { showToast } from './ui';
 import {
   DARK_THEME_OPTIONS,
@@ -132,6 +133,7 @@ export function renderHeader(currentPath: string): string {
             <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
           </button>
 
+          <a href="/listen" data-link data-nav-item class="inline-flex items-center h-10 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">শুনুন</a>
           <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden">লেখক</a>
           <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden">পাঠ-তালিকা</a>
           <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))}">সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
@@ -1015,6 +1017,7 @@ export function renderFooter(): string {
               <li><a href="/world" data-link class="hover:text-[var(--accent-text)]">বিশ্ব ভৌগোলিক সূচি</a></li>
               <li><a href="/pillars" data-link class="hover:text-[var(--accent-text)]">জ্ঞানস্তম্ভ ও বিষয়সমূহ</a></li>
               <li><a href="/collections" data-link class="hover:text-[var(--accent-text)]">পাঠ-তালিকা ও সিরিজ</a></li>
+              <li><a href="/listen" data-link class="hover:text-[var(--accent-text)]">অডিও পাঠাগার</a></li>
               <li><a href="/writers" data-link class="hover:text-[var(--accent-text)]">লেখক ও অবদানকারী</a></li>
               <li><a href="/search" data-link class="hover:text-[var(--accent-text)]">প্রবন্ধ অনুসন্ধান</a></li>
               <li><a href="/saved" data-link class="hover:text-[var(--accent-text)]">সংরক্ষিত তালিকা</a></li>
@@ -1375,6 +1378,8 @@ function renderAuthPopoverContent(errorMsg = ''): string {
   }
 
   return `
+    <button type="button" data-google-signin class="w-full h-10 mb-3 rounded-xl border border-[var(--border-strong)] bg-white text-[#202124] text-xs font-semibold inline-flex items-center justify-center gap-2 hover:bg-gray-50 cursor-pointer"><span class="font-bold text-base">G</span> Google দিয়ে চালিয়ে যান</button>
+    <div class="text-center text-[10px] text-[var(--text-muted)] mb-3">অথবা ইমেইল দিয়ে প্রবেশ করুন</div>
     <form id="nav-auth-email-form" class="space-y-3.5 text-xs">
       <div class="pb-2.5 border-b border-[var(--border-hairline)]">
         <div class="text-sm font-semibold text-[var(--text-primary)]">পাসওয়ার্ড ছাড়াই প্রবেশ</div>
@@ -1861,6 +1866,8 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       });
     });
 
+    authPopover.querySelector<HTMLButtonElement>('[data-google-signin]')?.addEventListener('click', () => { try { startGoogleReaderSignIn(); } catch (error) { showToast(error instanceof Error ? error.message : 'Google লগইন চালু করা যায়নি।', 'error'); } });
+
     const emailForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-email-form');
     emailForm?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1910,6 +1917,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
 
     authPopover.querySelector<HTMLButtonElement>('[data-auth-signout]')?.addEventListener('click', () => {
       signOutReader();
+      void signOutGoogleReader();
       refreshAuthUi();
       showToast('সফলভাবে সাইন আউট হয়েছে।', 'info');
     });
