@@ -219,7 +219,8 @@ export function updateDocumentMeta(opts: {
   ogType?: string;
   jsonLd?: Record<string, unknown>;
 }): void {
-  document.title = opts.title;
+  // Keep the browser/tab title intentionally minimal across every route.
+  document.title = 'পরিসর';
 
   const setMeta = (selector: string, attr: string, content: string) => {
     let el = document.querySelector(selector);
@@ -238,7 +239,7 @@ export function updateDocumentMeta(opts: {
   };
 
   setMeta('meta[name="description"]', 'content', opts.description);
-  setMeta('meta[property="og:title"]', 'content', opts.title);
+  setMeta('meta[property="og:title"]', 'content', 'পরিসর');
   setMeta('meta[property="og:description"]', 'content', opts.description);
   setMeta('meta[property="og:type"]', 'content', opts.ogType ?? 'website');
   setMeta('meta[name="robots"]', 'content', opts.robots ?? 'index, follow');
