@@ -2023,9 +2023,9 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     document.body.classList.add('overflow-hidden');
     closeBtn?.focus();
   });
-  closeBtn?.addEventListener('click', closeDrawer);
-  backdrop?.addEventListener('click', closeDrawer);
-  drawer?.querySelectorAll('a[data-link]').forEach((a) => a.addEventListener('click', closeDrawer));
+  closeBtn?.addEventListener('click', () => closeDrawer());
+  backdrop?.addEventListener('click', () => closeDrawer());
+  drawer?.querySelectorAll('a[data-link]').forEach((a) => a.addEventListener('click', () => closeDrawer()));
 
   const mwToggle = document.getElementById('mobile-world-toggle');
   const mwList = document.getElementById('mobile-world-list');
