@@ -27,7 +27,7 @@ export function renderAllPillarsPage(): string {
   const pillars = getActivePillars();
 
   updateDocumentMeta({
-    title: `১২টি স্তম্ভ ও ১৪০টি বিষয় — ${settings.siteName}`,
+    title: `১২টি স্তম্ভ ও ১৪০টি বিষয় • ${settings.siteName}`,
     description: 'পরিসরের ১২টি মূল জ্ঞানস্তম্ভ এবং ১৪০টি বিষয়ের পূর্ণাঙ্গ সূচিপত্র।',
     robots: 'index, follow',
   });
@@ -472,7 +472,7 @@ export function renderPillarPage(slug: string, params?: URLSearchParams): string
   const { settings, topics } = getDb();
   const pillar = getPillarBySlug(slug);
   if (!pillar) {
-    updateDocumentMeta({ title: `স্তম্ভ পাওয়া যায়নি — ${settings.siteName}`, description: 'অনুরোধকৃত স্তম্ভটি পাওয়া যায়নি।', robots: 'noindex, follow' });
+    updateDocumentMeta({ title: `স্তম্ভ পাওয়া যায়নি • ${settings.siteName}`, description: 'অনুরোধকৃত স্তম্ভটি পাওয়া যায়নি।', robots: 'noindex, follow' });
     return `<div class="max-w-3xl mx-auto px-4 py-20">${renderEmptyState('স্তম্ভ পাওয়া যায়নি', 'আপনি যে জ্ঞানস্তম্ভটি খুঁজছেন তা পাওয়া যায়নি।', `<a href="/pillars" data-link class="inline-flex px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium">সব স্তম্ভ দেখুন</a>`)}</div>`;
   }
 
@@ -485,7 +485,7 @@ export function renderPillarPage(slug: string, params?: URLSearchParams): string
   const { page, totalPages, featured, gridItems } = getCategoryPaginationSlice(posts, rawPage);
 
   updateDocumentMeta({
-    title: `${pillar.nameBn} — ${settings.siteName}`,
+    title: `${pillar.nameBn} • ${settings.siteName}`,
     description: pillar.description,
     robots: posts.length > 0 ? 'index, follow' : 'noindex, follow',
   });
@@ -581,7 +581,7 @@ export function renderTopicPage(slug: string, params?: URLSearchParams): string 
   const { settings } = getDb();
   const topic = getTopicBySlug(slug);
   if (!topic) {
-    updateDocumentMeta({ title: `বিষয় পাওয়া যায়নি — ${settings.siteName}`, description: 'অনুরোধকৃত বিষয়টি পাওয়া যায়নি।', robots: 'noindex, follow' });
+    updateDocumentMeta({ title: `বিষয় পাওয়া যায়নি • ${settings.siteName}`, description: 'অনুরোধকৃত বিষয়টি পাওয়া যায়নি।', robots: 'noindex, follow' });
     return `<div class="max-w-3xl mx-auto px-4 py-20">${renderEmptyState('বিষয় পাওয়া যায়নি', 'আপনি যে বিষয়টি খুঁজছেন তা পাওয়া যায়নি।', `<a href="/pillars" data-link class="inline-flex px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium">সব বিষয় দেখুন</a>`)}</div>`;
   }
 
@@ -593,7 +593,7 @@ export function renderTopicPage(slug: string, params?: URLSearchParams): string 
 
   // Mark empty topics as noindex per specification
   updateDocumentMeta({
-    title: `${topic.nameBn} — ${settings.siteName}`,
+    title: `${topic.nameBn} • ${settings.siteName}`,
     description: topic.description || `${pillar?.nameBn || ''} বিষয়ের প্রবন্ধসমূহ।`,
     robots: posts.length > 0 ? 'index, follow' : 'noindex, follow',
   });

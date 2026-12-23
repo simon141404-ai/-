@@ -7,7 +7,7 @@ export function renderAboutPage(): string {
   const publishedCount = posts.filter((p) => p.status === 'published').length;
 
   updateDocumentMeta({
-    title: `আমাদের সম্পর্কে — ${settings.siteName}`,
+    title: `আমাদের সম্পর্কে • ${settings.siteName}`,
     description: 'পরিসরের লক্ষ্য, সম্পাদকীয় কাঠামো ও ১২টি স্তম্ভের পরিচিতি।',
     robots: 'index, follow',
   });
@@ -17,7 +17,7 @@ export function renderAboutPage(): string {
       <header class="pb-8 mb-10 border-b border-[var(--border-hairline)]">
         <p class="text-xs font-medium text-[var(--accent-text)] mb-2">পরিচিতি</p>
         <h1 class="font-editorial text-3xl sm:text-4xl font-bold text-[var(--text-primary)] mb-4">
-          ${escapeHtml(settings.siteName)} — শান্ত, সুশৃঙ্খল বাংলা পাঠের পরিসর
+          ${escapeHtml(settings.siteName)} • শান্ত, সুশৃঙ্খল বাংলা পাঠের পরিসর
         </h1>
         <p class="text-lg text-[var(--text-secondary)] leading-relaxed">
           দ্রুতগতির শিরোনাম ও বিভ্রান্তিকর বিজ্ঞাপনের ভিড়ে ${escapeHtml(settings.siteName)} তৈরি হয়েছে নির্ভরযোগ্য, দীর্ঘস্থায়ী এবং পাঠকবান্ধব বাংলা প্রবন্ধের জন্য।
@@ -55,7 +55,7 @@ export function renderContactPage(): string {
   const { settings } = getDb();
 
   updateDocumentMeta({
-    title: `যোগাযোগ ও মতামত — ${settings.siteName}`,
+    title: `যোগাযোগ ও মতামত • ${settings.siteName}`,
     description: 'পরামর্শ, তথ্যগত সংশোধনী বা সাধারণ জিজ্ঞাসার জন্য আমাদের লিখুন।',
     robots: 'index, follow',
   });
@@ -175,7 +175,7 @@ export function bindContactFormEvents(): void {
 export function renderPrivacyPage(): string {
   const { settings } = getDb();
   updateDocumentMeta({
-    title: `গোপনীয়তা নীতি — ${settings.siteName}`,
+    title: `গোপনীয়তা নীতি • ${settings.siteName}`,
     description: 'পরিসরে পাঠকের তথ্য সংরক্ষণ ও গোপনীয়তা নীতিমালা।',
     robots: 'index, follow',
   });
@@ -203,7 +203,7 @@ export function renderPrivacyPage(): string {
 export function renderTermsPage(): string {
   const { settings } = getDb();
   updateDocumentMeta({
-    title: `ব্যবহারের শর্তাবলি — ${settings.siteName}`,
+    title: `ব্যবহারের শর্তাবলি • ${settings.siteName}`,
     description: 'পরিসরের বিষয়বস্তু ব্যবহার ও কপিরাইট শর্তাবলি।',
     robots: 'index, follow',
   });
@@ -230,7 +230,7 @@ export function renderTermsPage(): string {
 export function renderEditorialPolicyPage(): string {
   const { settings } = getDb();
   updateDocumentMeta({
-    title: `সম্পাদনা ও তথ্য যাচাই নীতি — ${settings.siteName}`,
+    title: `সম্পাদনা ও তথ্য যাচাই নীতি • ${settings.siteName}`,
     description: 'পরিসরের তথ্য যাচাই পদ্ধতি, নিরপেক্ষতার মানদণ্ড এবং সংশোধনী নীতিমালা।',
     robots: 'index, follow',
   });
@@ -265,7 +265,7 @@ export function renderEditorialPolicyPage(): string {
 export function renderContributePage(): string {
   const { settings } = getDb();
   updateDocumentMeta({
-    title: `লেখা জমা দিন / অবদান রাখুন — ${settings.siteName}`,
+    title: `লেখা জমা দিন / অবদান রাখুন • ${settings.siteName}`,
     description: 'গবেষক, লেখক ও বিশেষজ্ঞদের জন্য পরিসরে প্রবন্ধ জমা দেওয়ার নির্দেশিকা।',
     robots: 'index, follow',
   });
@@ -306,7 +306,7 @@ export function renderContributePage(): string {
 export function renderNotFoundPage(): string {
   const { settings } = getDb();
   updateDocumentMeta({
-    title: `৪০৪ — পাতা পাওয়া যায়নি | ${settings.siteName}`,
+    title: `৪০৪ • পাতা পাওয়া যায়নি • ${settings.siteName}`,
     description: 'আপনি যে পাতাটি খুঁজছেন তা পাওয়া যায়নি।',
     robots: 'noindex, nofollow',
   });

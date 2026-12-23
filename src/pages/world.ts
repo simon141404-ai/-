@@ -22,7 +22,7 @@ export function renderWorldPage(params?: URLSearchParams): string {
     (initialCountry ? COUNTRIES.find((c) => c.iso === initialCountry)?.continentId || '' : '');
 
   updateDocumentMeta({
-    title: `বিশ্ব ভৌগোলিক ও প্রশাসনিক সূচি — ${settings.siteName}`,
+    title: `বিশ্ব ভৌগোলিক ও প্রশাসনিক সূচি • ${settings.siteName}`,
     description: `পৃথিবীর ${toBnDigits(stats.continents)}টি মহাদেশ, ${toBnDigits(stats.unMembers)}টি জাতিসংঘ সদস্যরাষ্ট্র, পর্যবেক্ষক ও বিশেষ অঞ্চলসহ মোট ${toBnDigits(stats.totalEntries)}টি দেশ ও অঞ্চল এবং বাংলাদেশের ${toBnDigits(stats.bdDivisions)}টি বিভাগ, ${toBnDigits(stats.bdDistricts)}টি জেলা ও ${toBnDigits(stats.bdUpazilas)}টি উপজেলার সুবিন্যস্ত সূচি।`,
     robots: 'index, follow',
   });

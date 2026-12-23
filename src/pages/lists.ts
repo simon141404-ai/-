@@ -8,7 +8,7 @@ export function renderListsIndexPage(): string {
   const { settings } = getDb();
 
   updateDocumentMeta({
-    title: `পাঠ-তালিকা ও সিরিজ — ${settings.siteName}`,
+    title: `পাঠ-তালিকা ও সিরিজ • ${settings.siteName}`,
     description: 'বিষয়ভিত্তিক সাজানো ধারাবাহিক বাংলা প্রবন্ধের পাঠক্রম ও গভীর পাঠের তালিকা।',
     robots: 'index, follow',
   });
@@ -93,7 +93,7 @@ export function renderListDetailPage(slug: string): string {
 
   if (!list) {
     updateDocumentMeta({
-      title: `পাঠ-তালিকা পাওয়া যায়নি — ${settings.siteName}`,
+      title: `পাঠ-তালিকা পাওয়া যায়নি • ${settings.siteName}`,
       description: 'অনুরোধকৃত পাঠ-তালিকাটি পাওয়া যায়নি।',
       robots: 'noindex, follow',
     });
@@ -114,7 +114,7 @@ export function renderListDetailPage(slug: string): string {
   const totalMinutes = posts.reduce((acc, p) => acc + p.readingMinutes, 0);
 
   updateDocumentMeta({
-    title: `${list.titleBn} — পাঠ-তালিকা — ${settings.siteName}`,
+    title: `${list.titleBn} • পাঠ-তালিকা • ${settings.siteName}`,
     description: list.descriptionBn,
     robots: 'index, follow',
   });

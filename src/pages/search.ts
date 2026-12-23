@@ -28,7 +28,7 @@ export function renderSearchPage(params: URLSearchParams): string {
   });
 
   updateDocumentMeta({
-    title: q ? `“${q}” অনুসন্ধানের ফলাফল — ${settings.siteName}` : `অনুসন্ধান — ${settings.siteName}`,
+    title: q ? `“${q}” অনুসন্ধানের ফলাফল • ${settings.siteName}` : `অনুসন্ধান • ${settings.siteName}`,
     description: 'বাংলা ও ইংরেজি কীওয়ার্ড, স্তম্ভ এবং বিষয় অনুযায়ী প্রবন্ধ অনুসন্ধান করুন।',
     robots: 'noindex, follow',
   });

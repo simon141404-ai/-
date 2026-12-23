@@ -65,7 +65,7 @@ export function setAdminTab(tab: AdminTab, postId: string | null = null): void {
 export function renderAdminLoginPage(): string {
   const { settings } = getDb();
   updateDocumentMeta({
-    title: `সম্পাদক লগইন — ${settings.siteName}`,
+    title: `সম্পাদক লগইন • ${settings.siteName}`,
     description: 'সংরক্ষিত সম্পাদক প্যানেল প্রবেশদ্বার।',
     robots: 'noindex, nofollow',
   });
@@ -152,7 +152,7 @@ export function renderAdminDashboard(): string {
   const unreadCount = messages.filter((m) => !m.isRead).length;
 
   updateDocumentMeta({
-    title: `সম্পাদক প্যানেল — ${settings.siteName}`,
+    title: `সম্পাদক প্যানেল • ${settings.siteName}`,
     description: 'কনটেন্ট, স্তম্ভ, বিষয়, মিডিয়া ও সেটিংস ব্যবস্থাপনা।',
     robots: 'noindex, nofollow',
   });
@@ -183,7 +183,7 @@ export function renderAdminDashboard(): string {
         <div>
           <p class="text-xs text-[var(--text-muted)]">সম্পাদক প্যানেল · ${escapeHtml(session?.displayName || 'মালিক')} (${escapeHtml(session?.email || '')})</p>
           <h1 class="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)] mt-0.5">
-            ${escapeHtml(settings.siteName)} — কনটেন্ট ব্যবস্থাপনা
+            ${escapeHtml(settings.siteName)} • কনটেন্ট ব্যবস্থাপনা
           </h1>
         </div>
         <div class="flex items-center gap-2 shrink-0">

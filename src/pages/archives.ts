@@ -58,7 +58,7 @@ export function renderArchivesPage(params: URLSearchParams): string {
     : '';
 
   updateDocumentMeta({
-    title: `প্রবন্ধ আর্কাইভ${selectedYear ? ' — ' + selectedLabel : ''} — ${settings.siteName}`,
+    title: `প্রবন্ধ আর্কাইভ${selectedYear ? ' • ' + selectedLabel : ''} • ${settings.siteName}`,
     description: 'প্রকাশের বছর ও মাস অনুযায়ী পরিসরের সব প্রকাশিত প্রবন্ধ খুঁজে পড়ুন।',
     robots: 'index, follow',
   });
