@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "পরিসর — বাংলা জ্ঞান ও পাঠের প্ল্যাটফর্ম",
+  "short_name": "পরিসর",
+  "description": "পড়ুন · শুনুন · ভাবুন",
+  "lang": "bn",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f7f2",
+  "theme_color": "#183d32",
+  "categories": ["education", "books", "news"],
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,129 @@
+export type AccentPreset = 'lapis' | 'forest' | 'bronze';
+export type ThemeMode = 'light' | 'dark';
+export type PostStatus = 'draft' | 'published';
+
+export interface Pillar {
+  id: string;
+  slug: string;
+  nameEn: string;
+  nameBn: string;
+  description: string;
+  sortOrder: number;
+  isActive: boolean;
+  tone: string; // Subtle neutral tint for typographic editorial plates
+}
+
+export interface Topic {
+  id: string;
+  pillarId: string;
+  slug: string;
+  nameEn: string;
+  nameBn: string;
+  description: string;
+  isActive: boolean;
+}
+
+export interface MediaItem {
+  id: string;
+  dataUrl: string; // Public Storage URL or local preview data URL
+  storagePath?: string;
+  altText: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface Post {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  bodyHtml: string;
+  pillarId: string;
+  topicId: string;
+  coverImageUrl: string;
+  coverAlt: string;
+  coverCaption?: string;
+  audioUrl?: string;
+  audioTitle?: string;
+  audioDescription?: string;
+  audioDurationSeconds?: number;
+  audioFileSizeBytes?: number;
+  audioMimeType?: string;
+  authorName: string;
+  status: PostStatus;
+  isFeatured: boolean;
+  featuredOrder: number | null;
+  wordCount: number;
+  readingMinutes: number;
+  publishedAt: string; // ISO UTC
+  updatedAt: string; // ISO UTC
+  totalViews: number;
+}
+
+export interface DailyViewRecord {
+  postId: string;
+  day: string; // YYYY-MM-DD in Asia/Dhaka
+  count: number;
+}
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface SiteSettings {
+  siteName: string;
+  siteTagline: string;
+  heroHeadline: string;
+  heroSubtitle: string;
+  heroCtaText: string;
+  contactEmail: string;
+  footerNote: string;
+  editorialDisclaimer: string;
+  accentPreset: AccentPreset;
+  showEmptyTopicsInNav: boolean;
+}
+
+export interface AdminSession {
+  email: string;
+  displayName: string;
+  role: 'owner' | 'editor';
+  token: string;
+  expiresAt: number;
+}
+
+export interface NewsletterSubscriber {
+  id: string;
+  email: string;
+  source: 'homepage' | 'footer';
+  isActive: boolean;
+  subscribedAt: string;
+}
+
+export interface AppDatabase {
+  schemaVersion: number;
+  pillars: Pillar[];
+  topics: Topic[];
+  posts: Post[];
+  media: MediaItem[];
+  dailyViews: DailyViewRecord[];
+  messages: ContactMessage[];
+  newsletterSubscribers: NewsletterSubscriber[];
+  settings: SiteSettings;
+}
+
+export interface AdminCredentialRecord {
+  email: string;
+  displayName: string;
+  role: 'owner' | 'editor';
+  salt: string;
+  passwordHash: string;
+}

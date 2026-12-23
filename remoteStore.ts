@@ -1,0 +1,468 @@
+import type { AppDatabase, ContactMessage, MediaItem, NewsletterSubscriber, Pillar, Post, SiteSettings, Topic } from '../types';
+import { INITIAL_PILLARS } from '../data/pillarsAndTopics';
+import {
+  getSupabaseConfig,
+  getValidSupabaseSession,
+  isSupabaseConfigured,
+  supabaseRequest,
+} from './supabaseClient';
+
+type Row = Record<string, any>;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const uuid = (): string => crypto.randomUUID();
+const isUuid = (value: string): boolean => UUID_RE.test(value);
+
+async function adminSession() {
+  const session = await getValidSupabaseSession();
+  if (!session?.access_token || !session.admin_profile) {
+    throw new Error('অ্যাডমিন সেশন পাওয়া যায়নি। আবার লগইন করে চেষ্টা করুন।');
+  }
+  return session;
+}
+
+function encodeFilter(value: string): string {
+  return encodeURIComponent(value);
+}
+
+function rowUrl(table: string, query: string): string {
+  return query ? `/rest/v1/${table}?${query}` : `/rest/v1/${table}`;
+}
+
+async function fetchRows<T extends Row>(table: string, query: string, token?: string): Promise<T[]> {
+  return supabaseRequest<T[]>(rowUrl(table, query), { method: 'GET' }, token);
+}
+
+function mapPillar(row: Row, current: AppDatabase): Pillar {
+  const known = current.pillars.find((p) => p.slug === row.slug)
+    || INITIAL_PILLARS.find((p) => p.slug === row.slug);
+  return {
+    id: row.id,
+    slug: row.slug,
+    nameEn: row.name_en,
+    nameBn: row.name_bn,
+    description: row.description || '',
+    sortOrder: Number(row.sort_order || 0),
+    isActive: Boolean(row.is_active),
+    tone: known?.tone || 'neutral',
+  };
+}
+
+function mapTopic(row: Row): Topic {
+  return {
+    id: row.id,
+    pillarId: row.pillar_id,
+    slug: row.slug,
+    nameEn: row.name_en,
+    nameBn: row.name_bn,
+    description: row.description || '',
+    isActive: Boolean(row.is_active),
+  };
+}
+
+function mapMedia(row: Row): MediaItem {
+  return {
+    id: row.id,
+    dataUrl: row.public_url,
+    storagePath: row.storage_path,
+    altText: row.alt_text,
+    mimeType: row.mime_type,
+    width: Number(row.width || 0),
+    height: Number(row.height || 0),
+    sizeBytes: Number(row.file_size_bytes || 0),
+    createdAt: row.created_at,
+  };
+}
+
+function mapPost(row: Row, mediaById: Map<string, MediaItem>, viewsByPost: Map<string, number>): Post {
+  const cover = row.cover_image_id ? mediaById.get(row.cover_image_id) : undefined;
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary || '',
+    bodyHtml: row.body_html || '',
+    pillarId: row.pillar_id,
+    topicId: row.topic_id,
+    coverImageUrl: cover?.dataUrl || '',
+    coverAlt: row.cover_alt || cover?.altText || '',
+    coverCaption: row.cover_caption || '',
+    audioUrl: row.audio_url || '',
+    audioTitle: row.audio_title || '',
+    audioDescription: row.audio_description || '',
+    audioDurationSeconds: Number(row.audio_duration_seconds || 0),
+    audioFileSizeBytes: Number(row.audio_file_size_bytes || 0),
+    audioMimeType: row.audio_mime_type || '',
+    authorName: row.author_name || 'সম্পাদনা পর্ষদ',
+    status: row.status === 'published' ? 'published' : 'draft',
+    isFeatured: Boolean(row.is_featured),
+    featuredOrder: row.featured_order === null ? null : Number(row.featured_order),
+    wordCount: Number(row.word_count || 0),
+    readingMinutes: Math.max(1, Number(row.reading_minutes || 1)),
+    publishedAt: row.published_at || row.created_at,
+    updatedAt: row.updated_at || row.created_at,
+    totalViews: viewsByPost.get(row.id) || 0,
+  };
+}
+
+function mapNewsletterSubscriber(row: Row): NewsletterSubscriber {
+  return {
+    id: row.id,
+    email: row.email,
+    source: row.source === 'footer' ? 'footer' : 'homepage',
+    isActive: Boolean(row.is_active),
+    subscribedAt: row.subscribed_at,
+  };
+}
+
+function mapContact(row: Row): ContactMessage {
+  return {
+    id: row.id,
+    name: row.sender_name,
+    email: row.sender_email,
+    subject: row.subject || 'সাধারণ মতামত',
+    message: row.message,
+    isRead: Boolean(row.is_read),
+    createdAt: row.created_at,
+  };
+}
+
+export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatabase> {
+  if (!isSupabaseConfigured()) return current;
+
+  const session = await getValidSupabaseSession().catch(() => null);
+  const token = session?.admin_profile ? session.access_token : undefined;
+  const admin = Boolean(token);
+
+  const [pillarRows, topicRows, postRows, mediaRows, viewRows, settingsRows, messageRows, newsletterRows] = await Promise.all([
+    fetchRows('pillars', 'select=id,slug,name_en,name_bn,description,sort_order,is_active&order=sort_order.asc', token),
+    fetchRows('topics', 'select=id,pillar_id,slug,name_en,name_bn,description,is_active&order=slug.asc', token),
+    fetchRows('posts', 'select=id,slug,title,summary,body_html,pillar_id,topic_id,cover_image_id,cover_alt,cover_caption,audio_url,audio_title,audio_description,audio_duration_seconds,audio_file_size_bytes,audio_mime_type,author_name,status,is_featured,featured_order,word_count,reading_minutes,published_at,updated_at,created_at&order=published_at.desc.nullslast', token),
+    fetchRows('media', 'select=id,storage_path,public_url,alt_text,width,height,mime_type,file_size_bytes,created_at&order=created_at.desc', token),
+    fetchRows('post_views', 'select=post_id,view_day,view_count', token),
+    fetchRows('site_settings', 'select=setting_key,setting_value&setting_key=eq.general&limit=1', token),
+    admin
+      ? fetchRows('contact_messages', 'select=id,sender_name,sender_email,subject,message,is_read,created_at&order=created_at.desc', token)
+      : Promise.resolve([] as Row[]),
+    admin
+      ? fetchRows('newsletter_subscribers', 'select=id,email,source,is_active,subscribed_at&order=subscribed_at.desc', token)
+      : Promise.resolve([] as Row[]),
+  ]);
+
+  const pillars = pillarRows.map((row) => mapPillar(row, current));
+  const topicOrder = new Map(current.topics.map((topic, index) => [topic.slug, index]));
+  const topics = topicRows.map(mapTopic).sort((a, b) =>
+    (topicOrder.get(a.slug) ?? Number.MAX_SAFE_INTEGER) -
+    (topicOrder.get(b.slug) ?? Number.MAX_SAFE_INTEGER),
+  );
+  const media = mediaRows.map(mapMedia);
+  const mediaById = new Map(media.map((item) => [item.id, item]));
+  const viewsByPost = new Map<string, number>();
+  const dailyViews = viewRows.map((row) => {
+    const count = Number(row.view_count || 0);
+    viewsByPost.set(row.post_id, (viewsByPost.get(row.post_id) || 0) + count);
+    return { postId: row.post_id, day: String(row.view_day), count };
+  });
+  const posts = postRows.map((row) => mapPost(row, mediaById, viewsByPost));
+  const storedSettings = settingsRows[0]?.setting_value;
+  const settings = storedSettings && typeof storedSettings === 'object'
+    ? { ...current.settings, ...(storedSettings as Partial<SiteSettings>) }
+    : current.settings;
+
+  return {
+    ...current,
+    pillars,
+    topics,
+    posts,
+    media,
+    dailyViews,
+    messages: admin ? messageRows.map(mapContact) : [],
+    newsletterSubscribers: admin ? newsletterRows.map(mapNewsletterSubscriber) : [],
+    settings,
+  };
+}
+
+async function postJson<T>(path: string, value: unknown, token: string): Promise<T> {
+  return supabaseRequest<T>(
+    path,
+    {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify(value),
+    },
+    token,
+  );
+}
+
+async function patchJson(path: string, value: unknown, token: string): Promise<void> {
+  await supabaseRequest(path, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify(value),
+  }, token);
+}
+
+async function deleteRows(path: string, token: string): Promise<void> {
+  await supabaseRequest(path, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }, token);
+}
+
+export async function saveRemotePost(post: Post, db: AppDatabase): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(post.id)) post.id = uuid();
+  if (!isUuid(post.pillarId) || !isUuid(post.topicId)) {
+    throw new Error('স্তম্ভ ও বিষয় ডেটাবেস থেকে লোড হয়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।');
+  }
+  const media = db.media.find((item) => item.dataUrl === post.coverImageUrl || item.id === post.coverImageUrl);
+  await postJson(rowUrl('posts', 'on_conflict=id'), {
+    id: post.id,
+    slug: post.slug,
+    title: post.title,
+    summary: post.summary,
+    body_html: post.bodyHtml,
+    pillar_id: post.pillarId,
+    topic_id: post.topicId,
+    cover_image_id: media && isUuid(media.id) ? media.id : null,
+    cover_alt: post.coverAlt,
+    cover_caption: post.coverCaption || '',
+    audio_url: post.audioUrl || null,
+    audio_title: post.audioTitle || '',
+    audio_description: post.audioDescription || '',
+    audio_duration_seconds: post.audioDurationSeconds || null,
+    audio_file_size_bytes: post.audioFileSizeBytes || null,
+    audio_mime_type: post.audioMimeType || null,
+    author_name: post.authorName,
+    status: post.status,
+    is_featured: post.isFeatured,
+    featured_order: post.isFeatured ? post.featuredOrder : null,
+    word_count: post.wordCount,
+    reading_minutes: post.readingMinutes,
+    published_at: post.status === 'published' ? post.publishedAt : null,
+    updated_at: post.updatedAt,
+  }, session.access_token);
+}
+
+export async function deleteRemotePost(postId: string): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(postId)) return;
+  await deleteRows(rowUrl('post_views', `post_id=eq.${encodeFilter(postId)}`), session.access_token);
+  await deleteRows(rowUrl('posts', `id=eq.${encodeFilter(postId)}`), session.access_token);
+}
+
+export async function saveRemotePillar(pillar: Pillar): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(pillar.id)) throw new Error('স্তম্ভের ডেটাবেস আইডি পাওয়া যায়নি।');
+  await patchJson(rowUrl('pillars', `id=eq.${encodeFilter(pillar.id)}`), {
+    name_bn: pillar.nameBn,
+    name_en: pillar.nameEn,
+    description: pillar.description,
+    sort_order: pillar.sortOrder,
+    is_active: pillar.isActive,
+    updated_at: new Date().toISOString(),
+  }, session.access_token);
+}
+
+export async function saveRemoteTopic(topic: Topic): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(topic.id) || !isUuid(topic.pillarId)) throw new Error('বিষয়ের ডেটাবেস আইডি পাওয়া যায়নি।');
+  await patchJson(rowUrl('topics', `id=eq.${encodeFilter(topic.id)}`), {
+    pillar_id: topic.pillarId,
+    name_bn: topic.nameBn,
+    name_en: topic.nameEn,
+    description: topic.description,
+    is_active: topic.isActive,
+    updated_at: new Date().toISOString(),
+  }, session.access_token);
+}
+
+export async function createRemoteTopic(topic: Topic): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(topic.id)) topic.id = uuid();
+  if (!isUuid(topic.pillarId)) throw new Error('স্তম্ভের ডেটাবেস আইডি পাওয়া যায়নি।');
+  await postJson(rowUrl('topics', 'on_conflict=id'), {
+    id: topic.id,
+    pillar_id: topic.pillarId,
+    slug: topic.slug,
+    name_en: topic.nameEn,
+    name_bn: topic.nameBn,
+    description: topic.description,
+    is_active: topic.isActive,
+  }, session.access_token);
+}
+
+export async function uploadRemoteMedia(item: MediaItem): Promise<void> {
+  const session = await adminSession();
+  const { url, key } = getSupabaseConfig();
+  if (!url || !key) throw new Error('Supabase configuration পাওয়া যায়নি।');
+  if (!isUuid(item.id)) item.id = uuid();
+
+  if (!item.dataUrl.startsWith('data:')) {
+    throw new Error('মিডিয়া ফাইলের ডেটা পাওয়া যায়নি; আবার আপলোড করুন।');
+  }
+  const blob = await (await fetch(item.dataUrl)).blob();
+  const mimeType = blob.type || item.mimeType || 'image/webp';
+  const extension: Record<string, string> = {
+    'image/webp': 'webp',
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/avif': 'avif',
+  };
+  const ext = extension[mimeType];
+  if (!ext) throw new Error('শুধু WebP, JPEG, PNG বা AVIF ছবি আপলোড করা যাবে।');
+  if (blob.size > 5 * 1024 * 1024) throw new Error('ছবির আকার ৫ মেগাবাইটের বেশি হতে পারবে না।');
+
+  const storagePath = `${session.user.id}/${item.id}.${ext}`;
+  const encodedPath = storagePath.split('/').map(encodeURIComponent).join('/');
+  const upload = await fetch(`${url}/storage/v1/object/editorial-media/${encodedPath}`, {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': mimeType,
+      'x-upsert': 'false',
+    },
+    body: blob,
+  });
+  if (!upload.ok) {
+    const detail = await upload.text();
+    throw new Error(detail || `ছবি আপলোড ব্যর্থ হয়েছে (${upload.status})।`);
+  }
+
+  const publicUrl = `${url}/storage/v1/object/public/editorial-media/${encodedPath}`;
+  item.storagePath = storagePath;
+  item.dataUrl = publicUrl;
+  item.mimeType = mimeType;
+  try {
+    await postJson(rowUrl('media', 'on_conflict=id'), {
+      id: item.id,
+      storage_path: storagePath,
+      public_url: publicUrl,
+      alt_text: item.altText,
+      width: item.width,
+      height: item.height,
+      mime_type: mimeType,
+      file_size_bytes: blob.size,
+      uploaded_by: session.user.id,
+    }, session.access_token);
+  } catch (error) {
+    await fetch(`${url}/storage/v1/object/editorial-media`, {
+      method: 'DELETE',
+      headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: [storagePath] }),
+    }).catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function updateRemoteMediaAlt(id: string, altText: string): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(id)) throw new Error('মিডিয়ার ডেটাবেস আইডি পাওয়া যায়নি।');
+  await patchJson(rowUrl('media', `id=eq.${encodeFilter(id)}`), { alt_text: altText }, session.access_token);
+}
+
+export async function deleteRemoteMedia(item: MediaItem, posts: Post[]): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(item.id)) return;
+  if (posts.some((post) => post.coverImageUrl === item.dataUrl)) {
+    throw new Error('এই ছবিটি কোনো প্রবন্ধে ব্যবহৃত হচ্ছে। আগে প্রবন্ধ থেকে ছবিটি সরান।');
+  }
+  if (item.storagePath && !item.storagePath.startsWith('static/')) {
+    const { url, key } = getSupabaseConfig();
+    const response = await fetch(`${url}/storage/v1/object/editorial-media`, {
+      method: 'DELETE',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ prefixes: [item.storagePath] }),
+    });
+    if (!response.ok) {
+      throw new Error('Storage থেকে ছবিটি মুছে ফেলা যায়নি।');
+    }
+  }
+  await deleteRows(rowUrl('media', `id=eq.${encodeFilter(item.id)}`), session.access_token);
+}
+
+export async function saveRemoteContactMessage(message: ContactMessage): Promise<void> {
+  // Anonymous visitors have INSERT-only access, so request a minimal response (no SELECT needed).
+  await supabaseRequest(
+    rowUrl('contact_messages', ''),
+    {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        id: message.id,
+        sender_name: message.name,
+        sender_email: message.email,
+        subject: message.subject,
+        message: message.message,
+        spam_flag: false,
+      }),
+    },
+  );
+}
+
+export async function setRemoteMessageRead(id: string, isRead: boolean): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(id)) return;
+  await patchJson(rowUrl('contact_messages', `id=eq.${encodeFilter(id)}`), { is_read: isRead }, session.access_token);
+}
+
+export async function deleteRemoteMessage(id: string): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(id)) return;
+  await deleteRows(rowUrl('contact_messages', `id=eq.${encodeFilter(id)}`), session.access_token);
+}
+
+export async function saveRemoteSettings(settings: SiteSettings): Promise<void> {
+  const session = await adminSession();
+  await postJson(rowUrl('site_settings', 'on_conflict=setting_key'), {
+    setting_key: 'general',
+    setting_value: settings,
+    updated_at: new Date().toISOString(),
+  }, session.access_token);
+}
+
+
+export async function saveRemoteNewsletterSubscriber(
+  email: string,
+  source: 'homepage' | 'footer',
+): Promise<void> {
+  // This table deliberately exposes INSERT only to public visitors. Do not request a returned row.
+  await supabaseRequest(
+    rowUrl('newsletter_subscribers', ''),
+    {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ email, source, is_active: true }),
+    },
+  );
+}
+
+
+/** Upload a podcast audio file to the public bucket; only active admins may upload. */
+export async function uploadPodcastAudio(file: File, postId: string): Promise<{ url: string; path: string }> {
+  const session = await adminSession();
+  const allowed = ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/webm', 'audio/x-m4a'];
+  if (!allowed.includes(file.type)) throw new Error('MP3, M4A, AAC, OGG, WAV বা WebM অডিও ফাইল দিন।');
+  if (file.size > 200 * 1024 * 1024) throw new Error('অডিও ফাইল ২০০ MB-এর বেশি হতে পারবে না।');
+  const { url, key } = getSupabaseConfig();
+  const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-90) || 'audio';
+  const path = `${postId}/${crypto.randomUUID()}-${safeName}`;
+  const response = await fetch(`${url}/storage/v1/object/porishor-audio/${path.split('/').map(encodeURIComponent).join('/')}`, {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': file.type,
+      'x-upsert': 'false',
+    },
+    body: file,
+  });
+  if (!response.ok) {
+    let message = 'অডিও আপলোড করা যায়নি।';
+    try { const body = await response.json(); message = body.message || body.error || message; } catch {}
+    throw new Error(message);
+  }
+  return { url: `${url}/storage/v1/object/public/porishor-audio/${path.split('/').map(encodeURIComponent).join('/')}`, path };
+}

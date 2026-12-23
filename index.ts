@@ -1,0 +1,278 @@
+import { applyAccent, getDb, initializeRemoteData, toggleBookmark } from './services/dataStore';
+import { applyReaderPrefs, syncThemeToggleToReaderPrefs } from './services/readerPrefs';
+import { isAdminAuthenticated, restoreAdminSession } from './services/authService';
+import { bindShellEvents, renderFooter, renderHeader } from './components/shell';
+import { showToast } from './components/ui';
+import { completeGoogleReaderSignIn, restoreGoogleReaderSession } from './services/googleReaderAuth';
+import { renderListenPage, bindListenPageEvents } from './pages/listen';
+import { bindHomePageEvents, renderHomePage } from './pages/home';
+import { bindWorldPageEvents, renderWorldPage } from './pages/world';
+import {
+  bindAllPillarsEvents,
+  renderAllPillarsPage,
+  renderPillarPage,
+  renderTopicPage,
+} from './pages/taxonomy';
+import { bindSearchPageEvents, renderSearchPage } from './pages/search';
+import {
+  bindArticlePageEvents,
+  disposeArticleListeners,
+  renderArticlePage,
+} from './pages/article';
+import { bindSavedPageEvents, renderSavedPage } from './pages/saved';
+import { renderArchivesPage } from './pages/archives';
+import { renderListDetailPage, renderListsIndexPage } from './pages/lists';
+import { renderWriterPage, renderWritersPage } from './pages/writers';
+import {
+  bindContactFormEvents,
+  renderAboutPage,
+  renderContactPage,
+  renderContributePage,
+  renderEditorialPolicyPage,
+  renderNotFoundPage,
+  renderPrivacyPage,
+  renderTermsPage,
+} from './pages/staticPages';
+import {
+  bindAdminDashboardEvents,
+  bindAdminLoginEvents,
+  renderAdminDashboard,
+  renderAdminLoginPage,
+} from './pages/admin';
+
+const appRoot = document.getElementById('app') as HTMLElement;
+
+let introDismissed = false;
+let remoteInitError: string | null = null;
+function dismissPorishorIntro(): void {
+  if (introDismissed) return;
+  const intro = document.getElementById('porishor-intro');
+  if (!intro) return;
+  introDismissed = true;
+  intro.classList.add('is-leaving');
+  window.setTimeout(() => intro.remove(), 460);
+}
+window.setTimeout(dismissPorishorIntro, 3600);
+
+
+function navigate(url: string, replace = false): void {
+  if (replace) {
+    window.history.replaceState({}, '', url);
+  } else {
+    window.history.pushState({}, '', url);
+  }
+  renderRoute();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function renderRoute(): void {
+  disposeArticleListeners();
+  if (remoteInitError) {
+    appRoot.innerHTML = `
+      <main class="min-h-screen flex items-center justify-center px-5 py-16 bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        <section class="max-w-lg w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-7 text-center shadow-xl">
+          <div class="mx-auto mb-4 w-12 h-12 rounded-full bg-[var(--status-warn-bg)] text-[var(--status-warn)] flex items-center justify-center">!</div>
+          <h1 class="font-editorial text-2xl font-bold mb-2">ডেটা লোড করা যায়নি</h1>
+          <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-5">পরিসরের মূল ডেটাবেস থেকে তথ্য আনা যাচ্ছে না। ভুল বা পুরোনো নমুনা তথ্য দেখানো হচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।</p>
+          <button id="retry-remote-init" type="button" class="inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-semibold">আবার চেষ্টা করুন</button>
+        </section>
+      </main>`;
+    document.getElementById('retry-remote-init')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      button.disabled = true;
+      button.textContent = 'লোড হচ্ছে…';
+      try {
+        await initializeRemoteData();
+        remoteInitError = null;
+      } catch (error) {
+        console.error('Porishor remote data retry failed:', error);
+        remoteInitError = 'ডেটাবেস সংযোগ ব্যর্থ হয়েছে।';
+      }
+      renderRoute();
+    });
+    return;
+  }
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(window.location.search);
+
+  let contentHtml = '';
+  let afterMount: (() => void) | null = null;
+
+  if (pathname === '/') {
+    contentHtml = renderHomePage();
+    afterMount = () => bindHomePageEvents();
+  } else if (pathname === '/world') {
+    contentHtml = renderWorldPage(params);
+    afterMount = () => bindWorldPageEvents(navigate, params);
+  } else if (pathname === '/pillars') {
+    contentHtml = renderAllPillarsPage();
+    afterMount = () => bindAllPillarsEvents(navigate);
+  } else if (pathname.startsWith('/pillar/')) {
+    const slug = decodeURIComponent(pathname.slice('/pillar/'.length));
+    contentHtml = renderPillarPage(slug, params);
+  } else if (pathname.startsWith('/topic/')) {
+    const slug = decodeURIComponent(pathname.slice('/topic/'.length));
+    contentHtml = renderTopicPage(slug, params);
+  } else if (pathname === '/search') {
+    contentHtml = renderSearchPage(params);
+    afterMount = () => bindSearchPageEvents(navigate);
+  } else if (pathname.startsWith('/post/')) {
+    const slug = decodeURIComponent(pathname.slice('/post/'.length));
+    contentHtml = renderArticlePage(slug);
+    afterMount = () => bindArticlePageEvents(slug);
+  } else if (pathname === '/lists' || pathname === '/collections') {
+    contentHtml = renderListsIndexPage();
+  } else if (pathname.startsWith('/lists/') || pathname.startsWith('/collections/')) {
+    const basePath = pathname.startsWith('/collections/') ? '/collections/' : '/lists/';
+    const slug = decodeURIComponent(pathname.slice(basePath.length));
+    contentHtml = renderListDetailPage(slug);
+  } else if (pathname === '/listen') {
+    contentHtml = renderListenPage(params);
+    afterMount = () => bindListenPageEvents(params);
+  } else if (pathname === '/writers') {
+    contentHtml = renderWritersPage();
+  } else if (pathname.startsWith('/writer/')) {
+    const name = decodeURIComponent(pathname.slice('/writer/'.length));
+    contentHtml = renderWriterPage(name, params);
+  } else if (pathname === '/archives') {
+    contentHtml = renderArchivesPage(params);
+  } else if (pathname === '/saved') {
+    contentHtml = renderSavedPage();
+    afterMount = () => bindSavedPageEvents(renderRoute);
+  } else if (pathname === '/about') {
+    contentHtml = renderAboutPage();
+  } else if (pathname === '/contact') {
+    contentHtml = renderContactPage();
+    afterMount = () => bindContactFormEvents();
+  } else if (pathname === '/editorial-policy') {
+    contentHtml = renderEditorialPolicyPage();
+  } else if (pathname === '/contribute') {
+    contentHtml = renderContributePage();
+  } else if (pathname === '/privacy') {
+    contentHtml = renderPrivacyPage();
+  } else if (pathname === '/terms') {
+    contentHtml = renderTermsPage();
+  } else if (pathname === '/admin/login') {
+    if (isAdminAuthenticated()) {
+      navigate('/admin', true);
+      return;
+    }
+    contentHtml = renderAdminLoginPage();
+    afterMount = () => bindAdminLoginEvents(navigate);
+  } else if (pathname === '/admin') {
+    if (!isAdminAuthenticated()) {
+      navigate('/admin/login', true);
+      return;
+    }
+    contentHtml = renderAdminDashboard();
+    afterMount = () => bindAdminDashboardEvents(renderRoute, navigate);
+  } else {
+    contentHtml = renderNotFoundPage();
+  }
+
+  appRoot.innerHTML = `
+    <div class="min-h-screen flex flex-col">
+      ${renderHeader(pathname)}
+      <main id="main-content" class="flex-1">
+        ${contentHtml}
+      </main>
+      ${renderFooter()}
+    </div>
+  `;
+
+  dismissPorishorIntro();
+
+  bindShellEvents(() => {
+    const next = syncThemeToggleToReaderPrefs();
+    showToast(next === 'dark' ? 'ডার্ক থিম সক্রিয় হয়েছে।' : 'পেপার থিম সক্রিয় হয়েছে।', 'info');
+    renderRoute();
+  }, navigate);
+
+  // Global SPA link interception & bookmark toggles
+  appRoot.querySelectorAll<HTMLAnchorElement>('a[data-link]').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      const href = a.getAttribute('href');
+      if (!href || !href.startsWith('/')) return;
+      e.preventDefault();
+      navigate(href);
+    });
+  });
+
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-bookmark-toggle]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const postId = btn.dataset.bookmarkToggle;
+      if (!postId) return;
+      const saved = toggleBookmark(postId);
+      showToast(saved ? 'পরে পড়ার জন্য সংরক্ষিত হয়েছে।' : 'সংরক্ষিত তালিকা থেকে সরানো হয়েছে।', 'success');
+      renderRoute();
+    });
+  });
+
+  // Delegate clicks on dynamically injected cards (e.g., homepage live filtering)
+  afterMount?.();
+}
+
+// Event delegation for dynamically rendered cards inside homepage grid
+appRoot.addEventListener('click', (e) => {
+  const target = e.target as HTMLElement;
+  const bookmarkBtn = target.closest('[data-bookmark-toggle]') as HTMLButtonElement | null;
+  if (bookmarkBtn && bookmarkBtn.closest('#home-articles-grid')) {
+    e.preventDefault();
+    e.stopPropagation();
+    const postId = bookmarkBtn.dataset.bookmarkToggle;
+    if (postId) {
+      const saved = toggleBookmark(postId);
+      showToast(saved ? 'পরে পড়ার জন্য সংরক্ষিত হয়েছে।' : 'সংরক্ষিত তালিকা থেকে সরানো হয়েছে।', 'success');
+      renderRoute();
+    }
+    return;
+  }
+
+  const link = target.closest('a[data-link]') as HTMLAnchorElement | null;
+  if (link && link.closest('#home-articles-grid')) {
+    e.preventDefault();
+    const href = link.getAttribute('href');
+    if (href && href.startsWith('/')) navigate(href);
+  }
+});
+
+// Keyboard shortcut: "/" or Cmd/Ctrl+K jumps to Search page
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target as HTMLElement)?.tagName;
+  const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    navigate('/search');
+    setTimeout(() => (document.getElementById('sp-q') as HTMLInputElement | null)?.focus(), 50);
+  } else if (e.key === '/' && !isTyping && window.location.pathname !== '/search') {
+    e.preventDefault();
+    navigate('/search');
+    setTimeout(() => (document.getElementById('sp-q') as HTMLInputElement | null)?.focus(), 50);
+  }
+});
+
+window.addEventListener('popstate', () => renderRoute());
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Porishor offline support could not start:', error));
+  }
+  await completeGoogleReaderSignIn().catch((error) => console.error('Google sign-in callback failed:', error));
+  await restoreGoogleReaderSession();
+  // Restore a Supabase Auth session first so RLS-aware CMS data can be loaded.
+  await restoreAdminSession();
+  try {
+    await initializeRemoteData();
+    remoteInitError = null;
+  } catch (error) {
+    console.error('Porishor remote data initialization failed:', error);
+    remoteInitError = 'ডেটাবেস সংযোগ ব্যর্থ হয়েছে।';
+  }
+  const db = getDb();
+  applyAccent(db.settings.accentPreset);
+  applyReaderPrefs();
+  renderRoute();
+});
