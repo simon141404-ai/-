@@ -1688,3 +1688,126 @@ html.dark .liquid-left-card:hover {
   .liquid-glass-card:hover,
   .liquid-left-card:hover { transform: none; }
 }
+
+
+/* Editorial readability refinement: photography belongs to the hero, never behind article text. */
+html,
+body {
+  background-color: var(--bg-canvas);
+}
+
+body::before {
+  display: none !important;
+  content: none !important;
+  background: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+#app,
+#app > .min-h-screen {
+  background-color: var(--bg-canvas);
+}
+
+/* Keep the forest photograph in the opening hero only, with a consistent dark veil. */
+.porishor-home-hero {
+  isolation: isolate;
+  background-image:
+    linear-gradient(
+      108deg,
+      rgba(5, 17, 24, .97) 0%,
+      rgba(7, 22, 30, .92) 48%,
+      rgba(7, 22, 30, .82) 100%
+    ),
+    url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2000&q=85") !important;
+  background-position: center, center;
+  background-size: cover, cover;
+  background-repeat: no-repeat, no-repeat;
+  color: #f8fafc;
+  box-shadow: 0 22px 58px rgba(11, 28, 36, .18);
+}
+
+/* A readable glass plate sits behind the hero title, summary and selected-story details. */
+.porishor-home-hero .porishor-hero-copy {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(
+    145deg,
+    rgba(7, 20, 28, .84),
+    rgba(9, 25, 34, .76)
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 22px;
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, .28),
+    inset 0 1px 0 rgba(255, 255, 255, .10);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  text-shadow: none;
+}
+
+.porishor-home-hero .porishor-hero-copy h1,
+.porishor-home-hero .porishor-hero-copy h2,
+.porishor-home-hero .porishor-hero-copy p,
+.porishor-home-hero .porishor-hero-copy span,
+.porishor-home-hero .porishor-hero-copy div {
+  color: #f8fafc;
+}
+
+.porishor-home-hero .porishor-hero-copy h1,
+.porishor-home-hero .porishor-hero-copy h2 {
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .42);
+  line-height: 1.24;
+}
+
+.porishor-home-hero .porishor-hero-copy > div:first-child > p:first-child {
+  color: #c7e6c5 !important;
+  font-weight: 700;
+}
+
+.porishor-home-hero .porishor-hero-copy a[href^="/pillars"] {
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, .40) !important;
+  background: rgba(255, 255, 255, .07);
+}
+
+.porishor-home-hero .porishor-hero-copy button[data-bookmark-toggle] {
+  color: #f8fafc !important;
+}
+
+.porishor-home-hero .porishor-hero-copy .border-t {
+  border-color: rgba(255, 255, 255, .24) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .porishor-home-hero .porishor-hero-copy {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #10232e !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .porishor-home-hero {
+    border-radius: 18px;
+    background-position: center, 58% center;
+  }
+
+  .porishor-home-hero .porishor-hero-copy {
+    padding: 20px 18px;
+    border-radius: 16px;
+    background: rgba(7, 18, 26, .91) !important;
+  }
+}
+
+/* Reading sections and cards now sit on a quiet, opaque editorial canvas. */
+.porishor-home-hero + section,
+.porishor-home-hero ~ section {
+  background-color: var(--bg-reading);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    display: none !important;
+  }
+}
