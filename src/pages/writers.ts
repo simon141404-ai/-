@@ -69,7 +69,7 @@ export function renderWritersPage(): string {
   const { settings } = getDb();
   const writers = getWriterSummaries();
   updateDocumentMeta({
-    title: `লেখক ও অবদানকারী — ${settings.siteName}`,
+    title: `লেখক ও অবদানকারী • ${settings.siteName}`,
     description: 'পরিসরে প্রকাশিত প্রবন্ধের লেখক ও নিয়মিত অবদানকারীদের সূচি।',
     robots: writers.length ? 'index, follow' : 'noindex, follow',
   });
@@ -105,7 +105,7 @@ export function renderWriterPage(name: string, params?: URLSearchParams): string
   const writer = getWriterSummaries().find((item) => item.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase());
   if (!writer) {
     updateDocumentMeta({
-      title: `লেখক পাওয়া যায়নি — ${settings.siteName}`,
+      title: `লেখক পাওয়া যায়নি • ${settings.siteName}`,
       description: 'অনুরোধকৃত লেখকের তথ্য পাওয়া যায়নি।',
       robots: 'noindex, follow',
     });
@@ -121,7 +121,7 @@ export function renderWriterPage(name: string, params?: URLSearchParams): string
   writer.posts.forEach((post) => pillarCounts.set(post.pillarId, (pillarCounts.get(post.pillarId) || 0) + 1));
 
   updateDocumentMeta({
-    title: `${writer.name} — লেখক — ${settings.siteName}`,
+    title: `${writer.name} • লেখক • ${settings.siteName}`,
     description: `${writer.name}-এর ${writer.postCount}টি প্রকাশিত প্রবন্ধ ও পাঠতালিকা।`,
     robots: 'index, follow',
     ogType: 'profile',

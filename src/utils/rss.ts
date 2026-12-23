@@ -37,7 +37,7 @@ export function buildRssFeedXml(): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${escapeXml(settings.siteName)} — ${escapeXml(settings.siteTagline)}</title>
+    <title>${escapeXml(settings.siteName)} • ${escapeXml(settings.siteTagline)}</title>
     <link>${escapeXml(origin)}</link>
     <description>${escapeXml(settings.heroSubtitle)}</description>
     <language>bn</language>

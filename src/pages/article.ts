@@ -42,7 +42,7 @@ export function renderArticlePage(slug: string): string {
 
   if (!post) {
     updateDocumentMeta({
-      title: `প্রবন্ধ পাওয়া যায়নি — ${settings.siteName}`,
+      title: `প্রবন্ধ পাওয়া যায়নি • ${settings.siteName}`,
       description: 'অনুরোধকৃত প্রবন্ধটি পাওয়া যায়নি।',
       robots: 'noindex, follow',
     });
@@ -65,7 +65,7 @@ export function renderArticlePage(slug: string): string {
   const fontSizePct = readerPrefs.sizePct;
 
   updateDocumentMeta({
-    title: `${post.title} — ${settings.siteName}`,
+    title: `${post.title} • ${settings.siteName}`,
     description: post.summary,
     robots: 'index, follow',
     ogType: 'article',
@@ -660,7 +660,7 @@ export function bindArticlePageEvents(slug: string): void {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(post.title)} — ${escapeHtml(settings.siteName)}</title>
+  <title>${escapeHtml(post.title)} • ${escapeHtml(settings.siteName)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600&family=Noto+Serif+Bengali:wght@400;600;700&display=swap" rel="stylesheet" />

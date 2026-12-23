@@ -74,7 +74,7 @@ export function renderListenPage(params = new URLSearchParams()): string {
   const title = series?.titleBn || 'অডিও পাঠাগার';
 
   updateDocumentMeta({
-    title: `${title} — পরিসর`,
+    title: `${title} • পরিসর`,
     description: series?.descriptionBn || 'পরিসরের বাংলা অডিও প্রবন্ধ, ধারাবাহিক পাঠ ও পডকাস্ট শুনুন।',
   });
 

@@ -24,7 +24,7 @@ export function renderSavedPage(): string {
   const history = getReadingHistory(8).map((entry) => ({ ...entry, post: publishedPosts.find((post) => post.id === entry.postId) })).filter((entry) => entry.post);
 
   updateDocumentMeta({
-    title: `সংরক্ষিত প্রবন্ধ — ${settings.siteName}`,
+    title: `সংরক্ষিত প্রবন্ধ • ${settings.siteName}`,
     description: 'পরে পড়ার জন্য আপনার ব্রাউজারে সংরক্ষিত প্রবন্ধের তালিকা।',
     robots: 'noindex, nofollow',
   });
