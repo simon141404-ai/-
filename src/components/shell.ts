@@ -11,7 +11,6 @@ import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTy
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
-import { downloadRssFeed } from '../utils/rss';
 import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
 import { sendReaderEmailOtp, verifyReaderEmailOtp, signOutSupabase } from '../services/supabaseClient';
 import { showToast } from './ui';
@@ -102,7 +101,103 @@ export function renderHeader(currentPath: string): string {
   const worldStats = getWorldStats();
 
   return `
-    <header class="fixed top-0 inset-x-0 z-40 w-full liquid-navbar">
+    <div id="top-utility-header" class="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/55">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-12 flex items-center justify-between gap-3">
+        <span class="hidden sm:inline text-[11px] text-[var(--text-muted)] whitespace-nowrap">অনুসন্ধান · পাঠক সেটিংস</span>
+                <!-- Expandable Pill Search Bar (replaces Zone 2 smoothly on desktop, overlays cleanly on mobile) -->
+        <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 min-w-0 max-w-2xl nav-search-pill-enter">
+          <div class="nav-search-pill h-10 rounded-full flex items-center gap-2 pl-4 pr-1.5">
+            <span class="text-[var(--text-muted)] shrink-0">${icons.search('w-4 h-4')}</span>
+            <input
+              type="search"
+              id="nav-expand-search-input"
+              placeholder="প্রবন্ধ, বিষয়, লেখক বা দেশ খুঁজুন..."
+              aria-label="প্রবন্ধ অনুসন্ধান"
+              class="flex-1 min-w-0 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+            />
+            <button
+              type="submit"
+              class="hidden sm:inline-flex items-center px-3 h-7 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+            >
+              খুঁজুন
+            </button>
+            <button
+              type="button"
+              id="nav-expand-search-close"
+              aria-label="অনুসন্ধান বন্ধ করুন"
+              title="বন্ধ করুন (Esc)"
+              class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            >
+              ${icons.x('w-4 h-4')}
+            </button>
+          </div>
+        </form>
+                <!-- Search, reader settings and profile controls; this utility row scrolls away. -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Expandable Search Trigger -->
+          <button
+            type="button"
+            id="nav-search-toggle"
+            aria-label="অনুসন্ধান খুলুন"
+            title="অনুসন্ধান"
+            class="w-9 h-9 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center cursor-pointer shrink-0"
+          >
+            ${icons.search('w-4 h-4')}
+          </button>
+
+          <!-- Reader Settings (Aa) Button + Glass Popover -->
+          <div id="nav-reader-wrap" class="relative shrink-0">
+            <button
+              type="button"
+              id="nav-reader-btn"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="nav-reader-popover"
+              aria-label="পড়ার সেটিংস"
+              title="পড়ার সেটিংস (থিম, ফন্ট ও সাইজ)"
+              class="h-9 px-2.5 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center text-sm font-semibold font-editorial tracking-tight cursor-pointer shrink-0"
+            >
+              Aa
+            </button>
+            <div
+              id="nav-reader-popover"
+              class="hidden absolute right-0 top-full mt-2.5 w-[312px] sm:w-[348px] max-h-[82vh] overflow-y-auto subtle-scroll liquid-popover p-4 sm:p-[18px] z-50 dropdown-panel-enter"
+              role="dialog"
+              aria-label="পড়ার সেটিংস"
+            >
+              ${renderReaderPopoverContent()}
+            </div>
+          </div>
+
+          <!-- Profile / Passwordless Sign-in Button + Glass Popover -->
+          <div id="nav-auth-wrap" class="relative shrink-0">
+            <button
+              type="button"
+              id="nav-auth-btn"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="nav-auth-popover"
+              aria-label="পাঠক অ্যাকাউন্ট"
+              title="প্রবেশ করুন / অ্যাকাউন্ট"
+              class="w-9 h-9 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              ${renderAuthButtonInner()}
+            </button>
+            <div
+              id="nav-auth-popover"
+              class="hidden absolute right-0 top-full mt-2.5 w-[300px] sm:w-[320px] liquid-popover p-4 z-50 dropdown-panel-enter"
+              role="dialog"
+              aria-label="পাঠক প্রবেশ ও অ্যাকাউন্ট"
+            >
+              ${renderAuthPopoverContent()}
+            </div>
+          </div>
+
+
+        </div>
+      </div>
+    </div>
+    <header class="sticky top-0 z-40 liquid-navbar">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8 relative">
         <!-- Zone 1: Single-line Brand Wordmark -->
         <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
@@ -398,10 +493,14 @@ export function renderHeader(currentPath: string): string {
                     <span>পাঠ-তালিকা ও সিরিজ</span>
                     <span class="liquid-arrow">→</span>
                   </a>
-                  <button type="button" data-rss-download class="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-text)] cursor-pointer">
-                    ${icons.rss('w-3.5 h-3.5')}
-                    <span>RSS</span>
-                  </button>
+                  <div class="flex items-center gap-3">
+                    <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" class="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-text)]">
+                      ${icons.rss('w-3.5 h-3.5')}<span>RSS ফিড</span>
+                    </a>
+                    <a href="/audio-rss.xml" download="porishor-audio-rss.xml" type="application/rss+xml" class="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-text)]">
+                      ${icons.headphones('w-3.5 h-3.5')}<span>Audio RSS</span>
+                    </a>
+                  </div>
                 </div>
               </div>
 
@@ -1062,10 +1161,16 @@ export function renderFooter(): string {
                 <span class="w-4 text-center font-editorial font-bold text-[13px] leading-none">Aa</span>
                 <span>পাঠক সেটিংস</span>
               </button>
-              <button type="button" data-rss-download class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">
-                ${icons.rss('w-4 h-4')}
-                <span>RSS ফিড</span>
-              </button>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" title="প্রবন্ধের RSS XML ডাউনলোড" class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)]">
+                  ${icons.rss('w-4 h-4')}
+                  <span>RSS ফিড</span>
+                </a>
+                <a href="/audio-rss.xml" download="porishor-audio-rss.xml" type="application/rss+xml" title="অডিও RSS XML ডাউনলোড" class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)]">
+                  ${icons.headphones('w-4 h-4')}
+                  <span>Audio RSS</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -1444,7 +1549,6 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const navItems = document.querySelectorAll<HTMLElement>('[data-nav-item]');
 
   // Expandable Pill Search + Reader Settings (Aa) + Profile Auth popover references
-  const navCenterLinks = document.getElementById('nav-center-links');
   const expandSearchWrap = document.getElementById('nav-expand-search-wrap') as HTMLFormElement | null;
   const expandSearchInput = document.getElementById('nav-expand-search-input') as HTMLInputElement | null;
   const expandSearchClose = document.getElementById('nav-expand-search-close');
@@ -1497,16 +1601,12 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const closeExpandSearch = () => {
     if (!expandSearchWrap || expandSearchWrap.classList.contains('hidden')) return;
     expandSearchWrap.classList.add('hidden');
-    navCenterLinks?.classList.add('md:flex');
-    navCenterLinks?.classList.remove('md:hidden');
     searchToggleBtn?.classList.remove('hidden');
   };
 
   const openExpandSearch = () => {
     closeAllDd();
     closePopovers();
-    navCenterLinks?.classList.remove('md:flex');
-    navCenterLinks?.classList.add('md:hidden');
     searchToggleBtn?.classList.add('hidden');
     expandSearchWrap?.classList.remove('hidden');
     window.setTimeout(() => expandSearchInput?.focus(), 40);
@@ -2076,13 +2176,6 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
 
   document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
     btn.addEventListener('click', onThemeChanged);
-  });
-
-  document.querySelectorAll('[data-rss-download]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      downloadRssFeed();
-      showToast('পরিসরের RSS 2.0 ফিড (porishor-rss.xml) ডাউনলোড হয়েছে।', 'success');
-    });
   });
 
   // Footer Reader Settings (Aa) trigger opens the sticky header's Liquid Glass popover
