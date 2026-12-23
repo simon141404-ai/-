@@ -3,6 +3,7 @@ import {
   getDb,
   getPillarById,
   getPostBySlug,
+  getPublishedPosts,
   getRelatedPosts,
   getTopicById,
   isBookmarked,
@@ -17,6 +18,8 @@ import { icons } from '../components/icons';
 import {
   escapeHtml,
   formatDhakaDate,
+  formatEnglishDhakaDate,
+  formatCompactCount,
   injectTocIds,
   sanitizeArticleHtml,
   toBnDigits,
@@ -54,6 +57,10 @@ export function renderArticlePage(slug: string): string {
   const safeHtml = sanitizeArticleHtml(post.bodyHtml);
   const { html: bodyWithIds, toc } = injectTocIds(safeHtml);
   const related = getRelatedPosts(post, 3);
+  const publicationOrder = getPublishedPosts();
+  const currentPublicationIndex = publicationOrder.findIndex((item) => item.id === post.id);
+  const previousPost = currentPublicationIndex >= 0 ? publicationOrder[currentPublicationIndex + 1] : undefined;
+  const nextPost = currentPublicationIndex > 0 ? publicationOrder[currentPublicationIndex - 1] : undefined;
   const readerPrefs = getReaderPrefs();
   const fontSizePct = readerPrefs.sizePct;
 
@@ -112,13 +119,13 @@ export function renderArticlePage(slug: string): string {
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <a href="/writer/${encodeURIComponent(post.authorName)}" data-link class="font-medium text-[var(--text-primary)] hover:text-[var(--accent-text)] hover:underline underline-offset-2">${escapeHtml(post.authorName)}</a>
                 <span aria-hidden="true">·</span>
-                <span class="tabular-nums">প্রকাশ: ${escapeHtml(formatDhakaDate(post.publishedAt))}</span>
+                <span class="tabular-nums">${escapeHtml(formatEnglishDhakaDate(post.publishedAt))}</span>
+                <span aria-hidden="true">·</span>
+                <span class="tabular-nums">${formatCompactCount(post.totalViews)} views</span>
                 ${showUpdated ? `<span aria-hidden="true">·</span><span class="tabular-nums">হালনাগাদ: ${escapeHtml(formatDhakaDate(post.updatedAt))}</span>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 tabular-nums">
                 <span>আনুমানিক ${toBnDigits(post.readingMinutes)} মিনিট পাঠ (${toBnDigits(post.wordCount)} শব্দ)</span>
-                <span aria-hidden="true">·</span>
-                <span>${toBnDigits(post.totalViews)} বার পঠিত</span>
                 <span aria-hidden="true" class="no-print">·</span>
                 <span id="remaining-read-time" class="no-print text-[var(--accent-text)] font-medium">${toBnDigits(post.readingMinutes)} মিনিটের মধ্যে ${toBnDigits(post.readingMinutes)} মিনিট বাকি</span>
                 <span
@@ -333,6 +340,34 @@ export function renderArticlePage(slug: string): string {
         </div>
       </div>
     </div>
+
+    <!-- Previous / Next article navigation -->
+    <section class="no-print max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-8" aria-label="প্রবন্ধের আগের ও পরের লেখা">
+      <nav class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        ${previousPost ? `
+          <a href="/post/${encodeURIComponent(previousPost.slug)}" data-link class="group flex flex-col justify-center min-h-20 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-5 py-4 hover:border-[var(--accent)] transition-colors">
+            <span class="text-[11px] text-[var(--text-muted)] mb-1">← আগের প্রবন্ধ</span>
+            <strong class="font-editorial text-sm sm:text-base text-[var(--text-primary)] group-hover:text-[var(--accent-text)] line-clamp-2">${escapeHtml(previousPost.title)}</strong>
+          </a>
+        ` : `
+          <div aria-disabled="true" class="flex flex-col justify-center min-h-20 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/50 px-5 py-4 opacity-50">
+            <span class="text-[11px] text-[var(--text-muted)] mb-1">← আগের প্রবন্ধ</span>
+            <strong class="text-sm text-[var(--text-muted)]">এখানে আর আগের লেখা নেই</strong>
+          </div>
+        `}
+        ${nextPost ? `
+          <a href="/post/${encodeURIComponent(nextPost.slug)}" data-link class="group flex flex-col justify-center min-h-20 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-5 py-4 sm:text-right hover:border-[var(--accent)] transition-colors">
+            <span class="text-[11px] text-[var(--text-muted)] mb-1">পরের প্রবন্ধ →</span>
+            <strong class="font-editorial text-sm sm:text-base text-[var(--text-primary)] group-hover:text-[var(--accent-text)] line-clamp-2">${escapeHtml(nextPost.title)}</strong>
+          </a>
+        ` : `
+          <div aria-disabled="true" class="flex flex-col justify-center min-h-20 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/50 px-5 py-4 sm:text-right opacity-50">
+            <span class="text-[11px] text-[var(--text-muted)] mb-1">পরের প্রবন্ধ →</span>
+            <strong class="text-sm text-[var(--text-muted)]">এখানে আর নতুন লেখা নেই</strong>
+          </div>
+        `}
+      </nav>
+    </section>
 
     <!-- Related Articles -->
     ${
