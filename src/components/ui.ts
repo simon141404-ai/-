@@ -1,7 +1,30 @@
 import type { Post } from '../types';
 import { getPillarById, getTopicById, isBookmarked } from '../services/dataStore';
-import { escapeHtml, formatDhakaDate, formatCompactCount, toBnDigits } from '../utils/format';
+import { EDITORIAL_IMAGES } from '../assets/editorialImages';
+import { escapeHtml, formatDhakaDate, toBnDigits } from '../utils/format';
 import { icons } from './icons';
+
+const PILLAR_COVER: Record<string, string> = {
+  'education-skills-career': EDITORIAL_IMAGES.scienceDesk,
+  'news-politics-analysis': EDITORIAL_IMAGES.scienceDesk,
+  'society-people-governance': EDITORIAL_IMAGES.heroLibrary,
+  'earth-nature-environment': EDITORIAL_IMAGES.riverDelta,
+  'science-tech-digital-tools': EDITORIAL_IMAGES.scienceDesk,
+  'health-wellness-lifestyle': EDITORIAL_IMAGES.wellnessStillLife,
+  'business-economy-personal-finance': EDITORIAL_IMAGES.scienceDesk,
+  'culture-history-heritage': EDITORIAL_IMAGES.terracottaHeritage,
+  'arts-literature-sports-entertainment': EDITORIAL_IMAGES.terracottaHeritage,
+  'travel-place-housing': EDITORIAL_IMAGES.riverDelta,
+  'guides-reviews-comparisons': EDITORIAL_IMAGES.heroLibrary,
+  'community-events-platform': EDITORIAL_IMAGES.heroLibrary,
+};
+
+/** Uploaded cover when the editor set one, otherwise the pillar's bundled editorial photograph. */
+export function resolveCoverImageUrl(post: Post): string {
+  if (post.coverImageUrl) return post.coverImageUrl;
+  const pillar = getPillarById(post.pillarId);
+  return (pillar && PILLAR_COVER[pillar.slug]) || EDITORIAL_IMAGES.heroLibrary;
+}
 
 /** Quiet unboxed metadata line using typographic separators (no pills) */
 export function renderPostMeta(post: Post, includeViews = false): string {
@@ -14,8 +37,8 @@ export function renderPostMeta(post: Post, includeViews = false): string {
     `<span class="tabular-nums">প্রায় ${toBnDigits(post.readingMinutes)} মিনিট পাঠ</span>`,
   ].filter(Boolean);
 
-  if (includeViews) {
-    parts.push(`<span class="tabular-nums">${formatCompactCount(post.totalViews)} views</span>`);
+  if (includeViews && post.totalViews > 0) {
+    parts.push(`<span class="tabular-nums">${toBnDigits(post.totalViews)} পাঠ</span>`);
   }
 
   return `<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)]">${parts.join(
@@ -56,14 +79,15 @@ export function renderCoverVisual(post: Post, aspectClass = 'aspect-[4/3]', isHe
     </div>
   `;
 
-  if (!post.coverImageUrl) {
+  const coverUrl = resolveCoverImageUrl(post);
+  if (!coverUrl) {
     return `<div class="${aspectClass} w-full overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">${fallbackPlate}</div>`;
   }
 
   return `
     <div class="${aspectClass} w-full overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] relative">
       <img
-        src="${escapeHtml(post.coverImageUrl)}"
+        src="${escapeHtml(coverUrl)}"
         alt="${escapeHtml(post.coverAlt || post.title)}"
         referrerpolicy="no-referrer"
         loading="${isHero ? 'eager' : 'lazy'}"
@@ -166,7 +190,7 @@ export function renderCompactPostRow(post: Post, indexNumber?: number): string {
           <span aria-hidden="true">·</span>
           <span class="tabular-nums">${toBnDigits(post.readingMinutes)} মিনিট</span>
           ${
-            typeof indexNumber === 'number'
+            typeof indexNumber === 'number' && post.totalViews > 0
               ? `<span aria-hidden="true">·</span><span class="tabular-nums">${toBnDigits(post.totalViews)} পাঠ</span>`
               : ''
           }

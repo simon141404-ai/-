@@ -9,6 +9,7 @@ import {
   setAudioReadingVoice,
 } from '../services/audioReader';
 import { READING_LISTS, getReadingListBySlug } from '../data/readingLists';
+import { resolveCoverImageUrl } from '../components/ui';
 import { escapeHtml, formatDhakaDate, toBnDigits, updateDocumentMeta } from '../utils/format';
 
 const AUDIO_PROGRESS_KEY = 'porishor_audio_progress_v1';
@@ -103,8 +104,8 @@ export function renderListenPage(params = new URLSearchParams()): string {
       ${series ? `
         <header class="grid grid-cols-1 md:grid-cols-[164px_minmax(0,1fr)] gap-6 md:gap-8 items-center mb-9 pb-8 border-b border-[var(--border-hairline)]">
           <div class="aspect-square rounded-2xl overflow-hidden bg-[var(--accent-soft)] border border-[var(--border-hairline)] flex items-center justify-center">
-            ${queue[0]?.coverImageUrl
-              ? `<img src="${escapeHtml(queue[0].coverImageUrl)}" alt="${escapeHtml(series.titleBn)}" class="w-full h-full object-cover" loading="eager">`
+            ${queue[0]
+              ? `<img src="${escapeHtml(resolveCoverImageUrl(queue[0]))}" alt="${escapeHtml(series.titleBn)}" class="w-full h-full object-cover" loading="eager">`
               : `<span class="font-editorial text-2xl font-bold text-[var(--accent-text)] text-center p-5">${escapeHtml(series.titleBn)}</span>`}
           </div>
           <div>
@@ -285,18 +286,11 @@ export function bindListenPageEvents(params = new URLSearchParams()): void {
     if (!post) return;
     if (title) title.textContent = post.title;
     if (episodeLabel) episodeLabel.textContent = `Episode ${toBnDigits(currentIndex + 1)} of ${toBnDigits(queue.length)} · ${post.authorName}`;
-    if (cover && post.coverImageUrl) {
-      cover.src = post.coverImageUrl;
+    if (cover) {
+      cover.src = resolveCoverImageUrl(post);
       cover.alt = post.title;
       cover.classList.remove('hidden');
       coverFallback?.classList.add('hidden');
-    } else {
-      cover?.removeAttribute('src');
-      cover?.classList.add('hidden');
-      if (coverFallback) {
-        coverFallback.textContent = post.title.trim().slice(0, 1) || 'প';
-        coverFallback.classList.remove('hidden');
-      }
     }
     if (playButton) {
       playButton.textContent = isPlaying ? 'Ⅱ' : '▶';
