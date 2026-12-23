@@ -411,10 +411,10 @@ export function renderHeader(currentPath: string): string {
 
     <!-- Reader settings slide-over drawer (outside the header so position: fixed is viewport-relative) -->
     <div id="nav-reader-overlay" class="hidden fixed inset-0 z-[65]" aria-hidden="true">
-      <div class="reader-drawer-backdrop absolute inset-0 bg-black/40"></div>
+      <div class="reader-drawer-backdrop absolute inset-0"></div>
       <aside
         id="nav-reader-popover"
-        class="reader-drawer absolute right-0 top-0 h-full w-full max-w-[380px] overflow-y-auto subtle-scroll bg-[var(--bg-canvas)] border-l border-[var(--border-hairline)] shadow-2xl p-5 sm:p-6"
+        class="reader-drawer subtle-scroll p-5"
         role="dialog"
         aria-modal="true"
         aria-label="পড়ার সেটিংস"
@@ -1086,19 +1086,19 @@ function renderThemeChip(opt: (typeof LIGHT_THEME_OPTIONS)[number], activeTheme:
       type="button"
       data-reader-theme="${escapeHtml(opt.id)}"
       aria-pressed="${active ? 'true' : 'false'}"
-      class="flex flex-col items-center justify-center gap-1 px-1 py-2 rounded-[11px] border-2 text-[10.5px] leading-tight transition-all cursor-pointer min-w-0 ${
-        active
-          ? 'border-[var(--accent)] font-semibold bg-[var(--accent-soft)] text-[var(--text-primary)]'
-          : 'border-transparent bg-black/[0.025] dark:bg-white/[0.04] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+      class="group flex flex-col items-center gap-1 rounded-lg px-1 py-1.5 transition-colors cursor-pointer ${
+        active ? '' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.06]'
       }"
     >
       <span
-        class="w-[26px] h-[26px] rounded-[7px] inline-flex items-center justify-center text-[12px] font-bold font-editorial border shrink-0"
-        style="background:${opt.swatchBg}; color:${opt.swatchText}; border-color:${opt.swatchBorder};"
+        class="relative inline-flex h-8 w-8 items-center justify-center rounded-full font-editorial text-[12.5px] font-bold transition-all ${
+          active ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-canvas)]' : 'ring-1 ring-black/10 dark:ring-white/15'
+        }"
+        style="background:${opt.swatchBg}; color:${opt.swatchText};"
       >
         অ
       </span>
-      <span class="text-center leading-tight">${escapeHtml(opt.label)}</span>
+      <span class="text-center text-[9.5px] leading-[1.15] ${active ? 'font-semibold text-[var(--accent-text)]' : 'text-[var(--text-secondary)]'}">${escapeHtml(opt.label)}</span>
     </button>
   `;
 }
@@ -1111,145 +1111,144 @@ function renderReaderPopoverContent(): string {
   return `
     <div class="text-xs">
       <!-- Header -->
-      <div class="flex items-center justify-between pb-3 mb-2 border-b border-[var(--border-hairline)]">
-        <span class="text-[15px] font-bold text-[var(--text-primary)]">পড়ার সেটিংস</span>
+      <div class="flex items-start justify-between gap-3 pb-3">
+        <div>
+          <span class="block text-[15px] font-bold text-[var(--text-primary)]">পঠন সেটিংস</span>
+          <span class="mt-0.5 block text-[10.5px] text-[var(--text-muted)]">এই ডিভাইসেই সংরক্ষিত থাকবে</span>
+        </div>
         <button
           type="button"
           data-reader-close
-          aria-label="পড়ার সেটিংস বন্ধ করুন"
-          class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          aria-label="পঠন সেটিংস বন্ধ করুন"
+          class="w-7 h-7 shrink-0 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
         >
           ${icons.x('w-4 h-4')}
         </button>
       </div>
 
-      <!-- Theme: Light (6) -->
-      <div class="text-[11px] font-semibold text-[var(--text-muted)] mt-3 mb-2">থিম · হালকা</div>
-      <div class="grid grid-cols-3 gap-1.5">
-        ${LIGHT_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme)).join('')}
-      </div>
+      <div class="border-t border-[var(--border-hairline)] pt-3">
+        <!-- Theme: Light -->
+        <div class="mb-1 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">থিম · হালকা</div>
+        <div class="grid grid-cols-6 gap-0.5">
+          ${LIGHT_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme)).join('')}
+        </div>
 
-      <!-- Theme: Dark (7) -->
-      <div class="text-[11px] font-semibold text-[var(--text-muted)] mt-3.5 mb-2">ডার্ক</div>
-      <div class="grid grid-cols-3 gap-1.5">
-        ${DARK_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme)).join('')}
-      </div>
+        <!-- Theme: Dark -->
+        <div class="mb-1 mt-2 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">থিম · ডার্ক</div>
+        <div class="grid grid-cols-4 gap-0.5">
+          ${DARK_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme)).join('')}
+        </div>
 
-      <!-- Auto match device -->
-      <button
-        type="button"
-        data-reader-theme="auto"
-        aria-pressed="${isAuto ? 'true' : 'false'}"
-        class="w-full mt-2 py-2 px-3 rounded-[11px] border text-xs transition-all cursor-pointer ${
-          isAuto
-            ? 'border-[var(--accent)] ring-1 ring-[var(--accent)] font-semibold bg-[var(--accent-soft)] text-[var(--text-primary)]'
-            : 'border-[var(--border-hairline)] bg-black/[0.03] dark:bg-white/[0.05] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
-        }"
-      >
-        অটো · ডিভাইস অনুযায়ী
-      </button>
-
-      <!-- Font (4 live preview Bangla font cards) -->
-      <div class="text-[11px] font-semibold text-[var(--text-muted)] mt-4 mb-2">ফন্ট</div>
-      <div class="grid grid-cols-2 gap-2">
-        ${READER_FONT_OPTIONS.map((opt) => {
-          const active = prefs.font === opt.id;
-          return `
-            <button
-              type="button"
-              data-reader-font="${escapeHtml(opt.id)}"
-              aria-pressed="${active ? 'true' : 'false'}"
-              class="text-left px-2.5 py-2.5 rounded-[12px] border transition-all cursor-pointer ${
-                active
-                  ? 'border-[var(--accent)] ring-1 ring-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
-                  : 'border-[var(--border-hairline)] bg-black/[0.025] dark:bg-white/[0.04] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
-              }"
-              style="font-family:${opt.stack};"
-            >
-              <span class="block text-[10.5px] text-[var(--text-muted)] font-ui mb-0.5 truncate">${escapeHtml(opt.label)}</span>
-              <span class="block text-[13.5px] font-medium leading-snug py-0.5">${escapeHtml(opt.preview)}</span>
-            </button>`;
-        }).join('')}
-      </div>
-
-      <!-- Text Size (A - 100% - A) -->
-      <div class="text-[11px] font-semibold text-[var(--text-muted)] mt-4 mb-2">লেখার আকার</div>
-      <div class="flex items-center justify-between p-1 rounded-[12px] border border-[var(--border-hairline)] bg-black/[0.035] dark:bg-white/[0.05]">
+        <!-- Auto match device -->
         <button
           type="button"
-          data-reader-size="-10"
-          aria-label="অক্ষর ছোট করুন"
-          class="flex-1 py-1.5 rounded-[8px] text-[13px] font-semibold text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          data-reader-theme="auto"
+          aria-pressed="${isAuto ? 'true' : 'false'}"
+          class="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-medium transition-colors cursor-pointer ${
+            isAuto
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)] font-semibold'
+              : 'border-[var(--border-hairline)] bg-black/[0.02] dark:bg-white/[0.04] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+          }"
         >
-          A
-        </button>
-        <span data-reader-size-val class="min-w-[56px] text-center text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">${toBnDigits(prefs.sizePct)}%</span>
-        <button
-          type="button"
-          data-reader-size="10"
-          aria-label="অক্ষর বড় করুন"
-          class="flex-1 py-1.5 rounded-[8px] text-[18px] font-semibold leading-none text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-        >
-          A
+          <span class="inline-flex h-4 w-4 items-center justify-center ${isAuto ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}">${icons.check('w-4 h-4')}</span>
+          <span>অটো · ডিভাইস অনুযায়ী</span>
         </button>
       </div>
 
-      <input
-        type="range"
-        min="85"
-        max="130"
-        step="5"
-        value="${prefs.sizePct}"
-        data-reader-size-slider
-        aria-label="লেখার আকার"
-        class="mt-2 w-full cursor-pointer accent-[var(--accent)]"
-      />
-
-      <!-- Line Spacing (Tight / Normal / Loose) -->
-      <div class="text-[11px] font-semibold text-[var(--text-muted)] mt-4 mb-2">লাইন স্পেসিং</div>
-      <div class="grid grid-cols-3 gap-1 p-1 rounded-[12px] border border-[var(--border-hairline)] bg-black/[0.035] dark:bg-white/[0.05]">
-        ${READER_LINE_HEIGHT_OPTIONS.map((lh) => {
-          const active = prefs.lineHeight === lh.id;
-          return `
-            <button
-              type="button"
-              data-reader-lh="${lh.id}"
-              aria-pressed="${active ? 'true' : 'false'}"
-              class="py-2 px-2 rounded-[9px] text-[12px] leading-normal transition-all cursor-pointer ${
-                active
-                  ? 'bg-[var(--bg-reading)] ring-1 ring-[var(--accent)] shadow-sm font-semibold text-[var(--text-primary)]'
-                  : 'text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-white/10'
-              }"
-            >
-              ${escapeHtml(lh.label)}
-            </button>`;
-        }).join('')}
+      <!-- Font -->
+      <div class="mt-3 border-t border-[var(--border-hairline)] pt-2.5">
+        <div class="mb-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">ফন্ট</div>
+        <div class="grid grid-cols-2 gap-2">
+          ${READER_FONT_OPTIONS.map((opt) => {
+            const active = prefs.font === opt.id;
+            return `
+              <button
+                type="button"
+                data-reader-font="${escapeHtml(opt.id)}"
+                aria-pressed="${active ? 'true' : 'false'}"
+                class="rounded-xl border px-2.5 py-2 text-left transition-all cursor-pointer ${
+                  active
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                    : 'border-[var(--border-hairline)] bg-black/[0.02] dark:bg-white/[0.04] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                }"
+                style="font-family:${opt.stack};"
+              >
+                <span class="mb-1 block truncate text-[10px] font-ui ${active ? 'text-[var(--accent-text)]' : 'text-[var(--text-muted)]'}">${escapeHtml(opt.label)}</span>
+                <span class="block text-[13px] leading-snug whitespace-nowrap">${escapeHtml(opt.preview)}</span>
+              </button>`;
+          }).join('')}
+        </div>
       </div>
 
-      <!-- Footer: Saved pieces count + Reset -->
-      <a
-        href="/saved"
-        data-link
-        class="mt-4 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] p-3 text-[12px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-      >
-        <span class="inline-flex items-center gap-2">
-          ${icons.bookmark('w-3.5 h-3.5')}
-          <span>সংরক্ষিত লেখা: <strong class="font-semibold tabular-nums text-[var(--text-primary)]">${toBnDigits(savedCount)}টি</strong></span>
-        </span>
-        <span class="text-[var(--text-muted)]">${icons.chevronRight('w-3.5 h-3.5')}</span>
-      </a>
-      <div class="mt-3 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-end gap-2 text-[12px]">
+      <!-- Text size -->
+      <div class="mt-3 border-t border-[var(--border-hairline)] pt-2.5">
+        <div class="mb-1.5 flex items-baseline justify-between">
+          <span class="text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">লেখার আকার</span>
+          <span data-reader-size-val class="text-[13px] font-bold tabular-nums text-[var(--text-primary)]">${toBnDigits(prefs.sizePct)}%</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="text-[10px] font-semibold text-[var(--text-muted)]">A</span>
+          <input
+            type="range"
+            min="85"
+            max="130"
+            step="5"
+            value="${prefs.sizePct}"
+            data-reader-size-slider
+            aria-label="লেখার আকার"
+            class="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-[var(--border-strong)] accent-[var(--accent)]"
+          />
+          <span class="text-[15px] font-semibold leading-none text-[var(--text-secondary)]">A</span>
+        </div>
+      </div>
+
+      <!-- Line spacing -->
+      <div class="mt-3 border-t border-[var(--border-hairline)] pt-2.5">
+        <div class="mb-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">লাইন স্পেসিং</div>
+        <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-hairline)] bg-black/[0.03] dark:bg-white/[0.04] p-1">
+          ${READER_LINE_HEIGHT_OPTIONS.map((lh) => {
+            const active = prefs.lineHeight === lh.id;
+            return `
+              <button
+                type="button"
+                data-reader-lh="${lh.id}"
+                aria-pressed="${active ? 'true' : 'false'}"
+                class="rounded-[9px] py-2 text-[11.5px] leading-normal transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[var(--bg-reading)] font-semibold text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--accent)]'
+                    : 'text-[var(--text-secondary)] hover:bg-black/[0.04] dark:hover:bg-white/10'
+                }"
+              >
+                ${escapeHtml(lh.label)}
+              </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Saved pieces + reset -->
+      <div class="mt-3 border-t border-[var(--border-hairline)] pt-2.5">
+        <a
+          href="/saved"
+          data-link
+          class="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] px-3 py-2 text-[12px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          <span class="inline-flex items-center gap-2">
+            <span class="text-[var(--accent-text)]">${icons.bookmark('w-4 h-4')}</span>
+            <span>সংরক্ষিত লেখা</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="font-semibold tabular-nums text-[var(--text-primary)]">${toBnDigits(savedCount)}টি</span>
+            <span class="text-[var(--text-muted)]">${icons.chevronRight('w-3.5 h-3.5')}</span>
+          </span>
+        </a>
         <button
           type="button"
           data-reader-reset
-          class="px-2.5 py-1 rounded-[8px] border border-[var(--border-hairline)] text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          class="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] px-3 py-2 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           রিসেট
         </button>
       </div>
-      <p class="mt-2 text-center text-[10.5px] text-[var(--text-muted)]">
-        শুধু এই ডিভাইসে সংরক্ষিত থাকবে।
-      </p>
     </div>
   `;
 }
