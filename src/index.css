@@ -1589,6 +1589,31 @@ html.dark header.site-header {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
 }
 
+/* Reader settings slide-over: fixed panel, so it must not inherit popover anchoring. */
+.reader-drawer {
+  position: absolute;
+  animation: readerDrawerIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.reader-drawer-backdrop {
+  animation: fadeIn 180ms ease-out both;
+}
+@keyframes readerDrawerIn {
+  from {
+    transform: translateX(28px);
+    opacity: 0.55;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-drawer,
+  .reader-drawer-backdrop {
+    animation: none;
+  }
+}
+
 /* Popovers are anchored panels; the shared glass rule's `position: relative`
    would otherwise lay them out in the header row and push the bar's contents out. */
 .liquid-popover {

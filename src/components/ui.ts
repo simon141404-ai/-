@@ -252,11 +252,19 @@ export function renderCompactPostRow(post: Post, indexNumber?: number): string {
 }
 
 /** Editorial empty state */
-export function renderEmptyState(title: string, description: string, actionHtml = ''): string {
+export function renderEmptyState(
+  title: string,
+  description: string,
+  actionHtml = '',
+  iconHtml = icons.search('w-6 h-6'),
+): string {
   return `
-    <div class="py-16 px-6 text-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/50">
+    <div class="py-16 px-6 text-center">
+      <span class="mx-auto mb-5 w-14 h-14 rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)] inline-flex items-center justify-center">
+        ${iconHtml}
+      </span>
       <h2 class="font-editorial text-2xl font-semibold text-[var(--text-primary)] mb-2">${escapeHtml(title)}</h2>
-      <p class="text-sm md:text-base text-[var(--text-secondary)] max-w-md mx-auto mb-6">${escapeHtml(description)}</p>
+      <p class="text-sm md:text-base text-[var(--text-secondary)] max-w-md mx-auto mb-6 leading-relaxed">${escapeHtml(description)}</p>
       ${actionHtml}
     </div>
   `;

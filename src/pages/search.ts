@@ -102,9 +102,12 @@ export function renderSearchPage(params: URLSearchParams): string {
         results.length > 0
           ? `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">${results.map(renderArticleCard).join('')}</div>`
           : renderEmptyState(
-              'কোনো মিল পাওয়া যায়নি',
-              'অন্য বানানে বা ছোট কীওয়ার্ড দিয়ে অনুসন্ধান করুন। ইউনিকোড এনএফসি নরম্যালাইজেশন সক্রিয় রয়েছে।',
-              `<a href="/search" data-link class="inline-flex px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium">সব প্রবন্ধ দেখুন</a>`,
+              'কিছু পাওয়া যায়নি',
+              'অন্য বানানে, ছোট কীওয়ার্ডে বা ভিন্ন স্তম্ভ বেছে আবার চেষ্টা করুন।',
+              `<div class="flex flex-wrap items-center justify-center gap-3">
+                <a href="/search" data-link class="inline-flex px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-medium hover:opacity-90 transition-opacity">সব প্রবন্ধ দেখুন</a>
+                <a href="/pillars" data-link class="inline-flex px-5 py-2.5 rounded-full border border-[var(--border-strong)] text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors">স্তম্ভ ঘেঁটে দেখুন</a>
+              </div>`,
             )
       }
     </div>
