@@ -1585,6 +1585,12 @@ html.dark body::after {
     inset 0 1px 0 rgba(255,255,255,.62),
     inset 0 -1px 0 rgba(255,255,255,.12);
 }
+/* Popovers are anchored panels; the shared glass rule's `position: relative`
+   would otherwise lay them out in the header row and push the bar's contents out. */
+.liquid-popover {
+  position: absolute;
+}
+
 .liquid-navbar {
   background: color-mix(in srgb, var(--glass-bg) 88%, transparent);
   backdrop-filter: blur(30px) saturate(190%);

@@ -101,39 +101,82 @@ export function renderHeader(currentPath: string): string {
   const worldStats = getWorldStats();
 
   return `
-    <div id="top-utility-header" class="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/55">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-12 flex items-center justify-between gap-3">
-        <span class="hidden sm:inline text-[11px] text-[var(--text-muted)] whitespace-nowrap">অনুসন্ধান · পাঠক সেটিংস</span>
-        <!-- Search expands in the non-sticky utility row. -->
-        <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 min-w-0 max-w-2xl nav-search-pill-enter">
-          <div class="nav-search-pill h-10 rounded-full flex items-center gap-2 pl-4 pr-1.5">
-            <span class="text-[var(--text-muted)] shrink-0">${icons.search('w-4 h-4')}</span>
-            <input
-              type="search"
-              id="nav-expand-search-input"
-              placeholder="প্রবন্ধ, বিষয়, লেখক বা দেশ খুঁজুন..."
-              aria-label="প্রবন্ধ অনুসন্ধান"
-              class="flex-1 min-w-0 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
-            />
-            <button
-              type="submit"
-              class="hidden sm:inline-flex items-center px-3 h-7 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer shrink-0"
-            >
-              খুঁজুন
-            </button>
+    <header class="sticky top-0 z-40 liquid-navbar">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3 lg:gap-6 relative">
+        <!-- Zone 1: Brand wordmark -->
+        <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
+
+        <!-- Zone 2: Text-only navigation links, swapped for the search field while searching -->
+        <div class="hidden md:flex flex-1 min-w-0 items-center justify-center">
+          <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="flex items-center gap-4 lg:gap-6 h-full">
+            <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}">মূলপাতা</a>
+
             <button
               type="button"
-              id="nav-expand-search-close"
-              aria-label="অনুসন্ধান বন্ধ করুন"
-              title="বন্ধ করুন (Esc)"
-              class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              id="nav-world-btn"
+              data-nav-item
+              data-route-active="${isActive('/world') ? 'true' : 'false'}"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="nav-world-dropdown"
+              class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/world'))}"
             >
-              ${icons.x('w-4 h-4')}
+              <span>বিশ্ব ও দেশ</span>
+              <span id="nav-world-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
             </button>
-          </div>
-        </form>
-        <!-- Search, reader settings and profile controls; this utility row scrolls away. -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+
+            <button
+              type="button"
+              id="nav-pillars-btn"
+              data-nav-item
+              data-route-active="${isActive('/pillar') ? 'true' : 'false'}"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="nav-pillars-dropdown"
+              class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/pillar'))}"
+            >
+              <span>স্তম্ভসমূহ</span>
+              <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
+            </button>
+
+            <a href="/listen" data-link data-nav-item data-route-active="${isActive('/listen') ? 'true' : 'false'}" class="${linkCls(isActive('/listen'))}">শুনুন</a>
+            <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} max-lg:hidden">আর্কাইভ</a>
+            <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden">লেখক</a>
+            <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden">পাঠ-তালিকা</a>
+            <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))}">সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
+            <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))}">যোগাযোগ</a>
+          </nav>
+                  <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 min-w-0 max-w-2xl nav-search-pill-enter">
+                    <div class="nav-search-pill h-10 rounded-full flex items-center gap-2 pl-4 pr-1.5">
+                      <span class="text-[var(--text-muted)] shrink-0">${icons.search('w-4 h-4')}</span>
+                      <input
+                        type="search"
+                        id="nav-expand-search-input"
+                        placeholder="প্রবন্ধ, বিষয়, লেখক বা দেশ খুঁজুন..."
+                        aria-label="প্রবন্ধ অনুসন্ধান"
+                        class="flex-1 min-w-0 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+                      />
+                      <button
+                        type="submit"
+                        class="hidden sm:inline-flex items-center px-3 h-7 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                      >
+                        খুঁজুন
+                      </button>
+                      <button
+                        type="button"
+                        id="nav-expand-search-close"
+                        aria-label="অনুসন্ধান বন্ধ করুন"
+                        title="বন্ধ করুন (Esc)"
+                        class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                      >
+                        ${icons.x('w-4 h-4')}
+                      </button>
+                    </div>
+                  </form>
+        </div>
+
+        <!-- Zone 3: Search, reader settings, profile and the mobile menu -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto md:ml-0">
           <!-- Expandable Search Trigger -->
           <button
             type="button"
@@ -145,7 +188,7 @@ export function renderHeader(currentPath: string): string {
             ${icons.search('w-4 h-4')}
           </button>
 
-          <!-- Reader Settings (Aa) Button + Glass Popover -->
+            <!-- Reader Settings (Aa) Button + Glass Popover -->
           <div id="nav-reader-wrap" class="relative shrink-0">
             <button
               type="button"
@@ -161,7 +204,7 @@ export function renderHeader(currentPath: string): string {
             </button>
             <div
               id="nav-reader-popover"
-              class="hidden absolute right-0 top-full mt-2.5 w-[312px] sm:w-[348px] max-h-[82vh] overflow-y-auto subtle-scroll liquid-popover p-4 sm:p-[18px] z-50 dropdown-panel-enter"
+              class="hidden absolute right-0 top-full mt-4 w-[312px] sm:w-[348px] max-h-[82vh] overflow-y-auto subtle-scroll liquid-popover p-4 sm:p-[18px] z-50 dropdown-panel-enter"
               role="dialog"
               aria-label="পড়ার সেটিংস"
             >
@@ -169,7 +212,7 @@ export function renderHeader(currentPath: string): string {
             </div>
           </div>
 
-          <!-- Profile / Passwordless Sign-in Button + Glass Popover -->
+            <!-- Profile / Passwordless Sign-in Button + Glass Popover -->
           <div id="nav-auth-wrap" class="relative shrink-0">
             <button
               type="button"
@@ -185,7 +228,7 @@ export function renderHeader(currentPath: string): string {
             </button>
             <div
               id="nav-auth-popover"
-              class="hidden absolute right-0 top-full mt-2.5 w-[300px] sm:w-[320px] liquid-popover p-4 z-50 dropdown-panel-enter"
+              class="hidden absolute right-0 top-full mt-4 w-[300px] sm:w-[320px] liquid-popover p-4 z-50 dropdown-panel-enter"
               role="dialog"
               aria-label="পাঠক প্রবেশ ও অ্যাকাউন্ট"
             >
@@ -193,68 +236,17 @@ export function renderHeader(currentPath: string): string {
             </div>
           </div>
 
-
-        </div>
-      </div>
-    </div>
-    <header class="sticky top-0 z-40 liquid-navbar">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8 relative">
-        <!-- Zone 1: Single-line Brand Wordmark -->
-        <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
-
-        <!-- Zone 2: 5 Concise Single-Line Navigation Links (all direct flex children for exact vertical alignment) -->
-        <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="hidden md:flex items-center gap-3 lg:gap-4 h-full">
-          <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}"><span>${icons.home('w-3.5 h-3.5')}</span><span>মূলপাতা</span></a>
-
-          <!-- 1. বিশ্ব ও দেশ Dropdown Trigger (opens on hover & click) -->
-          <button
-            type="button"
-            id="nav-world-btn"
-            data-nav-item
-            data-route-active="${isActive('/world') ? 'true' : 'false'}"
-            aria-expanded="false"
-            aria-haspopup="true"
-            aria-controls="nav-world-dropdown"
-            class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/world'))}"
-          >
-            <span>${icons.globe('w-3.5 h-3.5')}</span><span>বিশ্ব ও দেশ</span>
-            <span id="nav-world-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
-          </button>
-
-          <!-- 2. স্তম্ভসমূহ Dropdown Trigger (opens on hover & click) -->
-          <button
-            type="button"
-            id="nav-pillars-btn"
-            data-nav-item
-            data-route-active="${isActive('/pillar') ? 'true' : 'false'}"
-            aria-expanded="false"
-            aria-haspopup="true"
-            aria-controls="nav-pillars-dropdown"
-            class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/pillar'))}"
-          >
-            <span>${icons.bookOpen('w-3.5 h-3.5')}</span><span>স্তম্ভসমূহ</span>
-            <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
-          </button>
-
-          <a href="/listen" data-link data-nav-item data-route-active="${isActive('/listen') ? 'true' : 'false'}" class="${linkCls(isActive('/listen'))} gap-1.5"><span>${icons.headphones('w-3.5 h-3.5')}</span><span>শুনুন</span></a>
-          <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} gap-1.5 max-lg:hidden"><span>${icons.archive('w-3.5 h-3.5')}</span><span>আর্কাইভ</span></a>
-          <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} gap-1.5 max-lg:hidden"><span>${icons.users('w-3.5 h-3.5')}</span><span>লেখক</span></a>
-          <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} gap-1.5 max-lg:hidden"><span>${icons.layers('w-3.5 h-3.5')}</span><span>পাঠ-তালিকা</span></a>
-          <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))} gap-1.5"><span>${icons.bookmark('w-3.5 h-3.5')}</span><span>সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</span></a>
-          <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))} gap-1.5"><span>${icons.mail('w-3.5 h-3.5')}</span><span>যোগাযোগ</span></a>
-        </nav>
-        <button
-          type="button"
-          id="mobile-menu-open"
-          aria-label="মেনু খুলুন"
-          aria-expanded="false"
-          aria-controls="mobile-drawer"
-          class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
-        >
-          ${icons.menu('w-4 h-4')}
-        </button>
-
-
+            <button
+              type="button"
+              id="mobile-menu-open"
+              aria-label="মেনু খুলুন"
+              aria-expanded="false"
+              aria-controls="mobile-drawer"
+              class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
+            >
+              ${icons.menu('w-4 h-4')}
+            </button>
+          </div>
 
         <!-- Desktop বিশ্ব ও দেশ 3-Pane Hover Explorer (flush Apple Liquid Glass panel) -->
         <div
@@ -1459,6 +1451,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const navItems = document.querySelectorAll<HTMLElement>('[data-nav-item]');
 
   // Expandable Pill Search + Reader Settings (Aa) + Profile Auth popover references
+  const centerNav = document.getElementById('nav-center-links');
   const expandSearchWrap = document.getElementById('nav-expand-search-wrap') as HTMLFormElement | null;
   const expandSearchInput = document.getElementById('nav-expand-search-input') as HTMLInputElement | null;
   const expandSearchClose = document.getElementById('nav-expand-search-close');
@@ -1511,12 +1504,24 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const closeExpandSearch = () => {
     if (!expandSearchWrap || expandSearchWrap.classList.contains('hidden')) return;
     expandSearchWrap.classList.add('hidden');
+    centerNav?.classList.remove('hidden');
     searchToggleBtn?.classList.remove('hidden');
   };
 
   const openExpandSearch = () => {
+    // Below md the menu links are hidden, so the search field has nowhere to live: use the search page instead.
+    if (!window.matchMedia('(min-width: 768px)').matches) {
+      const link = document.createElement('a');
+      link.href = '/search';
+      link.dataset.link = '';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return;
+    }
     closeAllDd();
     closePopovers();
+    centerNav?.classList.add('hidden');
     searchToggleBtn?.classList.add('hidden');
     expandSearchWrap?.classList.remove('hidden');
     window.setTimeout(() => expandSearchInput?.focus(), 40);
