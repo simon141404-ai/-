@@ -38,7 +38,7 @@ export function renderPostMeta(post: Post, includeViews = false): string {
   ].filter(Boolean);
 
   if (includeViews && post.totalViews > 0) {
-    parts.push(`<span class="tabular-nums">${toBnDigits(post.totalViews)} পাঠ</span>`);
+    parts.push(`<span class="tabular-nums">${toBnDigits(post.totalViews)} বার পঠিত</span>`);
   }
 
   return `<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)]">${parts.join(
@@ -191,7 +191,7 @@ export function renderCompactPostRow(post: Post, indexNumber?: number): string {
           <span class="tabular-nums">${toBnDigits(post.readingMinutes)} মিনিট</span>
           ${
             typeof indexNumber === 'number' && post.totalViews > 0
-              ? `<span aria-hidden="true">·</span><span class="tabular-nums">${toBnDigits(post.totalViews)} পাঠ</span>`
+              ? `<span aria-hidden="true">·</span><span class="tabular-nums">${toBnDigits(post.totalViews)} বার পঠিত</span>`
               : ''
           }
         </div>

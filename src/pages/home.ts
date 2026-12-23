@@ -56,6 +56,11 @@ export function renderHomePage(): string {
 
   const leadSaved = lead ? isBookmarked(lead.id) : false;
 
+  // The hero copy is editor-written, but its pillar/topic counts must never drift from the directory.
+  const heroSubtitle = settings.heroSubtitle
+    .replace(/[\u09e6-\u09ef]+\u099f\u09bf \u09b8\u09cd\u09a4\u09ae\u09cd\u09ad/g, `${toBnDigits(pillars.length)}\u099f\u09bf \u09b8\u09cd\u09a4\u09ae\u09cd\u09ad`)
+    .replace(/[\u09e6-\u09ef]+\u099f\u09bf \u09ac\u09bf\u09b7/g, `${toBnDigits(topics.length)}\u099f\u09bf \u09ac\u09bf\u09b7`);
+
   return `
     <div class="page-enter">
       <!-- 1. Editorial Hero & Lead Story (Balanced 2-Column Split) -->
@@ -69,7 +74,7 @@ export function renderHomePage(): string {
                   ${escapeHtml(settings.heroHeadline)}
                 </h1>
                 <p class="text-base text-[var(--text-secondary)] leading-relaxed mb-7 max-w-prose">
-                  ${escapeHtml(settings.heroSubtitle)}
+                  ${escapeHtml(heroSubtitle)}
                 </p>
                 <div class="flex flex-wrap items-center gap-3">
                   ${

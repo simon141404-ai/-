@@ -118,7 +118,7 @@ export function renderArticlePage(slug: string): string {
                 <a href="/writer/${encodeURIComponent(post.authorName)}" data-link class="font-medium text-[var(--text-primary)] hover:text-[var(--accent-text)] hover:underline underline-offset-2">${escapeHtml(post.authorName)}</a>
                 <span aria-hidden="true">·</span>
                 <span class="tabular-nums">${escapeHtml(formatDhakaDate(post.publishedAt))}</span>
-                ${post.totalViews > 0 ? `<span aria-hidden="true">·</span><span class="tabular-nums">${toBnDigits(post.totalViews)} পাঠ</span>` : ''}
+                ${post.totalViews > 0 ? `<span aria-hidden="true">·</span><span class="tabular-nums">${toBnDigits(post.totalViews)} বার পঠিত</span>` : ''}
                 ${showUpdated ? `<span aria-hidden="true">·</span><span class="tabular-nums">হালনাগাদ: ${escapeHtml(formatDhakaDate(post.updatedAt))}</span>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 tabular-nums">
