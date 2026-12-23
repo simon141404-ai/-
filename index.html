@@ -184,6 +184,26 @@
         to { opacity: 0; visibility: hidden; pointer-events: none; }
       }
 
+      /* Thin top progress bar: route loads and article scroll depth. */
+      #route-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2.5px;
+        z-index: 10000;
+        background: #1b5e3a;
+        background: var(--accent, #1b5e3a);
+        transform: scaleX(0);
+        transform-origin: left center;
+        opacity: 0;
+        transition: transform 180ms ease-out, opacity 300ms ease;
+        pointer-events: none;
+        will-change: transform;
+      }
+      #route-progress.is-active { opacity: 1; }
+      #route-progress.is-reading { transition: transform 90ms linear, opacity 300ms ease; }
+
       @media (prefers-reduced-motion: reduce) {
         #porishor-intro,
         .porishor-splash,
@@ -273,6 +293,7 @@
     </script>
   </head>
   <body class="bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased">
+    <div id="route-progress" aria-hidden="true"></div>
     <div id="porishor-intro" role="status" aria-label="পরিসর লোড হচ্ছে">
       <div class="porishor-splash">
         <span class="porishor-splash-markwrap">

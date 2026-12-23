@@ -89,9 +89,9 @@ export function renderHeader(currentPath: string): string {
     prefix === '/' ? currentPath === '/' : currentPath.startsWith(prefix);
 
   const linkCls = (active: boolean) =>
-    `inline-flex items-center h-10 whitespace-nowrap shrink-0 text-sm font-medium leading-none transition-colors border-b-2 ${
+    `inline-flex items-center h-10 whitespace-nowrap shrink-0 text-[14.5px] font-medium leading-none transition-colors border-b-2 ${
       active
-        ? 'text-[var(--text-primary)] border-[var(--accent)]'
+        ? 'text-[var(--accent-text)] border-[var(--accent)] font-semibold'
         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-transparent hover:border-[var(--border-strong)]'
     }`;
 
@@ -108,8 +108,8 @@ export function renderHeader(currentPath: string): string {
         <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
 
         <!-- Zone 2: Text-only navigation links, swapped for the search field while searching -->
-        <div class="hidden md:flex flex-1 min-w-0 items-center justify-center">
-          <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="flex items-center gap-4 lg:gap-6 h-full">
+        <div class="hidden md:flex flex-1 min-w-0 items-center justify-start pl-6 lg:pl-8">
+          <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="flex items-center gap-5 lg:gap-6 h-full">
             <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}">মূলপাতা</a>
 
             <button
@@ -215,7 +215,7 @@ export function renderHeader(currentPath: string): string {
               aria-controls="nav-auth-popover"
               aria-label="পাঠক অ্যাকাউন্ট"
               title="প্রবেশ করুন / অ্যাকাউন্ট"
-              class="w-9 h-9 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center cursor-pointer shrink-0"
+              class="w-9 h-9 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/[0.05] dark:hover:bg-white/10 transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
             >
               ${renderAuthButtonInner()}
             </button>
@@ -235,7 +235,7 @@ export function renderHeader(currentPath: string): string {
               aria-label="মেনু খুলুন"
               aria-expanded="false"
               aria-controls="mobile-drawer"
-              class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
+              class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full text-[var(--text-primary)] hover:bg-black/[0.05] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
             >
               ${icons.menu('w-4 h-4')}
             </button>
@@ -988,31 +988,33 @@ export function renderFooter(): string {
   return `
     <footer class="mt-20 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-        <!-- Newsletter -->
-        <div class="mb-10 flex flex-col gap-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-6 py-7 sm:px-9 md:flex-row md:items-center md:justify-between">
-          <div class="min-w-0">
-            <h2 class="text-base font-semibold text-[var(--text-primary)]">সাপ্তাহিক জ্ঞানপত্র</h2>
-            <p class="mt-1 text-sm text-[var(--text-secondary)]">নতুন প্রবন্ধ প্রকাশিত হলেই ইমেইলে সংক্ষিপ্ত খবর পান।</p>
+        <!-- Newsletter: single slim card above the footer links -->
+        <div class="mx-auto mb-12 max-w-5xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-5 py-6 sm:px-8 sm:py-8">
+          <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-6">
+            <div class="min-w-0">
+              <h2 class="text-xl font-bold leading-snug text-[var(--text-primary)] sm:text-[22px]">ইমেইলে নতুন লেখা পান</h2>
+              <p class="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">পরিসর-এর নতুন লেখা সরাসরি আপনার ইনবক্সে পেতে যুক্ত হোন।</p>
+            </div>
+            <form id="footer-newsletter-form" class="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:w-auto" novalidate>
+              <label class="min-w-0 sm:w-[270px]">
+                <span class="sr-only">আপনার ইমেইল ঠিকানা</span>
+                <input
+                  type="email"
+                  id="footer-newsletter-email"
+                  required
+                  placeholder="আপনার ইমেইল ঠিকানা..."
+                  class="h-11 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors focus:border-[var(--accent)]"
+                />
+              </label>
+              <button
+                type="submit"
+                class="h-11 shrink-0 whitespace-nowrap rounded-full bg-[var(--accent)] px-6 text-sm font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
+              >
+                সাবস্ক্রাইব
+              </button>
+            </form>
           </div>
-          <form id="footer-newsletter-form" class="flex w-full items-center gap-2 md:w-auto" novalidate>
-            <label class="min-w-0 flex-1 md:w-64">
-              <span class="sr-only">আপনার ইমেইল ঠিকানা</span>
-              <input
-                type="email"
-                id="footer-newsletter-email"
-                required
-                placeholder="ইমেইল ঠিকানা..."
-                class="h-10 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]"
-              />
-            </label>
-            <button
-              type="submit"
-              class="h-10 shrink-0 whitespace-nowrap rounded-full bg-[var(--accent)] px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 cursor-pointer"
-            >
-              যুক্ত হন
-            </button>
-          </form>
-          <p id="footer-newsletter-status" class="hidden text-xs font-medium leading-snug md:hidden"></p>
+          <p id="footer-newsletter-status" class="mt-3 hidden text-xs font-medium"></p>
         </div>
 
         <!-- Identity and links -->
@@ -1084,19 +1086,19 @@ function renderThemeChip(opt: (typeof LIGHT_THEME_OPTIONS)[number], activeTheme:
       type="button"
       data-reader-theme="${escapeHtml(opt.id)}"
       aria-pressed="${active ? 'true' : 'false'}"
-      class="flex items-center gap-1.5 px-2 py-1.5 rounded-[11px] border text-[11px] transition-all cursor-pointer min-w-0 ${
+      class="flex flex-col items-center justify-center gap-1 px-1 py-2 rounded-[11px] border-2 text-[10.5px] leading-tight transition-all cursor-pointer min-w-0 ${
         active
-          ? 'border-[var(--accent)] ring-1 ring-[var(--accent)] font-semibold bg-[var(--accent-soft)] text-[var(--text-primary)]'
-          : 'border-[var(--border-hairline)] bg-black/[0.025] dark:bg-white/[0.04] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+          ? 'border-[var(--accent)] font-semibold bg-[var(--accent-soft)] text-[var(--text-primary)]'
+          : 'border-transparent bg-black/[0.025] dark:bg-white/[0.04] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
       }"
     >
       <span
-        class="w-[22px] h-[22px] rounded-[6px] inline-flex items-center justify-center text-[11px] font-bold font-editorial border shrink-0"
+        class="w-[26px] h-[26px] rounded-[7px] inline-flex items-center justify-center text-[12px] font-bold font-editorial border shrink-0"
         style="background:${opt.swatchBg}; color:${opt.swatchText}; border-color:${opt.swatchBorder};"
       >
         অ
       </span>
-      <span class="truncate leading-snug py-0.5">${escapeHtml(opt.label)}</span>
+      <span class="text-center leading-tight">${escapeHtml(opt.label)}</span>
     </button>
   `;
 }
@@ -1181,7 +1183,7 @@ function renderReaderPopoverContent(): string {
         >
           A
         </button>
-        <span class="min-w-[56px] text-center text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">${toBnDigits(prefs.sizePct)}%</span>
+        <span data-reader-size-val class="min-w-[56px] text-center text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">${toBnDigits(prefs.sizePct)}%</span>
         <button
           type="button"
           data-reader-size="10"
@@ -1191,6 +1193,17 @@ function renderReaderPopoverContent(): string {
           A
         </button>
       </div>
+
+      <input
+        type="range"
+        min="85"
+        max="130"
+        step="5"
+        value="${prefs.sizePct}"
+        data-reader-size-slider
+        aria-label="লেখার আকার"
+        class="mt-2 w-full cursor-pointer accent-[var(--accent)]"
+      />
 
       <!-- Line Spacing (Tight / Normal / Loose) -->
       <div class="text-[11px] font-semibold text-[var(--text-muted)] mt-4 mb-2">লাইন স্পেসিং</div>
@@ -1202,9 +1215,9 @@ function renderReaderPopoverContent(): string {
               type="button"
               data-reader-lh="${lh.id}"
               aria-pressed="${active ? 'true' : 'false'}"
-              class="py-1.5 px-2 rounded-[9px] text-[12px] transition-all cursor-pointer ${
+              class="py-2 px-2 rounded-[9px] text-[12px] leading-normal transition-all cursor-pointer ${
                 active
-                  ? 'bg-[var(--bg-reading)] shadow-sm font-semibold text-[var(--text-primary)]'
+                  ? 'bg-[var(--bg-reading)] ring-1 ring-[var(--accent)] shadow-sm font-semibold text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-white/10'
               }"
             >
@@ -1214,10 +1227,18 @@ function renderReaderPopoverContent(): string {
       </div>
 
       <!-- Footer: Saved pieces count + Reset -->
-      <div class="mt-4 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-[12px]">
-        <a href="/saved" data-link class="text-[var(--text-secondary)] hover:text-[var(--accent-text)] transition-colors">
-          সংরক্ষিত লেখা: <strong class="font-semibold tabular-nums text-[var(--text-primary)]">${toBnDigits(savedCount)}টি</strong>
-        </a>
+      <a
+        href="/saved"
+        data-link
+        class="mt-4 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] p-3 text-[12px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+      >
+        <span class="inline-flex items-center gap-2">
+          ${icons.bookmark('w-3.5 h-3.5')}
+          <span>সংরক্ষিত লেখা: <strong class="font-semibold tabular-nums text-[var(--text-primary)]">${toBnDigits(savedCount)}টি</strong></span>
+        </span>
+        <span class="text-[var(--text-muted)]">${icons.chevronRight('w-3.5 h-3.5')}</span>
+      </a>
+      <div class="mt-3 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-end gap-2 text-[12px]">
         <button
           type="button"
           data-reader-reset
@@ -1773,6 +1794,14 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
         readerPopover.innerHTML = renderReaderPopoverContent();
         bindReaderPopoverEvents();
       });
+    });
+    readerPopover.querySelector<HTMLInputElement>('[data-reader-size-slider]')?.addEventListener('input', (event) => {
+      const input = event.currentTarget as HTMLInputElement;
+      const next = saveReaderPrefs({ sizePct: Number(input.value) });
+      const label = readerPopover.querySelector('[data-reader-size-val]');
+      if (label) label.textContent = `${toBnDigits(next.sizePct)}%`;
+      const articleSizeEl = document.getElementById('font-size-val');
+      if (articleSizeEl) articleSizeEl.textContent = `${toBnDigits(next.sizePct)}%`;
     });
     readerPopover.querySelectorAll<HTMLButtonElement>('[data-reader-lh]').forEach((btn) => {
       btn.addEventListener('click', () => {

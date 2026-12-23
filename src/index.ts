@@ -70,12 +70,66 @@ if (splashEl) {
 }
 
 
+const progressEl = document.getElementById('route-progress');
+let progressTrickle: number | undefined;
+let progressHide: number | undefined;
+let progressStartedAt = 0;
+
+function paintProgress(value: number, active: boolean): void {
+  if (!progressEl) return;
+  progressEl.classList.toggle('is-active', active);
+  progressEl.style.transform = `scaleX(${Math.min(1, Math.max(0, value)).toFixed(4)})`;
+}
+
+function progressStart(): void {
+  if (!progressEl) return;
+  window.clearInterval(progressTrickle);
+  window.clearTimeout(progressHide);
+  progressEl.classList.remove('is-reading');
+  progressStartedAt = performance.now();
+  let value = 0.08;
+  paintProgress(value, true);
+  progressTrickle = window.setInterval(() => {
+    value += (0.9 - value) * 0.18;
+    paintProgress(value, true);
+  }, 120);
+}
+
+function progressDone(): void {
+  if (!progressEl) return;
+  window.clearInterval(progressTrickle);
+  // Routes render synchronously, so hold the bar briefly or the sweep is never seen.
+  const elapsed = performance.now() - progressStartedAt;
+  const finish = () => {
+    paintProgress(1, true);
+    progressHide = window.setTimeout(() => paintProgress(0, false), 200);
+  };
+  if (elapsed < 220) window.setTimeout(finish, 220 - elapsed);
+  else finish();
+}
+
+function updateReadingProgress(): void {
+  if (!progressEl) return;
+  const body = document.getElementById('article-body-container');
+  if (!body) return;
+  const rect = body.getBoundingClientRect();
+  const scrollable = rect.height - window.innerHeight;
+  const ratio = scrollable > 0 ? -rect.top / scrollable : 0;
+  window.clearInterval(progressTrickle);
+  window.clearTimeout(progressHide);
+  progressEl.classList.add('is-reading');
+  paintProgress(ratio, ratio > 0.001);
+}
+
+window.addEventListener('scroll', updateReadingProgress, { passive: true });
+
 function navigate(url: string, replace = false): void {
   if (replace) {
     window.history.replaceState({}, '', url);
   } else {
     window.history.pushState({}, '', url);
   }
+  progressStart();
   renderRoute();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
@@ -194,6 +248,9 @@ function renderRoute(): void {
       ${renderFooter()}
     </div>
   `;
+
+  progressDone();
+  updateReadingProgress();
 
   bindShellEvents(() => {
     const next = syncThemeToggleToReaderPrefs();
