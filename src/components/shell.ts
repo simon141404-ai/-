@@ -243,108 +243,18 @@ export function renderHeader(currentPath: string): string {
           <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))} gap-1.5"><span>${icons.bookmark('w-3.5 h-3.5')}</span><span>সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</span></a>
           <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))} gap-1.5"><span>${icons.mail('w-3.5 h-3.5')}</span><span>যোগাযোগ</span></a>
         </nav>
+        <button
+          type="button"
+          id="mobile-menu-open"
+          aria-label="মেনু খুলুন"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+          class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
+        >
+          ${icons.menu('w-4 h-4')}
+        </button>
 
-        <!-- Expandable Pill Search Bar (replaces Zone 2 smoothly on desktop, overlays cleanly on mobile) -->
-        <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 max-w-2xl mx-auto nav-search-pill-enter max-md:absolute max-md:inset-x-3 max-md:top-1/2 max-md:-translate-y-1/2 max-md:z-50 max-md:max-w-none">
-          <div class="nav-search-pill h-10 rounded-full flex items-center gap-2 pl-4 pr-1.5">
-            <span class="text-[var(--text-muted)] shrink-0">${icons.search('w-4 h-4')}</span>
-            <input
-              type="search"
-              id="nav-expand-search-input"
-              placeholder="প্রবন্ধ, বিষয়, লেখক বা দেশ খুঁজুন..."
-              aria-label="প্রবন্ধ অনুসন্ধান"
-              class="flex-1 min-w-0 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
-            />
-            <button
-              type="submit"
-              class="hidden sm:inline-flex items-center px-3 h-7 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer shrink-0"
-            >
-              খুঁজুন
-            </button>
-            <button
-              type="button"
-              id="nav-expand-search-close"
-              aria-label="অনুসন্ধান বন্ধ করুন"
-              title="বন্ধ করুন (Esc)"
-              class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-            >
-              ${icons.x('w-4 h-4')}
-            </button>
-          </div>
-        </form>
 
-        <!-- Zone 3: Compact Liquid Glass Utility Controls (Search, Aa Reader Settings, Profile Sign-in, Mobile Menu) -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <!-- Expandable Search Trigger -->
-          <button
-            type="button"
-            id="nav-search-toggle"
-            aria-label="অনুসন্ধান খুলুন"
-            title="অনুসন্ধান"
-            class="w-9 h-9 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center cursor-pointer shrink-0"
-          >
-            ${icons.search('w-4 h-4')}
-          </button>
-
-          <!-- Reader Settings (Aa) Button + Glass Popover -->
-          <div id="nav-reader-wrap" class="relative shrink-0">
-            <button
-              type="button"
-              id="nav-reader-btn"
-              aria-expanded="false"
-              aria-haspopup="true"
-              aria-controls="nav-reader-popover"
-              aria-label="পড়ার সেটিংস"
-              title="পড়ার সেটিংস (থিম, ফন্ট ও সাইজ)"
-              class="h-9 px-2.5 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center text-sm font-semibold font-editorial tracking-tight cursor-pointer shrink-0"
-            >
-              Aa
-            </button>
-            <div
-              id="nav-reader-popover"
-              class="hidden absolute right-0 top-full mt-2.5 w-[312px] sm:w-[348px] max-h-[82vh] overflow-y-auto subtle-scroll liquid-popover p-4 sm:p-[18px] z-50 dropdown-panel-enter"
-              role="dialog"
-              aria-label="পড়ার সেটিংস"
-            >
-              ${renderReaderPopoverContent()}
-            </div>
-          </div>
-
-          <!-- Profile / Passwordless Sign-in Button + Glass Popover -->
-          <div id="nav-auth-wrap" class="relative shrink-0">
-            <button
-              type="button"
-              id="nav-auth-btn"
-              aria-expanded="false"
-              aria-haspopup="true"
-              aria-controls="nav-auth-popover"
-              aria-label="পাঠক অ্যাকাউন্ট"
-              title="প্রবেশ করুন / অ্যাকাউন্ট"
-              class="w-9 h-9 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center cursor-pointer shrink-0"
-            >
-              ${renderAuthButtonInner()}
-            </button>
-            <div
-              id="nav-auth-popover"
-              class="hidden absolute right-0 top-full mt-2.5 w-[300px] sm:w-[320px] liquid-popover p-4 z-50 dropdown-panel-enter"
-              role="dialog"
-              aria-label="পাঠক প্রবেশ ও অ্যাকাউন্ট"
-            >
-              ${renderAuthPopoverContent()}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            id="mobile-menu-open"
-            aria-label="মেনু খুলুন"
-            aria-expanded="false"
-            aria-controls="mobile-drawer"
-            class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
-          >
-            ${icons.menu('w-4 h-4')}
-          </button>
-        </div>
 
         <!-- Desktop বিশ্ব ও দেশ 3-Pane Hover Explorer (flush Apple Liquid Glass panel) -->
         <div
