@@ -11,6 +11,7 @@ import {
   isBookmarked,
 } from '../services/dataStore';
 import { renderArticleCard, renderEmptyState, resolveCoverImageUrl } from '../components/ui';
+import { getBanglaMonogram, renderOtherCategoriesCard } from '../components/categories';
 import { icons } from '../components/icons';
 import {
   escapeHtml,
@@ -299,44 +300,14 @@ export function bindAllPillarsEvents(onNavigate?: (url: string) => void): void {
   wireAccordionHandlers();
 }
 
-function getBanglaMonogram(text: string): string {
-  const cleaned = (text || 'প').trim();
-  if (!cleaned) return 'প';
-  // Prefer Intl.Segmenter for proper Bangla grapheme clusters (conjuncts/vowel signs)
-  try {
-    const Segmenter = (Intl as unknown as { Segmenter?: new (lang: string, opts: { granularity: 'grapheme' }) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter;
-    if (Segmenter) {
-      const segs = Array.from(new Segmenter('bn', { granularity: 'grapheme' }).segment(cleaned));
-      if (segs[0]?.segment) return segs[0].segment;
-    }
-  } catch {}
-  return Array.from(cleaned)[0] || 'প';
-}
-
 function renderOtherCategoriesSidebar(currentPillarId?: string): string {
-  const allPillars = getActivePillars();
-  const otherPillars = allPillars.filter((pillar) => pillar.id !== currentPillarId);
   return `
     <aside class="other-categories-sidebar lg:col-span-4 xl:col-span-3 min-w-0 lg:sticky lg:top-24">
-      <section class="other-categories-widget">
-        <div class="widget-header">
-          <h2 class="widget-title">অন্যান্য বিভাগ</h2>
-          <a href="/pillars" data-link class="widget-all-link">সবগুলো ${toBnDigits(allPillars.length)}</a>
-        </div>
-        <ul class="category-list">
-          ${otherPillars.map((pillar) => `
-            <li class="category-item">
-              <a href="/pillar/${escapeHtml(pillar.slug)}" data-link aria-label="${escapeHtml(pillar.nameBn)} বিভাগ">
-                <span class="monogram-circle" aria-hidden="true">${escapeHtml(getBanglaMonogram(pillar.nameBn))}</span>
-                <span class="category-name">${escapeHtml(pillar.nameBn)}</span>
-              </a>
-            </li>
-          `).join('')}
-        </ul>
-      </section>
+      ${renderOtherCategoriesCard({ currentPillarId })}
     </aside>
   `;
 }
+
 function renderCategoryFeaturedCard(
   post: ReturnType<typeof getPublishedPosts>[number],
   label: string,
