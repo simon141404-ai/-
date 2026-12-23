@@ -171,7 +171,7 @@ function renderRoute(): void {
   }
 
   appRoot.innerHTML = `
-    <div class="min-h-screen flex flex-col pt-16">
+    <div class="min-h-screen flex flex-col">
       ${renderHeader(pathname)}
       <main id="main-content" class="flex-1">
         ${contentHtml}
