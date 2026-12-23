@@ -20,11 +20,11 @@
   --text-muted: #665f59;
   --text-inverse: #fbf9f5;
 
-  /* Default Curatorial Accent: Deep Lapis */
-  --accent: #1e3a8a;
-  --accent-hover: #172d6e;
-  --accent-soft: rgba(30, 58, 138, 0.08);
-  --accent-text: #1e3a8a;
+  /* Default Curatorial Accent: Porishor Green */
+  --accent: #216e57;
+  --accent-hover: #1a5744;
+  --accent-soft: rgba(33, 110, 87, 0.09);
+  --accent-text: #216e57;
 
   --status-success: #166534;
   --status-success-bg: rgba(22, 101, 52, 0.09);
@@ -1585,6 +1585,25 @@ html.dark body::after {
     inset 0 1px 0 rgba(255,255,255,.62),
     inset 0 -1px 0 rgba(255,255,255,.12);
 }
+/* Pinned header: always at the top of the viewport, opaque so content scrolls
+   underneath cleanly. Must win over the shared `.liquid-navbar` rule above. */
+header.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 50;
+  background: #ffffff;
+  border-bottom: 1px solid #eaeaea;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+html.dark header.site-header {
+  background: var(--bg-surface);
+  border-bottom-color: var(--border-hairline);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
 /* Popovers are anchored panels; the shared glass rule's `position: relative`
    would otherwise lay them out in the header row and push the bar's contents out. */
 .liquid-popover {

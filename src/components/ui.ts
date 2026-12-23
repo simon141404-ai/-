@@ -26,6 +26,54 @@ export function resolveCoverImageUrl(post: Post): string {
   return (pillar && PILLAR_COVER[pillar.slug]) || EDITORIAL_IMAGES.heroLibrary;
 }
 
+/** Circular monogram standing in for an author portrait. */
+export function renderAuthorAvatar(name: string, sizeClass = 'w-10 h-10 text-sm'): string {
+  const initial = Array.from(name.trim())[0] || 'প';
+  return `<span class="${sizeClass} shrink-0 rounded-full bg-[#dce3de] text-[#1f2937] font-semibold inline-flex items-center justify-center dark:bg-white/10 dark:text-[var(--text-primary)]" aria-hidden="true">${escapeHtml(initial)}</span>`;
+}
+
+/** Author identity block: avatar, name, then date and view count on a muted second line. */
+export function renderAuthorBlock(post: Post, options: { showViews?: boolean; showUpdated?: boolean } = {}): string {
+  const { showViews = true, showUpdated = false } = options;
+  const meta = [
+    formatDhakaDate(post.publishedAt),
+    showViews && post.totalViews > 0 ? `${toBnDigits(post.totalViews)} বার পঠিত` : '',
+    showUpdated ? `হালনাগাদ: ${formatDhakaDate(post.updatedAt)}` : '',
+  ]
+    .filter(Boolean)
+    .map((part) => escapeHtml(part))
+    .join(' · ');
+
+  return `
+    <div class="flex items-center gap-3 min-w-0">
+      ${renderAuthorAvatar(post.authorName)}
+      <div class="min-w-0">
+        <a href="/writer/${encodeURIComponent(post.authorName)}" data-link class="block text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-text)] truncate">${escapeHtml(post.authorName)}</a>
+        <div class="text-xs text-[var(--text-muted)] tabular-nums truncate">${meta}</div>
+      </div>
+    </div>`;
+}
+
+/** Pill pair shared by cards and article headers: solid read action plus outlined save toggle. */
+export function renderReadSavePills(post: Post, readHref = `/post/${post.slug}`, readLabel = 'পড়ুন'): string {
+  const saved = isBookmarked(post.id);
+  return `
+    <div class="no-print flex flex-wrap items-center gap-3">
+      <a href="${escapeHtml(readHref)}" data-link class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-medium hover:bg-[var(--accent-hover)] transition-colors whitespace-nowrap">
+        ${icons.bookOpen('w-4 h-4')}
+        <span>${readLabel}</span>
+      </a>
+      <button
+        type="button"
+        data-bookmark-toggle="${escapeHtml(post.id)}"
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-reading)] text-[var(--text-primary)] text-sm font-medium hover:bg-[var(--bg-surface)] transition-colors whitespace-nowrap cursor-pointer"
+      >
+        ${saved ? icons.bookmarkFill('w-4 h-4 text-[var(--accent-text)]') : icons.bookmark('w-4 h-4')}
+        <span>${saved ? 'সংরক্ষিত' : 'সংরক্ষণ'}</span>
+      </button>
+    </div>`;
+}
+
 /** Quiet unboxed metadata line using typographic separators (no pills) */
 export function renderPostMeta(post: Post, includeViews = false): string {
   const pillar = getPillarById(post.pillarId);

@@ -5,6 +5,7 @@ import {
   getPopularPosts,
   getPostBySlug,
   getPostCountByPillar,
+  getPillarById,
   getPostCountByTopic,
   getPublishedPosts,
   getTopicById,
@@ -14,10 +15,12 @@ import {
 } from '../services/dataStore';
 import {
   renderArticleCard,
+  renderAuthorBlock,
   renderCompactPostRow,
   renderCoverVisual,
   renderEmptyState,
   renderPostMeta,
+  renderReadSavePills,
   showToast,
 } from '../components/ui';
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
@@ -26,13 +29,34 @@ import { getPillarIcon, icons } from '../components/icons';
 import { getWriterMonogram, getWriterSummaries } from './writers';
 import { escapeHtml, formatDhakaDate, normalizeBn, toBnDigits, updateDocumentMeta } from '../utils/format';
 
+/** Rotates the featured story on every visit without repeating the previous one. */
+const LAST_LEAD_KEY = 'porishor:lastLead';
+
+function pickRotatingLead<T extends { slug: string }>(posts: T[]): T | undefined {
+  if (posts.length === 0) return undefined;
+  let previous: string | null = null;
+  try {
+    previous = sessionStorage.getItem(LAST_LEAD_KEY);
+  } catch {
+    previous = null;
+  }
+  const pool = posts.length > 1 ? posts.filter((post) => post.slug !== previous) : posts;
+  const chosen = pool[Math.floor(Math.random() * pool.length)] ?? posts[0];
+  try {
+    sessionStorage.setItem(LAST_LEAD_KEY, chosen.slug);
+  } catch {
+    /* private mode: rotation simply restarts next visit */
+  }
+  return chosen;
+}
+
 export function renderHomePage(): string {
   const { settings, topics } = getDb();
   const pillars = getActivePillars();
   const worldStats = getWorldStats();
   const featured = getFeaturedPosts();
-  const lead = featured[0];
-  const secondaryFeatured = featured.slice(1, 4);
+  const lead = pickRotatingLead(featured.length > 1 ? featured : getPublishedPosts());
+  const secondaryFeatured = featured.filter((post) => post.id !== lead?.id).slice(0, 3);
   const allPublished = getPublishedPosts();
   const popular = getPopularPosts(5);
   const writers = getWriterSummaries().slice(0, 6);
@@ -61,88 +85,61 @@ export function renderHomePage(): string {
     .replace(/[\u09e6-\u09ef]+\u099f\u09bf \u09b8\u09cd\u09a4\u09ae\u09cd\u09ad/g, `${toBnDigits(pillars.length)}\u099f\u09bf \u09b8\u09cd\u09a4\u09ae\u09cd\u09ad`)
     .replace(/[\u09e6-\u09ef]+\u099f\u09bf \u09ac\u09bf\u09b7/g, `${toBnDigits(topics.length)}\u099f\u09bf \u09ac\u09bf\u09b7`);
 
+  const leadPillar = lead ? getPillarById(lead.pillarId) : undefined;
+
   return `
     <div class="page-enter">
-      <!-- 1. Editorial Hero & Lead Story (Balanced 2-Column Split) -->
-      <section class="max-w-7xl mx-auto mt-6 px-4 sm:px-6 lg:px-8">
-        <div class="porishor-home-hero">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-            <div class="porishor-hero-copy lg:col-span-5 flex flex-col justify-between py-1">
-              <div>
-                ${settings.siteTagline ? `<p class="text-xs font-medium text-[var(--accent-text)] mb-4">${escapeHtml(settings.siteTagline)}</p>` : ''}
-                <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-bold leading-[1.24] text-[var(--text-primary)] mb-5">
-                  ${escapeHtml(settings.heroHeadline)}
-                </h1>
-                <p class="text-base text-[var(--text-secondary)] leading-relaxed mb-7 max-w-prose">
-                  ${escapeHtml(heroSubtitle)}
-                </p>
-                <div class="flex flex-wrap items-center gap-3">
-                  ${
-                    lead
-                      ? `<a href="/post/${escapeHtml(lead.slug)}" data-link class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap">${escapeHtml(settings.heroCtaText)} ${icons.arrowRight('w-4 h-4')}</a>`
-                      : ''
-                  }
-                  <a href="/pillars" data-link class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-medium hover:bg-[var(--bg-surface)] transition-colors whitespace-nowrap">
-                    ১২টি স্তম্ভ দেখুন
-                  </a>
-                </div>
-              </div>
-
-              ${
-                lead
-                  ? `
-                <div class="mt-8 pt-6 border-t border-[var(--border-hairline)]">
-                  <div class="flex items-center justify-between gap-2 mb-2 text-xs">
-                    <div class="flex flex-wrap items-center gap-x-2 text-[var(--text-muted)]">
-                      <span class="text-[var(--accent-text)] font-medium">প্রধান নির্বাচিত প্রবন্ধ</span>
-                      <span aria-hidden="true">·</span>
-                      <span class="tabular-nums">${toBnDigits(lead.readingMinutes)} মিনিট পাঠ</span>
-                    </div>
-                    <button
-                      type="button"
-                      data-bookmark-toggle="${escapeHtml(lead.id)}"
-                      aria-label="${leadSaved ? 'সংরক্ষণ থেকে সরান' : 'পরে পড়ার জন্য সংরক্ষণ করুন'}"
-                      class="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
-                    >
-                      ${leadSaved ? icons.bookmarkFill('w-4 h-4 text-[var(--accent-text)]') : icons.bookmark('w-4 h-4')}
-                    </button>
-                  </div>
-                  <h2 class="font-editorial text-xl font-semibold leading-snug text-[var(--text-primary)] hover:text-[var(--accent-text)] transition-colors mb-2">
-                    <a href="/post/${escapeHtml(lead.slug)}" data-link>${escapeHtml(lead.title)}</a>
-                  </h2>
-                  <p class="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3 mb-3">
-                    ${escapeHtml(lead.summary)}
-                  </p>
-                  <div class="text-xs text-[var(--text-muted)] tabular-nums">
-                    ${escapeHtml(lead.authorName)} · ${escapeHtml(formatDhakaDate(lead.publishedAt))}
-                  </div>
-                </div>`
-                  : ''
-              }
-            </div>
-
-            <div class="lg:col-span-7">
-              ${
-                lead
-                  ? `<a href="/post/${escapeHtml(lead.slug)}" data-link class="group block h-full min-h-[260px]">
-                      ${renderCoverVisual(lead, 'h-full aspect-[16/10] lg:aspect-auto', true)}
-                    </a>`
-                  : ''
-              }
-            </div>
+      <!-- 1. Featured story hero: cover left, story details right -->
+      <section class="max-w-7xl mx-auto mt-8 px-4 sm:px-6 lg:px-8">
+        <div>
+          <div class="max-w-3xl mb-10">
+            ${settings.siteTagline ? `<p class="text-xs font-medium text-[var(--accent-text)] mb-3">${escapeHtml(settings.siteTagline)}</p>` : ''}
+            <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.6rem] font-bold leading-[1.25] text-[var(--text-primary)] mb-4">
+              ${escapeHtml(settings.heroHeadline)}
+            </h1>
+            <p class="text-base text-[var(--text-secondary)] leading-relaxed max-w-prose">
+              ${escapeHtml(heroSubtitle)}
+            </p>
           </div>
+
+          ${
+            lead
+              ? `
+          <div class="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-8 lg:gap-10 items-center mb-14">
+            <a href="/post/${escapeHtml(lead.slug)}" data-link class="group block focus-visible:rounded-2xl">
+              ${renderCoverVisual(lead, 'aspect-[16/10] rounded-2xl', true)}
+            </a>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mb-3">
+                <span class="inline-block w-5 h-px bg-[var(--accent)]" aria-hidden="true"></span>
+                ${leadPillar ? `<a href="/pillar/${escapeHtml(leadPillar.slug)}" data-link class="font-semibold text-[var(--accent-text)] hover:underline">${escapeHtml(leadPillar.nameBn)}</a>` : ''}
+                <span aria-hidden="true" class="text-[var(--text-muted)]">·</span>
+                <span class="tabular-nums text-[var(--text-muted)]">${toBnDigits(lead.readingMinutes)} মিনিট পাঠ</span>
+              </div>
+              <h2 class="font-editorial text-2xl sm:text-[2rem] font-bold leading-[1.3] text-[var(--text-primary)] mb-3">
+                <a href="/post/${escapeHtml(lead.slug)}" data-link class="hover:text-[var(--accent-text)] transition-colors">${escapeHtml(lead.title)}</a>
+              </h2>
+              <p class="text-[0.95rem] text-[var(--text-secondary)] leading-relaxed line-clamp-3 mb-5">
+                ${escapeHtml(lead.summary)}
+              </p>
+              <div class="mb-6">${renderAuthorBlock(lead)}</div>
+              ${renderReadSavePills(lead)}
+            </div>
+          </div>`
+              : ''
+          }
         </div>
 
-        <!-- Secondary Featured Trio -->
+        <!-- Latest writing -->
         ${
           secondaryFeatured.length > 0
             ? `
-          <div class="mt-12 pt-10 border-t border-[var(--border-hairline)]">
-            <div class="flex items-center justify-between mb-6">
-              <h2 class="font-editorial text-2xl font-semibold text-[var(--text-primary)]">নির্বাচিত পাঠ</h2>
-              <a href="/search?sort=popular" data-link class="text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">সব জনপ্রিয় লেখা</a>
+          <div class="pt-10 border-t border-[var(--border-hairline)]">
+            <div class="flex items-center justify-between gap-3 mb-6">
+              <h2 class="font-editorial text-2xl font-semibold text-[var(--text-primary)]">সর্বশেষ লেখা</h2>
+              <a href="/archives" data-link class="text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">সব লেখা →</a>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
               ${secondaryFeatured.map((post) => renderArticleCard(post)).join('')}
             </div>
           </div>`

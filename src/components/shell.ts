@@ -101,7 +101,7 @@ export function renderHeader(currentPath: string): string {
   const worldStats = getWorldStats();
 
   return `
-    <header class="sticky top-0 z-40 liquid-navbar">
+    <header class="site-header liquid-navbar">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3 lg:gap-6 relative">
         <!-- Zone 1: Brand wordmark -->
         <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
@@ -420,7 +420,7 @@ export function renderHeader(currentPath: string): string {
     <div id="nav-mega-backdrop" class="hidden fixed inset-0 z-30 bg-black/15 dark:bg-black/30 backdrop-blur-[6px]" aria-hidden="true"></div>
 
     <!-- Mobile Navigation Drawer (বিশ্ব ও দেশ FIRST, স্তম্ভসমূহ AFTER) -->
-    <div id="mobile-drawer" class="fixed inset-0 z-50 hidden" aria-hidden="true">
+    <div id="mobile-drawer" class="fixed inset-0 z-[60] hidden" aria-hidden="true">
       <div id="mobile-drawer-backdrop" class="absolute inset-0 bg-black/40"></div>
       <aside role="dialog" aria-modal="true" aria-label="মোবাইল নেভিগেশন" tabindex="-1" class="absolute right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-[var(--bg-canvas)] border-l border-[var(--border-hairline)] p-6 flex flex-col justify-between shadow-xl overflow-y-auto subtle-scroll">
         <div>
@@ -979,160 +979,86 @@ export function renderFooter(): string {
   const dark = getTheme() === 'dark';
 
   return `
-    <footer class="mt-20 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/55">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[var(--border-hairline)]">
-          <!-- Column 1: পরিচিতি + ডিসক্লেইমার + সাপ্তাহিক জ্ঞানপত্র -->
-          <div class="md:col-span-4">
-            <a href="/" data-link aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-footer")}</a>
-            <p class="mt-3 text-sm text-[var(--text-secondary)] max-w-sm leading-relaxed">
-              ${escapeHtml(settings.footerNote)}
-            </p>
-            <p class="mt-3 text-xs text-[var(--text-muted)] max-w-sm leading-relaxed">
-              ${escapeHtml(settings.editorialDisclaimer)}
-            </p>
-
-            <!-- Compact Weekly Digest Subscription -->
-            <div class="mt-5 max-w-sm rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)]/80 p-3.5">
-              <div class="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)] mb-1">
-                ${icons.mail('w-3.5 h-3.5 text-[var(--accent-text)]')}
-                <span>সাপ্তাহিক জ্ঞানপত্র</span>
-              </div>
-              <p class="text-[11px] text-[var(--text-muted)] leading-relaxed mb-2.5">
-                নতুন প্রবন্ধ প্রকাশিত হলেই ইমেইলে সংক্ষিপ্ত খবর পান।
-              </p>
-              <form id="footer-newsletter-form" class="flex items-center gap-2" novalidate>
-                <label class="flex-1 min-w-0">
-                  <span class="sr-only">আপনার ইমেইল ঠিকানা</span>
-                  <input
-                    type="email"
-                    id="footer-newsletter-email"
-                    required
-                    placeholder="ইমেইল ঠিকানা..."
-                    class="w-full h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]"
-                  />
-                </label>
-                <button
-                  type="submit"
-                  class="h-9 px-3.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer shrink-0"
-                >
-                  যুক্ত হন
-                </button>
-              </form>
-              <p id="footer-newsletter-status" class="hidden mt-2 text-[11px] font-medium leading-snug"></p>
-            </div>
+    <footer class="mt-20 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+        <!-- Newsletter -->
+        <div class="mb-10 flex flex-col gap-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-6 py-7 sm:px-9 md:flex-row md:items-center md:justify-between">
+          <div class="min-w-0">
+            <h2 class="text-base font-semibold text-[var(--text-primary)]">সাপ্তাহিক জ্ঞানপত্র</h2>
+            <p class="mt-1 text-sm text-[var(--text-secondary)]">নতুন প্রবন্ধ প্রকাশিত হলেই ইমেইলে সংক্ষিপ্ত খবর পান।</p>
           </div>
-
-          <!-- Column 2: বিভাগসমূহ -->
-          <div class="md:col-span-3 md:pl-4">
-            <h3 class="text-sm font-semibold text-[var(--text-primary)] mb-3">বিভাগসমূহ</h3>
-            <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
-              <li><a href="/world" data-link class="hover:text-[var(--accent-text)]">বিশ্ব ভৌগোলিক সূচি</a></li>
-              <li><a href="/pillars" data-link class="hover:text-[var(--accent-text)]">জ্ঞানস্তম্ভ ও বিষয়সমূহ</a></li>
-              <li><a href="/collections" data-link class="hover:text-[var(--accent-text)]">পাঠ-তালিকা ও সিরিজ</a></li>
-              <li><a href="/listen" data-link class="hover:text-[var(--accent-text)]">অডিও পাঠাগার</a></li>
-              <li><a href="/writers" data-link class="hover:text-[var(--accent-text)]">লেখক ও অবদানকারী</a></li>
-              <li><a href="/search" data-link class="hover:text-[var(--accent-text)]">প্রবন্ধ অনুসন্ধান</a></li>
-              <li><a href="/saved" data-link class="hover:text-[var(--accent-text)]">সংরক্ষিত তালিকা</a></li>
-              <li><a href="/archives" data-link class="hover:text-[var(--accent-text)]">প্রবন্ধ আর্কাইভ</a></li>
-            </ul>
-          </div>
-
-          <!-- Column 3: তথ্য ও নীতিমালা -->
-          <div class="md:col-span-3">
-            <h3 class="text-sm font-semibold text-[var(--text-primary)] mb-3">তথ্য ও নীতিমালা</h3>
-            <ul class="space-y-2 text-sm text-[var(--text-secondary)]">
-              <li><a href="/about" data-link class="hover:text-[var(--accent-text)]">আমাদের সম্পর্কে</a></li>
-              <li><a href="/editorial-policy" data-link class="hover:text-[var(--accent-text)]">সম্পাদনা ও তথ্য যাচাই নীতি</a></li>
-              <li><a href="/contribute" data-link class="hover:text-[var(--accent-text)]">লেখা জমা দিন / অবদান রাখুন</a></li>
-              <li><a href="/contact" data-link class="hover:text-[var(--accent-text)]">যোগাযোগ ও মতামত</a></li>
-              <li><a href="/privacy" data-link class="hover:text-[var(--accent-text)]">গোপনীয়তা নীতি</a></li>
-              <li><a href="/terms" data-link class="hover:text-[var(--accent-text)]">ব্যবহারের শর্তাবলি</a></li>
-            </ul>
-          </div>
-
-          <!-- Column 4: পাঠক সুবিধা -->
-          <div class="md:col-span-2">
-            <h3 class="text-sm font-semibold text-[var(--text-primary)] mb-3">পাঠক সুবিধা</h3>
-            <div class="flex flex-col items-start gap-2.5 text-sm">
-              <button type="button" data-theme-toggle class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">
-                ${dark ? icons.sun('w-4 h-4') : icons.moon('w-4 h-4')}
-                <span>${dark ? 'হালকা থিম' : 'ডার্ক থিম'}</span>
-              </button>
-              <button type="button" data-open-reader-settings class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">
-                <span class="w-4 text-center font-editorial font-bold text-[13px] leading-none">Aa</span>
-                <span>পাঠক সেটিংস</span>
-              </button>
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" title="প্রবন্ধের RSS XML ডাউনলোড" class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)]">
-                  ${icons.rss('w-4 h-4')}
-                  <span>RSS ফিড</span>
-                </a>
-                <a href="/audio-rss.xml" download="porishor-audio-rss.xml" type="application/rss+xml" title="অডিও RSS XML ডাউনলোড" class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)]">
-                  ${icons.headphones('w-4 h-4')}
-                  <span>Audio RSS</span>
-                </a>
-              </div>
-            </div>
-          </div>
+          <form id="footer-newsletter-form" class="flex w-full items-center gap-2 md:w-auto" novalidate>
+            <label class="min-w-0 flex-1 md:w-64">
+              <span class="sr-only">আপনার ইমেইল ঠিকানা</span>
+              <input
+                type="email"
+                id="footer-newsletter-email"
+                required
+                placeholder="ইমেইল ঠিকানা..."
+                class="h-10 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]"
+              />
+            </label>
+            <button
+              type="submit"
+              class="h-10 shrink-0 whitespace-nowrap rounded-full bg-[var(--accent)] px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 cursor-pointer"
+            >
+              যুক্ত হন
+            </button>
+          </form>
+          <p id="footer-newsletter-status" class="hidden text-xs font-medium leading-snug md:hidden"></p>
         </div>
 
-        <div class="pt-6 sm:pr-16 lg:pr-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-            <p>© ${toBnDigits(new Date().getFullYear())} ${escapeHtml(settings.siteName)}। সর্বস্বত্ব সংরক্ষিত।</p>
-            <div class="inline-flex items-center gap-1" role="group" aria-label="কমিউনিটি ও যোগাযোগ মাধ্যম">
-              <button
-                type="button"
-                data-community-link="Telegram"
-                aria-label="Telegram চ্যানেল"
-                title="Telegram"
-                class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-reading)] transition-colors cursor-pointer"
-              >
-                ${icons.telegram('w-3.5 h-3.5')}
-              </button>
+        <!-- Identity and links -->
+        <div class="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+          <div class="max-w-sm">
+            <a href="/" data-link aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-footer")}</a>
+            <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+              নিরপেক্ষ, বিজ্ঞাপনমুক্ত ও পাঠকবান্ধব বাংলা জ্ঞান প্ল্যাটফর্ম।
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-4 text-sm lg:items-end">
+            <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[var(--text-secondary)] lg:justify-end" aria-label="সাইট তথ্য">
+              <a href="/about" data-link class="hover:text-[var(--accent-text)]">আমাদের সম্পর্কে</a>
+              <a href="/contact" data-link class="hover:text-[var(--accent-text)]">যোগাযোগ</a>
+              <a href="/privacy" data-link class="hover:text-[var(--accent-text)]">গোপনীয়তা নীতি</a>
+              <a href="/terms" data-link class="hover:text-[var(--accent-text)]">ব্যবহারের শর্তাবলি</a>
+            </nav>
+
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[var(--text-secondary)] lg:justify-end">
               <button
                 type="button"
                 data-community-link="Facebook"
-                aria-label="Facebook পেজ"
-                title="Facebook"
-                class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-reading)] transition-colors cursor-pointer"
+                class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)] cursor-pointer"
               >
-                ${icons.facebook('w-3.5 h-3.5')}
+                ${icons.facebook('w-4 h-4')}
+                <span>Facebook</span>
               </button>
-              <button
-                type="button"
-                data-community-link="X"
-                aria-label="X প্রোফাইল"
-                title="X"
-                class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-reading)] transition-colors cursor-pointer"
-              >
-                ${icons.xSocial('w-3.5 h-3.5')}
+              <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" title="প্রবন্ধের RSS XML ডাউনলোড" class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)]">
+                ${icons.rss('w-4 h-4')}
+                <span>Articles RSS</span>
+              </a>
+              <a href="/audio-rss.xml" download="porishor-audio-rss.xml" type="application/rss+xml" title="অডিও RSS XML ডাউনলোড" class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)]">
+                ${icons.headphones('w-4 h-4')}
+                <span>Audio RSS</span>
+              </a>
+              <button type="button" data-theme-toggle aria-label="${dark ? 'হালকা থিম' : 'ডার্ক থিম'}" title="${dark ? 'হালকা থিম' : 'ডার্ক থিম'}" class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] hover:text-[var(--accent-text)] cursor-pointer">
+                ${dark ? icons.sun('w-4 h-4') : icons.moon('w-4 h-4')}
               </button>
-              <button
-                type="button"
-                data-community-link="GitHub"
-                aria-label="GitHub রিপোজিটরি"
-                title="GitHub"
-                class="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-reading)] transition-colors cursor-pointer"
-              >
-                ${icons.github('w-3.5 h-3.5')}
+              <button type="button" data-open-reader-settings aria-label="পাঠক সেটিংস" title="পাঠক সেটিংস" class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] font-editorial text-[13px] font-bold hover:text-[var(--accent-text)] cursor-pointer">
+                Aa
               </button>
             </div>
           </div>
-          <p class="sm:whitespace-nowrap">বাংলাদেশ সময় (Asia/Dhaka) · বিজ্ঞাপনমুক্ত পাঠপরিবেশ</p>
+        </div>
+
+        <!-- Copyright -->
+        <div class="mt-8 flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-5 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:justify-between">
+          <p>© ${toBnDigits(new Date().getFullYear())} ${escapeHtml(settings.siteName)}। সর্বস্বত্ব সংরক্ষিত।</p>
+          <p class="sm:whitespace-nowrap">বিজ্ঞাপনমুক্ত পাঠপরিবেশ</p>
         </div>
       </div>
-    </footer>
-
-    <button
-      type="button"
-      id="back-to-top"
-      aria-label="উপরে ফিরে যান"
-      class="no-print fixed bottom-6 right-6 z-30 w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-md items-center justify-center hover:bg-[var(--bg-surface)] transition-all opacity-0 pointer-events-none hidden sm:inline-flex cursor-pointer"
-    >
-      ${icons.arrowUp('w-4 h-4')}
-    </button>
-  `;
+    </footer>`;
 }
 
 let docDropdownCleanup: (() => void) | null = null;
