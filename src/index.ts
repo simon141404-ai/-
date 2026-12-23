@@ -44,15 +44,36 @@ const appRoot = document.getElementById('app') as HTMLElement;
 
 let introDismissed = false;
 let remoteInitError: string | null = null;
+
+const SPLASH_KEY = 'porishor:splash';
+const splashEl = document.getElementById('porishor-intro');
+const splashStart = performance.now();
+const splashReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SPLASH_MIN = splashReduced ? 420 : 1250;
+
 function dismissPorishorIntro(): void {
-  if (introDismissed) return;
-  const intro = document.getElementById('porishor-intro');
-  if (!intro) return;
+  if (introDismissed || !splashEl) return;
   introDismissed = true;
-  intro.classList.add('is-leaving');
-  window.setTimeout(() => intro.remove(), 460);
+  try {
+    sessionStorage.setItem(SPLASH_KEY, 'seen');
+  } catch {
+    /* private mode: the splash simply shows again next load */
+  }
+  splashEl.classList.add('is-leaving');
+  window.setTimeout(() => splashEl.remove(), splashReduced ? 140 : 340);
 }
-window.setTimeout(dismissPorishorIntro, 3600);
+
+function scheduleSplashExit(): void {
+  const remaining = Math.max(0, SPLASH_MIN - (performance.now() - splashStart));
+  window.setTimeout(dismissPorishorIntro, remaining);
+}
+
+if (splashEl) {
+  splashEl.addEventListener('click', dismissPorishorIntro);
+  if (document.readyState === 'complete') scheduleSplashExit();
+  else window.addEventListener('load', scheduleSplashExit, { once: true });
+  window.setTimeout(dismissPorishorIntro, 2400);
+}
 
 
 function navigate(url: string, replace = false): void {

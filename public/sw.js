@@ -1,5 +1,5 @@
-const CACHE_NAME = 'porishor-shell-v1';
-const APP_SHELL = ['/', '/favicon.svg', '/porishor-mark.svg', '/manifest.webmanifest'];
+const CACHE_NAME = 'porishor-shell-v2';
+const APP_SHELL = ['/', '/favicon.svg', '/porishor-mark.svg', '/porishor-logo.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
