@@ -102,8 +102,10 @@ export function renderListenPage(params = new URLSearchParams()): string {
 
       ${series ? `
         <header class="grid grid-cols-1 md:grid-cols-[164px_minmax(0,1fr)] gap-6 md:gap-8 items-center mb-9 pb-8 border-b border-[var(--border-hairline)]">
-          <div class="aspect-square rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-hairline)] flex items-center justify-center p-5">
-            <span class="font-editorial text-2xl font-bold text-[var(--accent-text)] text-center">${escapeHtml(series.titleBn)}</span>
+          <div class="aspect-square rounded-2xl overflow-hidden bg-[var(--accent-soft)] border border-[var(--border-hairline)] flex items-center justify-center">
+            ${queue[0]?.coverImageUrl
+              ? `<img src="${escapeHtml(queue[0].coverImageUrl)}" alt="${escapeHtml(series.titleBn)}" class="w-full h-full object-cover" loading="eager">`
+              : `<span class="font-editorial text-2xl font-bold text-[var(--accent-text)] text-center p-5">${escapeHtml(series.titleBn)}</span>`}
           </div>
           <div>
             <p class="text-xs font-semibold text-[var(--accent-text)] mb-2">AUDIO SERIES · ${escapeHtml(series.kickerBn)}</p>
@@ -281,7 +283,7 @@ export function bindListenPageEvents(params = new URLSearchParams()): void {
     const post = queue[currentIndex];
     if (!post) return;
     if (title) title.textContent = post.title;
-    if (episodeLabel) episodeLabel.textContent = `Episode ${toBnDigits(currentIndex + 1)} of ${toBnDigits(queue.length)} · ${escapeHtml(post.authorName)}`;
+    if (episodeLabel) episodeLabel.textContent = `Episode ${toBnDigits(currentIndex + 1)} of ${toBnDigits(queue.length)} · ${post.authorName}`;
     if (cover && post.coverImageUrl) {
       cover.src = post.coverImageUrl;
       cover.alt = post.title;
