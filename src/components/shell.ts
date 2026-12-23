@@ -104,7 +104,7 @@ export function renderHeader(currentPath: string): string {
     <div id="top-utility-header" class="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/55">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-12 flex items-center justify-between gap-3">
         <span class="hidden sm:inline text-[11px] text-[var(--text-muted)] whitespace-nowrap">অনুসন্ধান · পাঠক সেটিংস</span>
-                <!-- Expandable Pill Search Bar (replaces Zone 2 smoothly on desktop, overlays cleanly on mobile) -->
+        <!-- Search expands in the non-sticky utility row. -->
         <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 min-w-0 max-w-2xl nav-search-pill-enter">
           <div class="nav-search-pill h-10 rounded-full flex items-center gap-2 pl-4 pr-1.5">
             <span class="text-[var(--text-muted)] shrink-0">${icons.search('w-4 h-4')}</span>
@@ -132,7 +132,7 @@ export function renderHeader(currentPath: string): string {
             </button>
           </div>
         </form>
-                <!-- Search, reader settings and profile controls; this utility row scrolls away. -->
+        <!-- Search, reader settings and profile controls; this utility row scrolls away. -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <!-- Expandable Search Trigger -->
           <button
@@ -425,7 +425,7 @@ export function renderHeader(currentPath: string): string {
     </header>
 
     <!-- Subtle Backdrop Overlay for open desktop mega-dropdowns (outside header stacking context) -->
-    <div id="nav-mega-backdrop" class="hidden fixed inset-x-0 top-16 bottom-0 z-30 bg-black/15 dark:bg-black/30 backdrop-blur-[6px]" aria-hidden="true"></div>
+    <div id="nav-mega-backdrop" class="hidden fixed inset-0 z-30 bg-black/15 dark:bg-black/30 backdrop-blur-[6px]" aria-hidden="true"></div>
 
     <!-- Mobile Navigation Drawer (বিশ্ব ও দেশ FIRST, স্তম্ভসমূহ AFTER) -->
     <div id="mobile-drawer" class="fixed inset-0 z-50 hidden" aria-hidden="true">
