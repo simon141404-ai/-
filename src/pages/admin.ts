@@ -744,7 +744,7 @@ function renderMessagesTab(): string {
 function renderSettingsTab(): string {
   const { settings } = getDb();
   const accents: { id: AccentPreset; label: string; swatch: string }[] = [
-    { id: 'lapis', label: 'ডিপ ল্যাপিস', swatch: '#1e3a8a' },
+    { id: 'lapis', label: 'পরিসর সবুজ', swatch: '#216e57' },
     { id: 'forest', label: 'ফরেস্ট ইঙ্ক', swatch: '#14532d' },
     { id: 'bronze', label: 'অ্যান্টিক ব্রোঞ্জ', swatch: '#7c3f10' },
   ];

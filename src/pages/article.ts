@@ -14,6 +14,7 @@ import { getReaderPrefs, saveReaderPrefs } from '../services/readerPrefs';
 import { trackActiveReaders } from '../services/presenceTracker';
 import { startAudioReading, pauseAudioReading, resumeAudioReading, stopAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice } from '../services/audioReader';
 import { renderArticleCard, renderEmptyState, resolveCoverImageUrl, showToast } from '../components/ui';
+import { renderAuthorBlock, renderReadSavePills } from '../components/ui';
 import { icons } from '../components/icons';
 import {
   escapeHtml,
@@ -111,68 +112,55 @@ export function renderArticlePage(slug: string): string {
             ${escapeHtml(post.summary)}
           </p>
 
-          <!-- Meta & Reading Controls Row -->
-          <div class="pt-5 pb-5 border-t border-b border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="text-xs text-[var(--text-muted)] space-y-1">
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <a href="/writer/${encodeURIComponent(post.authorName)}" data-link class="font-medium text-[var(--text-primary)] hover:text-[var(--accent-text)] hover:underline underline-offset-2">${escapeHtml(post.authorName)}</a>
-                <span aria-hidden="true">·</span>
-                <span class="tabular-nums">${escapeHtml(formatDhakaDate(post.publishedAt))}</span>
-                ${post.totalViews > 0 ? `<span aria-hidden="true">·</span><span class="tabular-nums">${toBnDigits(post.totalViews)} বার পঠিত</span>` : ''}
-                ${showUpdated ? `<span aria-hidden="true">·</span><span class="tabular-nums">হালনাগাদ: ${escapeHtml(formatDhakaDate(post.updatedAt))}</span>` : ''}
-              </div>
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 tabular-nums">
-                <span>আনুমানিক ${toBnDigits(post.readingMinutes)} মিনিট পাঠ (${toBnDigits(post.wordCount)} শব্দ)</span>
-                <span aria-hidden="true" class="no-print">·</span>
-                <span id="remaining-read-time" class="no-print text-[var(--accent-text)] font-medium">আর ${toBnDigits(post.readingMinutes)} মিনিট বাকি</span>
-                <span
-                  class="no-print inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full liquid-reader-badge text-[11px] font-medium text-[var(--text-primary)] ml-0.5"
-                  title="বর্তমানে খোলা ব্রাউজার ট্যাব অনুযায়ী রিয়েলটাইম পাঠক সংখ্যা (মাল্টি-ডিভাইস কাউন্টের জন্য Supabase/Firebase যুক্ত করা যাবে)"
+          <!-- Author row: monogram, name, then date and views -->
+          <div class="pt-5 pb-5 border-t border-b border-[var(--border-hairline)]">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              ${renderAuthorBlock(post, { showViews: true, showUpdated: Boolean(showUpdated) })}
+              <div class="no-print flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  id="article-copy-link"
+                  aria-label="লিংক কপি"
+                  title="লিংক কপি"
+                  class="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
                 >
-                  <span class="pulse-dot" aria-hidden="true"></span>
-                  <span data-live-readers-text>১ জন এখন পড়ছেন</span>
-                </span>
+                  ${icons.link('w-4 h-4')}
+                </button>
+                <button
+                  type="button"
+                  id="article-share-btn"
+                  aria-label="শেয়ার"
+                  title="শেয়ার"
+                  class="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                >
+                  ${icons.share('w-4 h-4')}
+                </button>
+                <button
+                  type="button"
+                  id="article-print-btn"
+                  aria-label="প্রিন্ট বা PDF"
+                  title="প্রিন্ট / PDF"
+                  class="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                >
+                  ${icons.printer('w-4 h-4')}
+                </button>
               </div>
             </div>
 
-            <!-- Action Controls -->
-            <div class="no-print flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                data-bookmark-toggle="${escapeHtml(post.id)}"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+            <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--text-muted)] tabular-nums">
+              <span>আনুমানিক ${toBnDigits(post.readingMinutes)} মিনিট পাঠ (${toBnDigits(post.wordCount)} শব্দ)</span>
+              <span aria-hidden="true" class="no-print">·</span>
+              <span id="remaining-read-time" class="no-print text-[var(--accent-text)] font-medium">আর ${toBnDigits(post.readingMinutes)} মিনিট বাকি</span>
+              <span
+                class="no-print inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full liquid-reader-badge text-[11px] font-medium text-[var(--text-primary)]"
+                title="বর্তমানে খোলা ব্রাউজার ট্যাব অনুযায়ী রিয়েলটাইম পাঠক সংখ্যা (মাল্টি-ডিভাইস কাউন্টের জন্য Supabase/Firebase যুক্ত করা যাবে)"
               >
-                ${saved ? icons.bookmarkFill('w-3.5 h-3.5 text-[var(--accent-text)]') : icons.bookmark('w-3.5 h-3.5')}
-                <span>${saved ? 'সংরক্ষিত' : 'সংরক্ষণ'}</span>
-              </button>
-
-              <button
-                type="button"
-                id="article-copy-link"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
-              >
-                ${icons.link('w-3.5 h-3.5')}
-                <span>লিংক কপি</span>
-              </button>
-
-              <button
-                type="button"
-                id="article-share-btn"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
-              >
-                ${icons.share('w-3.5 h-3.5')}
-                <span>শেয়ার</span>
-              </button>
-
-              <button
-                type="button"
-                id="article-print-btn"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
-              >
-                ${icons.printer('w-3.5 h-3.5')}
-                <span>প্রিন্ট / PDF</span>
-              </button>
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span data-live-readers-text>১ জন এখন পড়ছেন</span>
+              </span>
             </div>
+
+            <div class="mt-5">${renderReadSavePills(post, '#article-body-container', 'পড়া শুরু করুন')}</div>
           </div>
         </header>
 
