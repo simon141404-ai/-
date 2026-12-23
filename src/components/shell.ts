@@ -11,7 +11,6 @@ import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTy
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
-import { downloadRssFeed } from '../utils/rss';
 import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
 import { sendReaderEmailOtp, verifyReaderEmailOtp, signOutSupabase } from '../services/supabaseClient';
 import { showToast } from './ui';
@@ -102,55 +101,11 @@ export function renderHeader(currentPath: string): string {
   const worldStats = getWorldStats();
 
   return `
-    <header class="fixed top-0 inset-x-0 z-40 w-full liquid-navbar">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8 relative">
-        <!-- Zone 1: Single-line Brand Wordmark -->
-        <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
-
-        <!-- Zone 2: 5 Concise Single-Line Navigation Links (all direct flex children for exact vertical alignment) -->
-        <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="hidden md:flex items-center gap-3 lg:gap-4 h-full">
-          <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}"><span>${icons.home('w-3.5 h-3.5')}</span><span>মূলপাতা</span></a>
-
-          <!-- 1. বিশ্ব ও দেশ Dropdown Trigger (opens on hover & click) -->
-          <button
-            type="button"
-            id="nav-world-btn"
-            data-nav-item
-            data-route-active="${isActive('/world') ? 'true' : 'false'}"
-            aria-expanded="false"
-            aria-haspopup="true"
-            aria-controls="nav-world-dropdown"
-            class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/world'))}"
-          >
-            <span>${icons.globe('w-3.5 h-3.5')}</span><span>বিশ্ব ও দেশ</span>
-            <span id="nav-world-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
-          </button>
-
-          <!-- 2. স্তম্ভসমূহ Dropdown Trigger (opens on hover & click) -->
-          <button
-            type="button"
-            id="nav-pillars-btn"
-            data-nav-item
-            data-route-active="${isActive('/pillar') ? 'true' : 'false'}"
-            aria-expanded="false"
-            aria-haspopup="true"
-            aria-controls="nav-pillars-dropdown"
-            class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/pillar'))}"
-          >
-            <span>${icons.bookOpen('w-3.5 h-3.5')}</span><span>স্তম্ভসমূহ</span>
-            <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
-          </button>
-
-          <a href="/listen" data-link data-nav-item data-route-active="${isActive('/listen') ? 'true' : 'false'}" class="${linkCls(isActive('/listen'))} gap-1.5"><span>${icons.headphones('w-3.5 h-3.5')}</span><span>শুনুন</span></a>
-          <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} gap-1.5 max-lg:hidden"><span>${icons.archive('w-3.5 h-3.5')}</span><span>আর্কাইভ</span></a>
-          <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} gap-1.5 max-lg:hidden"><span>${icons.users('w-3.5 h-3.5')}</span><span>লেখক</span></a>
-          <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} gap-1.5 max-lg:hidden"><span>${icons.layers('w-3.5 h-3.5')}</span><span>পাঠ-তালিকা</span></a>
-          <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))} gap-1.5"><span>${icons.bookmark('w-3.5 h-3.5')}</span><span>সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</span></a>
-          <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))} gap-1.5"><span>${icons.mail('w-3.5 h-3.5')}</span><span>যোগাযোগ</span></a>
-        </nav>
-
-        <!-- Expandable Pill Search Bar (replaces Zone 2 smoothly on desktop, overlays cleanly on mobile) -->
-        <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 max-w-2xl mx-auto nav-search-pill-enter max-md:absolute max-md:inset-x-3 max-md:top-1/2 max-md:-translate-y-1/2 max-md:z-50 max-md:max-w-none">
+    <div id="top-utility-header" class="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/55">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-12 flex items-center justify-between gap-3">
+        <span class="hidden sm:inline text-[11px] text-[var(--text-muted)] whitespace-nowrap">অনুসন্ধান · পাঠক সেটিংস</span>
+        <!-- Search expands in the non-sticky utility row. -->
+        <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 min-w-0 max-w-2xl nav-search-pill-enter">
           <div class="nav-search-pill h-10 rounded-full flex items-center gap-2 pl-4 pr-1.5">
             <span class="text-[var(--text-muted)] shrink-0">${icons.search('w-4 h-4')}</span>
             <input
@@ -177,8 +132,7 @@ export function renderHeader(currentPath: string): string {
             </button>
           </div>
         </form>
-
-        <!-- Zone 3: Compact Liquid Glass Utility Controls (Search, Aa Reader Settings, Profile Sign-in, Mobile Menu) -->
+        <!-- Search, reader settings and profile controls; this utility row scrolls away. -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <!-- Expandable Search Trigger -->
           <button
@@ -239,17 +193,68 @@ export function renderHeader(currentPath: string): string {
             </div>
           </div>
 
+
+        </div>
+      </div>
+    </div>
+    <header class="sticky top-0 z-40 liquid-navbar">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8 relative">
+        <!-- Zone 1: Single-line Brand Wordmark -->
+        <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
+
+        <!-- Zone 2: 5 Concise Single-Line Navigation Links (all direct flex children for exact vertical alignment) -->
+        <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="hidden md:flex items-center gap-3 lg:gap-4 h-full">
+          <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}"><span>${icons.home('w-3.5 h-3.5')}</span><span>মূলপাতা</span></a>
+
+          <!-- 1. বিশ্ব ও দেশ Dropdown Trigger (opens on hover & click) -->
           <button
             type="button"
-            id="mobile-menu-open"
-            aria-label="মেনু খুলুন"
+            id="nav-world-btn"
+            data-nav-item
+            data-route-active="${isActive('/world') ? 'true' : 'false'}"
             aria-expanded="false"
-            aria-controls="mobile-drawer"
-            class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
+            aria-haspopup="true"
+            aria-controls="nav-world-dropdown"
+            class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/world'))}"
           >
-            ${icons.menu('w-4 h-4')}
+            <span>${icons.globe('w-3.5 h-3.5')}</span><span>বিশ্ব ও দেশ</span>
+            <span id="nav-world-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
           </button>
-        </div>
+
+          <!-- 2. স্তম্ভসমূহ Dropdown Trigger (opens on hover & click) -->
+          <button
+            type="button"
+            id="nav-pillars-btn"
+            data-nav-item
+            data-route-active="${isActive('/pillar') ? 'true' : 'false'}"
+            aria-expanded="false"
+            aria-haspopup="true"
+            aria-controls="nav-pillars-dropdown"
+            class="gap-1 cursor-pointer bg-transparent p-0 ${linkCls(isActive('/pillar'))}"
+          >
+            <span>${icons.bookOpen('w-3.5 h-3.5')}</span><span>স্তম্ভসমূহ</span>
+            <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
+          </button>
+
+          <a href="/listen" data-link data-nav-item data-route-active="${isActive('/listen') ? 'true' : 'false'}" class="${linkCls(isActive('/listen'))} gap-1.5"><span>${icons.headphones('w-3.5 h-3.5')}</span><span>শুনুন</span></a>
+          <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} gap-1.5 max-lg:hidden"><span>${icons.archive('w-3.5 h-3.5')}</span><span>আর্কাইভ</span></a>
+          <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} gap-1.5 max-lg:hidden"><span>${icons.users('w-3.5 h-3.5')}</span><span>লেখক</span></a>
+          <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} gap-1.5 max-lg:hidden"><span>${icons.layers('w-3.5 h-3.5')}</span><span>পাঠ-তালিকা</span></a>
+          <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))} gap-1.5"><span>${icons.bookmark('w-3.5 h-3.5')}</span><span>সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</span></a>
+          <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))} gap-1.5"><span>${icons.mail('w-3.5 h-3.5')}</span><span>যোগাযোগ</span></a>
+        </nav>
+        <button
+          type="button"
+          id="mobile-menu-open"
+          aria-label="মেনু খুলুন"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+          class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
+        >
+          ${icons.menu('w-4 h-4')}
+        </button>
+
+
 
         <!-- Desktop বিশ্ব ও দেশ 3-Pane Hover Explorer (flush Apple Liquid Glass panel) -->
         <div
@@ -398,10 +403,14 @@ export function renderHeader(currentPath: string): string {
                     <span>পাঠ-তালিকা ও সিরিজ</span>
                     <span class="liquid-arrow">→</span>
                   </a>
-                  <button type="button" data-rss-download class="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-text)] cursor-pointer">
-                    ${icons.rss('w-3.5 h-3.5')}
-                    <span>RSS</span>
-                  </button>
+                  <div class="flex items-center gap-3">
+                    <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" class="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-text)]">
+                      ${icons.rss('w-3.5 h-3.5')}<span>RSS ফিড</span>
+                    </a>
+                    <a href="/audio-rss.xml" download="porishor-audio-rss.xml" type="application/rss+xml" class="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-text)]">
+                      ${icons.headphones('w-3.5 h-3.5')}<span>Audio RSS</span>
+                    </a>
+                  </div>
                 </div>
               </div>
 
@@ -416,7 +425,7 @@ export function renderHeader(currentPath: string): string {
     </header>
 
     <!-- Subtle Backdrop Overlay for open desktop mega-dropdowns (outside header stacking context) -->
-    <div id="nav-mega-backdrop" class="hidden fixed inset-x-0 top-16 bottom-0 z-30 bg-black/15 dark:bg-black/30 backdrop-blur-[6px]" aria-hidden="true"></div>
+    <div id="nav-mega-backdrop" class="hidden fixed inset-0 z-30 bg-black/15 dark:bg-black/30 backdrop-blur-[6px]" aria-hidden="true"></div>
 
     <!-- Mobile Navigation Drawer (বিশ্ব ও দেশ FIRST, স্তম্ভসমূহ AFTER) -->
     <div id="mobile-drawer" class="fixed inset-0 z-50 hidden" aria-hidden="true">
@@ -1062,10 +1071,16 @@ export function renderFooter(): string {
                 <span class="w-4 text-center font-editorial font-bold text-[13px] leading-none">Aa</span>
                 <span>পাঠক সেটিংস</span>
               </button>
-              <button type="button" data-rss-download class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">
-                ${icons.rss('w-4 h-4')}
-                <span>RSS ফিড</span>
-              </button>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" title="প্রবন্ধের RSS XML ডাউনলোড" class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)]">
+                  ${icons.rss('w-4 h-4')}
+                  <span>RSS ফিড</span>
+                </a>
+                <a href="/audio-rss.xml" download="porishor-audio-rss.xml" type="application/rss+xml" title="অডিও RSS XML ডাউনলোড" class="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-text)]">
+                  ${icons.headphones('w-4 h-4')}
+                  <span>Audio RSS</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -1444,7 +1459,6 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const navItems = document.querySelectorAll<HTMLElement>('[data-nav-item]');
 
   // Expandable Pill Search + Reader Settings (Aa) + Profile Auth popover references
-  const navCenterLinks = document.getElementById('nav-center-links');
   const expandSearchWrap = document.getElementById('nav-expand-search-wrap') as HTMLFormElement | null;
   const expandSearchInput = document.getElementById('nav-expand-search-input') as HTMLInputElement | null;
   const expandSearchClose = document.getElementById('nav-expand-search-close');
@@ -1497,16 +1511,12 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const closeExpandSearch = () => {
     if (!expandSearchWrap || expandSearchWrap.classList.contains('hidden')) return;
     expandSearchWrap.classList.add('hidden');
-    navCenterLinks?.classList.add('md:flex');
-    navCenterLinks?.classList.remove('md:hidden');
     searchToggleBtn?.classList.remove('hidden');
   };
 
   const openExpandSearch = () => {
     closeAllDd();
     closePopovers();
-    navCenterLinks?.classList.remove('md:flex');
-    navCenterLinks?.classList.add('md:hidden');
     searchToggleBtn?.classList.add('hidden');
     expandSearchWrap?.classList.remove('hidden');
     window.setTimeout(() => expandSearchInput?.focus(), 40);
@@ -2076,13 +2086,6 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
 
   document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
     btn.addEventListener('click', onThemeChanged);
-  });
-
-  document.querySelectorAll('[data-rss-download]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      downloadRssFeed();
-      showToast('পরিসরের RSS 2.0 ফিড (porishor-rss.xml) ডাউনলোড হয়েছে।', 'success');
-    });
   });
 
   // Footer Reader Settings (Aa) trigger opens the sticky header's Liquid Glass popover

@@ -126,7 +126,8 @@ export function renderListenPage(params = new URLSearchParams()): string {
           <p class="mt-3 text-base text-[var(--text-secondary)]">প্রকাশিত অডিও শুনুন, অথবা ডিভাইসের বাংলা ভয়েসে প্রবন্ধ শুনুন। সিরিজ বেছে নিন কিংবা সব প্রকাশিত লেখা ধারাবাহিকভাবে চালান।</p>
           <div class="flex flex-wrap items-center gap-3 mt-5">
             <button id="listen-play-all" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-semibold hover:opacity-90">▶ সব অডিও চালান</button>
-            <a href="/audio-rss.xml" target="_blank" rel="noopener" class="inline-flex px-4 py-2.5 rounded-full border border-[var(--border-strong)] text-sm">RSS পডকাস্ট ফিড</a>
+            <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" class="inline-flex px-4 py-2.5 rounded-full border border-[var(--border-strong)] text-sm">RSS ফিড</a>
+            <a href="/audio-rss.xml" download="porishor-audio-rss.xml" type="application/rss+xml" class="inline-flex px-4 py-2.5 rounded-full border border-[var(--border-strong)] text-sm">Audio RSS</a>
           </div>
         </header>
         ${READING_LISTS.length ? `

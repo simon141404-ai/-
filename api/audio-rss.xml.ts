@@ -1,5 +1,5 @@
-export async function GET(_req: Request): Promise<Response> {
-  const origin = 'https://porishor.vercel.app';
+export async function GET(req: Request): Promise<Response> {
+  const origin = new URL(req.url).origin;
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const apiKey =
     process.env.SUPABASE_ANON_KEY ||
@@ -83,6 +83,7 @@ ${items}
   return new Response(feed, {
     headers: {
       'content-type': 'application/rss+xml; charset=utf-8',
+      'content-disposition': 'attachment; filename="porishor-audio-rss.xml"',
       'cache-control': 'public, s-maxage=300, stale-while-revalidate=600',
     },
   });

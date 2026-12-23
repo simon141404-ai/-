@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/audio-rss.xml", "destination": "/api/audio-rss.xml" },
+    { "source": "/rss.xml", "destination": "/api/rss.xml" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap.xml" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
