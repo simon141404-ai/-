@@ -48,13 +48,13 @@ let remoteInitError: string | null = null;
 const splashEl = document.getElementById('porishor-intro');
 const splashStart = performance.now();
 const splashReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SPLASH_MIN = splashReduced ? 420 : 1250;
+const SPLASH_MIN = splashReduced ? 500 : 1400;
 
 function dismissPorishorIntro(): void {
   if (introDismissed || !splashEl) return;
   introDismissed = true;
   splashEl.classList.add('is-leaving');
-  window.setTimeout(() => splashEl.remove(), splashReduced ? 140 : 340);
+  window.setTimeout(() => splashEl.remove(), splashReduced ? 140 : 400);
 }
 
 function scheduleSplashExit(): void {

@@ -30,6 +30,120 @@
       href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Tiro+Bangla:ital@0;1&display=swap"
       rel="stylesheet"
     />
+    <style>
+      /* Splash critical CSS: inlined so the first paint is styled even before the app stylesheet arrives. */
+      #porishor-intro {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background-color: #faf9f6;
+        background-color: var(--bg-canvas, #faf9f6);
+        color: #1e293b;
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 400ms ease, visibility 400ms ease;
+        /* Safety net: if the bundle never boots, the overlay still lifts at 2.6s. */
+        animation: porishor-splash-out 260ms ease 2600ms forwards;
+      }
+      html.dark #porishor-intro {
+        background-color: #0f172a;
+        background-color: var(--bg-canvas, #0f172a);
+        color: #f1f5f9;
+      }
+      #porishor-intro.is-leaving {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .porishor-splash {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 0 24px;
+        text-align: center;
+      }
+      .porishor-splash-markwrap {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 64px;
+        height: 64px;
+        margin-bottom: 6px;
+      }
+      .porishor-splash-ring {
+        position: absolute;
+        inset: 0;
+        border: 1.5px solid #216e57;
+        border: 1.5px solid var(--accent, #216e57);
+        border-radius: 50%;
+        opacity: 0;
+        animation: porishor-ring 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .porishor-splash-ring--late {
+        animation-delay: 150ms;
+      }
+      .porishor-splash-mark {
+        width: 64px;
+        height: 64px;
+        color: inherit;
+        opacity: 0;
+        animation: porishor-mark-in 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .porishor-splash-name {
+        font-family: 'Noto Serif Bengali', 'Hind Siliguri', serif;
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.2;
+        opacity: 0;
+        animation: porishor-rise 400ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+      }
+      .porishor-splash-tagline {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.5;
+        opacity: 0.85;
+      }
+      .porishor-splash-tagline span {
+        display: inline-block;
+        opacity: 0;
+        animation: porishor-rise 300ms ease-out both;
+      }
+      .porishor-splash-tagline span:nth-child(1) { animation-delay: 400ms; }
+      .porishor-splash-tagline span:nth-child(2) { animation-delay: 500ms; }
+      .porishor-splash-tagline span:nth-child(3) { animation-delay: 600ms; }
+      @keyframes porishor-mark-in {
+        from { opacity: 0; transform: scale(0.9); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      @keyframes porishor-ring {
+        0% { opacity: 0.34; transform: scale(1); }
+        100% { opacity: 0; transform: scale(2.05); }
+      }
+      @keyframes porishor-splash-out {
+        to { opacity: 0; visibility: hidden; pointer-events: none; }
+      }
+      @keyframes porishor-rise {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #porishor-intro,
+        .porishor-splash-mark,
+        .porishor-splash-name,
+        .porishor-splash-tagline span {
+          animation: none !important;
+          transition-duration: 120ms !important;
+          opacity: 1;
+        }
+        .porishor-splash-ring { display: none; }
+      }
+    </style>
     <link rel="stylesheet" href="/src/index.css" />
     <script id="structured-data" type="application/ld+json">
       {
