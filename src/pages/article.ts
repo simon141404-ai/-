@@ -13,13 +13,11 @@ import {
 import { getReaderPrefs, saveReaderPrefs } from '../services/readerPrefs';
 import { trackActiveReaders } from '../services/presenceTracker';
 import { startAudioReading, pauseAudioReading, resumeAudioReading, stopAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice } from '../services/audioReader';
-import { renderArticleCard, renderEmptyState, showToast } from '../components/ui';
+import { renderArticleCard, renderEmptyState, resolveCoverImageUrl, showToast } from '../components/ui';
 import { icons } from '../components/icons';
 import {
   escapeHtml,
   formatDhakaDate,
-  formatEnglishDhakaDate,
-  formatCompactCount,
   injectTocIds,
   sanitizeArticleHtml,
   toBnDigits,
@@ -119,15 +117,14 @@ export function renderArticlePage(slug: string): string {
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <a href="/writer/${encodeURIComponent(post.authorName)}" data-link class="font-medium text-[var(--text-primary)] hover:text-[var(--accent-text)] hover:underline underline-offset-2">${escapeHtml(post.authorName)}</a>
                 <span aria-hidden="true">·</span>
-                <span class="tabular-nums">${escapeHtml(formatEnglishDhakaDate(post.publishedAt))}</span>
-                <span aria-hidden="true">·</span>
-                <span class="tabular-nums">${formatCompactCount(post.totalViews)} views</span>
+                <span class="tabular-nums">${escapeHtml(formatDhakaDate(post.publishedAt))}</span>
+                ${post.totalViews > 0 ? `<span aria-hidden="true">·</span><span class="tabular-nums">${toBnDigits(post.totalViews)} পাঠ</span>` : ''}
                 ${showUpdated ? `<span aria-hidden="true">·</span><span class="tabular-nums">হালনাগাদ: ${escapeHtml(formatDhakaDate(post.updatedAt))}</span>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 tabular-nums">
                 <span>আনুমানিক ${toBnDigits(post.readingMinutes)} মিনিট পাঠ (${toBnDigits(post.wordCount)} শব্দ)</span>
                 <span aria-hidden="true" class="no-print">·</span>
-                <span id="remaining-read-time" class="no-print text-[var(--accent-text)] font-medium">${toBnDigits(post.readingMinutes)} মিনিটের মধ্যে ${toBnDigits(post.readingMinutes)} মিনিট বাকি</span>
+                <span id="remaining-read-time" class="no-print text-[var(--accent-text)] font-medium">আর ${toBnDigits(post.readingMinutes)} মিনিট বাকি</span>
                 <span
                   class="no-print inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full liquid-reader-badge text-[11px] font-medium text-[var(--text-primary)] ml-0.5"
                   title="বর্তমানে খোলা ব্রাউজার ট্যাব অনুযায়ী রিয়েলটাইম পাঠক সংখ্যা (মাল্টি-ডিভাইস কাউন্টের জন্য Supabase/Firebase যুক্ত করা যাবে)"
@@ -179,24 +176,19 @@ export function renderArticlePage(slug: string): string {
           </div>
         </header>
 
-        <!-- Cover Image (if available) -->
-        ${
-          post.coverImageUrl
-            ? `
-          <figure class="max-w-4xl mb-10">
-            <div class="aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              <img
-                src="${escapeHtml(post.coverImageUrl)}"
-                alt="${escapeHtml(post.coverAlt || post.title)}"
-                referrerpolicy="no-referrer"
-                class="w-full h-full object-cover"
-                onerror="this.parentElement.parentElement.style.display='none';"
-              />
-            </div>
-            ${post.coverCaption ? `<figcaption class="mt-2.5 text-xs text-[var(--text-muted)]">${escapeHtml(post.coverCaption)}</figcaption>` : ''}
-          </figure>`
-            : ''
-        }
+        <!-- Cover Image -->
+        <figure class="max-w-4xl mb-10">
+          <div class="aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+            <img
+              src="${escapeHtml(resolveCoverImageUrl(post))}"
+              alt="${escapeHtml(post.coverAlt || post.title)}"
+              referrerpolicy="no-referrer"
+              class="w-full h-full object-cover"
+              onerror="this.parentElement.parentElement.style.display='none';"
+            />
+          </div>
+          ${post.coverCaption ? `<figcaption class="mt-2.5 text-xs text-[var(--text-muted)]">${escapeHtml(post.coverCaption)}</figcaption>` : ''}
+        </figure>
 
 <section class="max-w-4xl mb-8 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5" aria-label="অডিওতে শুনুন"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-[var(--text-primary)]">প্রবন্ধটি শুনুন</div><p class="text-xs text-[var(--text-muted)] mt-1">বাংলা টেক্সট-টু-স্পিচ · ভয়েস ডিভাইসভেদে আলাদা হতে পারে</p></div><a href="/listen" data-link class="text-xs font-medium text-[var(--accent-text)] hover:underline">অডিও পাঠাগার →</a></div><div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" id="article-audio-play" class="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold">▶ শুনুন</button><button type="button" id="article-audio-pause" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">বিরতি</button><button type="button" id="article-audio-resume" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">চালু</button><button type="button" id="article-audio-stop" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">বন্ধ</button><label class="text-xs text-[var(--text-muted)]">ভয়েস <select id="article-audio-voice" class="ml-1 max-w-[190px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"><option value="">স্বয়ংক্রিয় বাংলা ভয়েস</option></select></label><label class="text-xs text-[var(--text-muted)] ml-auto">গতি <select id="article-audio-rate" class="ml-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"><option value="0.8">০.৮×</option><option value="1" selected>১×</option><option value="1.15">১.১৫×</option><option value="1.3">১.৩×</option><option value="1.5">১.৫×</option></select></label></div><p id="article-audio-status" class="mt-2 text-[11px] text-[var(--text-muted)]" aria-live="polite">শোনার জন্য Play চাপুন।</p></section>
 
@@ -255,7 +247,7 @@ export function renderArticlePage(slug: string): string {
                   ></div>
                 </div>
                 <p id="rail-time-left" class="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
-                  ${toBnDigits(post.readingMinutes)} মিনিটের মধ্যে ${toBnDigits(post.readingMinutes)} মিনিট বাকি
+                  আর ${toBnDigits(post.readingMinutes)} মিনিট বাকি
                 </p>
               </div>
 
@@ -530,7 +522,7 @@ export function bindArticlePageEvents(slug: string): void {
 
     const fullLabel =
       rem > 0
-        ? `${toBnDigits(totalMins)} মিনিটের মধ্যে ${toBnDigits(rem)} মিনিট বাকি`
+        ? `আর ${toBnDigits(rem)} মিনিট বাকি`
         : 'পাঠ সম্পন্ন হয়েছে';
     const shortLabel = rem > 0 ? `${toBnDigits(rem)} মিনিট বাকি` : 'পাঠ সম্পন্ন';
 

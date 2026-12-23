@@ -10,7 +10,7 @@ import {
   getTopicBySlug,
   isBookmarked,
 } from '../services/dataStore';
-import { renderArticleCard, renderEmptyState } from '../components/ui';
+import { renderArticleCard, renderEmptyState, resolveCoverImageUrl } from '../components/ui';
 import { icons } from '../components/icons';
 import {
   escapeHtml,
@@ -372,11 +372,10 @@ function renderCategoryFeaturedCard(
     </div>
   `;
 
-  const mediaHtml = post.coverImageUrl
-    ? `
+  const mediaHtml = `
       <div class="relative w-full h-full min-h-[240px] sm:min-h-[300px] overflow-hidden bg-[var(--bg-surface)]">
         <img
-          src="${escapeHtml(post.coverImageUrl)}"
+          src="${escapeHtml(resolveCoverImageUrl(post))}"
           alt="${escapeHtml(post.coverAlt || post.title)}"
           referrerpolicy="no-referrer"
           loading="eager"
@@ -385,8 +384,7 @@ function renderCategoryFeaturedCard(
           onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
         />
         <div style="display:none" class="absolute inset-0">${monogramPlate}</div>
-      </div>`
-    : monogramPlate;
+      </div>`;
 
   return `
     <article class="group mb-12 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden transition-all hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-soft)]">
@@ -540,7 +538,6 @@ export function renderPillarPage(slug: string, params?: URLSearchParams): string
           <span>${escapeHtml(pillar.nameEn)}</span>
           <span aria-hidden="true">·</span>
           <span>${toBnDigits(posts.length)}টি লেখা · পৃষ্ঠা ${toBnDigits(page)} / ${toBnDigits(totalPages)}</span>
-          <span class="text-[var(--text-muted)]">(${posts.length} pieces · Page ${page} of ${totalPages})</span>
         </div>
         <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-[var(--text-primary)] mb-3 leading-tight">
           ${escapeHtml(pillar.nameBn)}
@@ -652,7 +649,6 @@ export function renderTopicPage(slug: string, params?: URLSearchParams): string 
           <span>${escapeHtml(topic.nameEn)}</span>
           <span aria-hidden="true">·</span>
           <span>${toBnDigits(posts.length)}টি লেখা · পৃষ্ঠা ${toBnDigits(page)} / ${toBnDigits(totalPages)}</span>
-          <span class="text-[var(--text-muted)]">(${posts.length} pieces · Page ${page} of ${totalPages})</span>
         </div>
         <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-[var(--text-primary)] mb-3 leading-tight">
           ${escapeHtml(topic.nameBn)}

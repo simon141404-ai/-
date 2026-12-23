@@ -35,7 +35,7 @@
 
   --font-ui: 'Hind Siliguri', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-serif: 'Noto Serif Bengali', 'Hind Siliguri', Georgia, serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, 'Hind Siliguri', monospace;
 
   --article-font-size: 17px;
   --reader-font: var(--font-ui);

@@ -59,70 +59,72 @@ export function renderHomePage(): string {
   return `
     <div class="page-enter">
       <!-- 1. Editorial Hero & Lead Story (Balanced 2-Column Split) -->
-      <section class="porishor-home-hero max-w-7xl mx-auto mt-6 px-4 sm:px-6 lg:px-8 pt-8 pb-12 lg:pt-12 lg:pb-16">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div class="porishor-hero-copy lg:col-span-5 flex flex-col justify-between py-1">
-            <div>
-              ${settings.siteTagline ? `<p class="text-xs font-medium text-[var(--accent-text)] mb-4">${escapeHtml(settings.siteTagline)}</p>` : ''}
-              <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-bold leading-[1.24] text-[var(--text-primary)] mb-5">
-                ${escapeHtml(settings.heroHeadline)}
-              </h1>
-              <p class="text-base text-[var(--text-secondary)] leading-relaxed mb-7 max-w-prose">
-                ${escapeHtml(settings.heroSubtitle)}
-              </p>
-              <div class="flex flex-wrap items-center gap-3">
-                ${
-                  lead
-                    ? `<a href="/post/${escapeHtml(lead.slug)}" data-link class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap">${escapeHtml(settings.heroCtaText)} ${icons.arrowRight('w-4 h-4')}</a>`
-                    : ''
-                }
-                <a href="/pillars" data-link class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-medium hover:bg-[var(--bg-surface)] transition-colors whitespace-nowrap">
-                  ১২টি স্তম্ভ দেখুন
-                </a>
+      <section class="max-w-7xl mx-auto mt-6 px-4 sm:px-6 lg:px-8">
+        <div class="porishor-home-hero">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+            <div class="porishor-hero-copy lg:col-span-5 flex flex-col justify-between py-1">
+              <div>
+                ${settings.siteTagline ? `<p class="text-xs font-medium text-[var(--accent-text)] mb-4">${escapeHtml(settings.siteTagline)}</p>` : ''}
+                <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-bold leading-[1.24] text-[var(--text-primary)] mb-5">
+                  ${escapeHtml(settings.heroHeadline)}
+                </h1>
+                <p class="text-base text-[var(--text-secondary)] leading-relaxed mb-7 max-w-prose">
+                  ${escapeHtml(settings.heroSubtitle)}
+                </p>
+                <div class="flex flex-wrap items-center gap-3">
+                  ${
+                    lead
+                      ? `<a href="/post/${escapeHtml(lead.slug)}" data-link class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap">${escapeHtml(settings.heroCtaText)} ${icons.arrowRight('w-4 h-4')}</a>`
+                      : ''
+                  }
+                  <a href="/pillars" data-link class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-medium hover:bg-[var(--bg-surface)] transition-colors whitespace-nowrap">
+                    ১২টি স্তম্ভ দেখুন
+                  </a>
+                </div>
               </div>
+
+              ${
+                lead
+                  ? `
+                <div class="mt-8 pt-6 border-t border-[var(--border-hairline)]">
+                  <div class="flex items-center justify-between gap-2 mb-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-x-2 text-[var(--text-muted)]">
+                      <span class="text-[var(--accent-text)] font-medium">প্রধান নির্বাচিত প্রবন্ধ</span>
+                      <span aria-hidden="true">·</span>
+                      <span class="tabular-nums">${toBnDigits(lead.readingMinutes)} মিনিট পাঠ</span>
+                    </div>
+                    <button
+                      type="button"
+                      data-bookmark-toggle="${escapeHtml(lead.id)}"
+                      aria-label="${leadSaved ? 'সংরক্ষণ থেকে সরান' : 'পরে পড়ার জন্য সংরক্ষণ করুন'}"
+                      class="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                    >
+                      ${leadSaved ? icons.bookmarkFill('w-4 h-4 text-[var(--accent-text)]') : icons.bookmark('w-4 h-4')}
+                    </button>
+                  </div>
+                  <h2 class="font-editorial text-xl font-semibold leading-snug text-[var(--text-primary)] hover:text-[var(--accent-text)] transition-colors mb-2">
+                    <a href="/post/${escapeHtml(lead.slug)}" data-link>${escapeHtml(lead.title)}</a>
+                  </h2>
+                  <p class="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3 mb-3">
+                    ${escapeHtml(lead.summary)}
+                  </p>
+                  <div class="text-xs text-[var(--text-muted)] tabular-nums">
+                    ${escapeHtml(lead.authorName)} · ${escapeHtml(formatDhakaDate(lead.publishedAt))}
+                  </div>
+                </div>`
+                  : ''
+              }
             </div>
 
-            ${
-              lead
-                ? `
-              <div class="mt-8 pt-6 border-t border-[var(--border-hairline)]">
-                <div class="flex items-center justify-between gap-2 mb-2 text-xs">
-                  <div class="flex flex-wrap items-center gap-x-2 text-[var(--text-muted)]">
-                    <span class="text-[var(--accent-text)] font-medium">প্রধান নির্বাচিত প্রবন্ধ</span>
-                    <span aria-hidden="true">·</span>
-                    <span class="tabular-nums">${toBnDigits(lead.readingMinutes)} মিনিট পাঠ</span>
-                  </div>
-                  <button
-                    type="button"
-                    data-bookmark-toggle="${escapeHtml(lead.id)}"
-                    aria-label="${leadSaved ? 'সংরক্ষণ থেকে সরান' : 'পরে পড়ার জন্য সংরক্ষণ করুন'}"
-                    class="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
-                  >
-                    ${leadSaved ? icons.bookmarkFill('w-4 h-4 text-[var(--accent-text)]') : icons.bookmark('w-4 h-4')}
-                  </button>
-                </div>
-                <h2 class="font-editorial text-xl font-semibold leading-snug text-[var(--text-primary)] hover:text-[var(--accent-text)] transition-colors mb-2">
-                  <a href="/post/${escapeHtml(lead.slug)}" data-link>${escapeHtml(lead.title)}</a>
-                </h2>
-                <p class="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3 mb-3">
-                  ${escapeHtml(lead.summary)}
-                </p>
-                <div class="text-xs text-[var(--text-muted)] tabular-nums">
-                  ${escapeHtml(lead.authorName)} · ${escapeHtml(formatDhakaDate(lead.publishedAt))}
-                </div>
-              </div>`
-                : ''
-            }
-          </div>
-
-          <div class="lg:col-span-7">
-            ${
-              lead
-                ? `<a href="/post/${escapeHtml(lead.slug)}" data-link class="group block h-full min-h-[260px]">
-                    ${renderCoverVisual(lead, 'h-full aspect-[16/10] lg:aspect-auto', true)}
-                  </a>`
-                : ''
-            }
+            <div class="lg:col-span-7">
+              ${
+                lead
+                  ? `<a href="/post/${escapeHtml(lead.slug)}" data-link class="group block h-full min-h-[260px]">
+                      ${renderCoverVisual(lead, 'h-full aspect-[16/10] lg:aspect-auto', true)}
+                    </a>`
+                  : ''
+              }
+            </div>
           </div>
         </div>
 
