@@ -105,7 +105,7 @@ export function renderHeader(currentPath: string): string {
     <header class="site-header liquid-navbar">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3 lg:gap-6 relative">
         <!-- Zone 1: Brand wordmark -->
-        <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
+        <a href="/" data-link class="flex items-center whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
 
         <!-- Zone 2: Text-only navigation links, swapped for the search field while searching -->
         <div class="hidden md:flex flex-1 min-w-0 items-center justify-start pl-6 lg:pl-8">
