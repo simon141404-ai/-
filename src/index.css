@@ -1246,8 +1246,17 @@ html.dark .porishor-brand .porishor-mark { color: #e6efe8; }
   pointer-events: none;
 }
 
-html.splash-seen #porishor-intro {
-  display: none;
+/* Fallback if the bundle never boots: never leave the splash covering the page. */
+#porishor-intro {
+  animation: porishor-splash-out 260ms ease 2600ms forwards;
+}
+
+@keyframes porishor-splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 
 .porishor-splash {

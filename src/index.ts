@@ -45,7 +45,6 @@ const appRoot = document.getElementById('app') as HTMLElement;
 let introDismissed = false;
 let remoteInitError: string | null = null;
 
-const SPLASH_KEY = 'porishor:splash';
 const splashEl = document.getElementById('porishor-intro');
 const splashStart = performance.now();
 const splashReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,11 +53,6 @@ const SPLASH_MIN = splashReduced ? 420 : 1250;
 function dismissPorishorIntro(): void {
   if (introDismissed || !splashEl) return;
   introDismissed = true;
-  try {
-    sessionStorage.setItem(SPLASH_KEY, 'seen');
-  } catch {
-    /* private mode: the splash simply shows again next load */
-  }
   splashEl.classList.add('is-leaving');
   window.setTimeout(() => splashEl.remove(), splashReduced ? 140 : 340);
 }
