@@ -1186,8 +1186,16 @@ function renderReaderPopoverContent(): string {
           <span class="text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">লেখার আকার</span>
           <span data-reader-size-val class="text-[13px] font-bold tabular-nums text-[var(--text-primary)]">${toBnDigits(prefs.sizePct)}%</span>
         </div>
-        <div class="flex items-center gap-2.5">
-          <span class="text-[10px] font-semibold text-[var(--text-muted)]">A</span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-reader-size="-5"
+            aria-label="লেখা ছোট করুন"
+            title="ছোট করুন"
+            class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-black/[0.06] hover:text-[var(--text-primary)] dark:hover:bg-white/10 cursor-pointer"
+          >
+            A
+          </button>
           <input
             type="range"
             min="85"
@@ -1198,7 +1206,15 @@ function renderReaderPopoverContent(): string {
             aria-label="লেখার আকার"
             class="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-[var(--border-strong)] accent-[var(--accent)]"
           />
-          <span class="text-[15px] font-semibold leading-none text-[var(--text-secondary)]">A</span>
+          <button
+            type="button"
+            data-reader-size="5"
+            aria-label="লেখা বড় করুন"
+            title="বড় করুন"
+            class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold leading-none text-[var(--text-secondary)] transition-colors hover:bg-black/[0.06] hover:text-[var(--text-primary)] dark:hover:bg-white/10 cursor-pointer"
+          >
+            A
+          </button>
         </div>
       </div>
 
