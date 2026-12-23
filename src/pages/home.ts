@@ -26,6 +26,7 @@ import {
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { READING_LISTS } from '../data/readingLists';
 import { getPillarIcon, icons } from '../components/icons';
+import { renderOtherCategoriesCard } from '../components/categories';
 import { getWriterMonogram, getWriterSummaries } from './writers';
 import { escapeHtml, formatDhakaDate, normalizeBn, toBnDigits, updateDocumentMeta } from '../utils/format';
 
@@ -106,8 +107,8 @@ export function renderHomePage(): string {
             lead
               ? `
           <div class="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-8 lg:gap-10 items-center mb-14">
-            <a href="/post/${escapeHtml(lead.slug)}" data-link class="group block focus-visible:rounded-2xl">
-              ${renderCoverVisual(lead, 'aspect-[16/10] rounded-2xl', true)}
+            <a href="/post/${escapeHtml(lead.slug)}" data-link class="group block focus-visible:rounded-lg">
+              ${renderCoverVisual(lead, 'aspect-[16/10] rounded-lg', true)}
             </a>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mb-3">
@@ -331,6 +332,8 @@ export function renderHomePage(): string {
                 সব স্তম্ভ ও বিষয় দেখুন ${icons.arrowRight('w-4 h-4')}
               </a>
             </div>
+
+            <div class="mt-8">${renderOtherCategoriesCard({ limit: 6 })}</div>
           </aside>
         </div>
       </section>
@@ -357,7 +360,7 @@ export function renderHomePage(): string {
                 .filter((p): p is NonNullable<typeof p> => Boolean(p));
               const totalMinutes = posts.reduce((acc, p) => acc + p.readingMinutes, 0);
               return `
-                <article class="flex flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 p-6 transition-colors hover:border-[var(--border-strong)]">
+                <article class="flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 p-6 transition-colors hover:border-[var(--border-strong)]">
                   <div class="flex items-center justify-between gap-2 text-xs mb-2.5">
                     <span class="inline-flex items-center gap-1.5 text-[var(--accent-text)] font-medium">
                       ${icons.layers('w-3.5 h-3.5')}
@@ -394,7 +397,7 @@ export function renderHomePage(): string {
           <a href="/writers" data-link class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">সব লেখক দেখুন →</a>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          ${writers.map((writer) => '<a href="/writer/' + encodeURIComponent(writer.name) + '" data-link class="group flex items-center gap-4 p-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-soft)] transition-all">' +
+          ${writers.map((writer) => '<a href="/writer/' + encodeURIComponent(writer.name) + '" data-link class="group flex items-center gap-4 p-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-reading)] hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-soft)] transition-all">' +
             '<span class="w-12 h-12 rounded-full grid place-items-center shrink-0 bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--glass-border)] font-editorial text-lg font-bold">' + escapeHtml(getWriterMonogram(writer.name)) + '</span>' +
             '<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-text)] truncate">' + escapeHtml(writer.name) + '</span>' +
             '<span class="block mt-1 text-xs text-[var(--text-muted)] tabular-nums">' + toBnDigits(writer.postCount) + 'টি প্রকাশিত লেখা</span></span>' +
@@ -421,7 +424,7 @@ export function renderHomePage(): string {
               const pCount = getPostCountByPillar(pillar.id);
               const latestInPillar = allPublished.find((post) => post.pillarId === pillar.id);
               return `
-                <div class="flex flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5 transition-colors hover:border-[var(--border-strong)]">
+                <div class="flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5 transition-colors hover:border-[var(--border-strong)]">
                   <div class="flex items-start justify-between gap-3 pb-3.5 mb-3.5 border-b border-[var(--border-hairline)]">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <span class="w-8 h-8 rounded-lg bg-[var(--bg-surface)] text-[var(--accent-text)] inline-flex items-center justify-center shrink-0">
@@ -473,7 +476,7 @@ export function renderHomePage(): string {
 
       <!-- 6. Reader Retention: Newsletter Subscription & RSS Feed -->
       <section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6" aria-label="নিউজলেটার ও RSS ফিড">
-        <div class="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-reading)] p-6 sm:p-10">
+        <div class="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] p-6 sm:p-10">
           <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             <div class="md:col-span-6">
               <div class="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-text)] mb-2">

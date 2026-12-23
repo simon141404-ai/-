@@ -188,28 +188,20 @@ export function renderHeader(currentPath: string): string {
             ${icons.search('w-4 h-4')}
           </button>
 
-            <!-- Reader Settings (Aa) Button + Glass Popover -->
-          <div id="nav-reader-wrap" class="relative shrink-0">
+            <!-- Reader settings (Aa) trigger: opens the slide-over drawer below -->
+          <div id="nav-reader-wrap" class="shrink-0">
             <button
               type="button"
               id="nav-reader-btn"
               aria-expanded="false"
-              aria-haspopup="true"
-              aria-controls="nav-reader-popover"
+              aria-haspopup="dialog"
+              aria-controls="nav-reader-overlay"
               aria-label="পড়ার সেটিংস"
               title="পড়ার সেটিংস (থিম, ফন্ট ও সাইজ)"
               class="h-9 px-2.5 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center text-sm font-semibold font-editorial tracking-tight cursor-pointer shrink-0"
             >
               Aa
             </button>
-            <div
-              id="nav-reader-popover"
-              class="hidden absolute right-0 top-full mt-4 w-[312px] sm:w-[348px] max-h-[82vh] overflow-y-auto subtle-scroll liquid-popover p-4 sm:p-[18px] z-50 dropdown-panel-enter"
-              role="dialog"
-              aria-label="পড়ার সেটিংস"
-            >
-              ${renderReaderPopoverContent()}
-            </div>
           </div>
 
             <!-- Profile / Passwordless Sign-in Button + Glass Popover -->
@@ -228,7 +220,7 @@ export function renderHeader(currentPath: string): string {
             </button>
             <div
               id="nav-auth-popover"
-              class="hidden absolute right-0 top-full mt-4 w-[300px] sm:w-[320px] liquid-popover p-4 z-50 dropdown-panel-enter"
+              class="hidden absolute right-0 top-full mt-4 w-[340px] sm:w-[360px] liquid-popover p-4 sm:p-5 z-50 dropdown-panel-enter"
               role="dialog"
               aria-label="পাঠক প্রবেশ ও অ্যাকাউন্ট"
             >
@@ -415,6 +407,20 @@ export function renderHeader(currentPath: string): string {
         </div>
       </div>
     </header>
+
+    <!-- Reader settings slide-over drawer (outside the header so position: fixed is viewport-relative) -->
+    <div id="nav-reader-overlay" class="hidden fixed inset-0 z-[65]" aria-hidden="true">
+      <div class="reader-drawer-backdrop absolute inset-0 bg-black/40"></div>
+      <aside
+        id="nav-reader-popover"
+        class="reader-drawer absolute right-0 top-0 h-full w-full max-w-[380px] overflow-y-auto subtle-scroll bg-[var(--bg-canvas)] border-l border-[var(--border-hairline)] shadow-2xl p-5 sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-label="পড়ার সেটিংস"
+      >
+        ${renderReaderPopoverContent()}
+      </aside>
+    </div>
 
     <!-- Subtle Backdrop Overlay for open desktop mega-dropdowns (outside header stacking context) -->
     <div id="nav-mega-backdrop" class="hidden fixed inset-0 z-30 bg-black/15 dark:bg-black/30 backdrop-blur-[6px]" aria-hidden="true"></div>
@@ -1386,6 +1392,25 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   const readerWrap = document.getElementById('nav-reader-wrap');
   const readerBtn = document.getElementById('nav-reader-btn');
   const readerPopover = document.getElementById('nav-reader-popover');
+  const readerOverlay = document.getElementById('nav-reader-overlay');
+
+  const openReaderDrawer = () => {
+    if (!readerPopover || !readerOverlay) return;
+    readerPopover.innerHTML = renderReaderPopoverContent();
+    bindReaderPopoverEvents();
+    readerOverlay.classList.remove('hidden');
+    readerPopover.classList.remove('hidden');
+    readerBtn?.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('overflow-hidden');
+    window.setTimeout(() => readerPopover.focus?.(), 40);
+  };
+
+  const closeReaderDrawer = () => {
+    readerOverlay?.classList.add('hidden');
+    readerPopover?.classList.add('hidden');
+    readerBtn?.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('overflow-hidden');
+  };
 
   const authWrap = document.getElementById('nav-auth-wrap');
   const authBtn = document.getElementById('nav-auth-btn');
@@ -1421,8 +1446,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   };
 
   const closePopovers = () => {
-    readerPopover?.classList.add('hidden');
-    readerBtn?.setAttribute('aria-expanded', 'false');
+    closeReaderDrawer();
     authPopover?.classList.add('hidden');
     authBtn?.setAttribute('aria-expanded', 'false');
   };
@@ -1721,10 +1745,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
         }
       });
     });
-    readerPopover.querySelector<HTMLButtonElement>('[data-reader-close]')?.addEventListener('click', () => {
-      readerPopover.classList.add('hidden');
-      readerBtn?.setAttribute('aria-expanded', 'false');
-    });
+    readerPopover.querySelector<HTMLButtonElement>('[data-reader-close]')?.addEventListener('click', closeReaderDrawer);
     readerPopover.querySelectorAll<HTMLButtonElement>('[data-reader-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const theme = btn.dataset.readerTheme as ReaderTheme;
@@ -1773,20 +1794,13 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   readerPopover?.addEventListener('click', (e) => e.stopPropagation());
   readerBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
-    const isHidden = readerPopover?.classList.contains('hidden');
+    const isHidden = readerOverlay?.classList.contains('hidden');
     closeAllDd();
     closeExpandSearch();
     authPopover?.classList.add('hidden');
     authBtn?.setAttribute('aria-expanded', 'false');
-    if (isHidden) {
-      readerPopover!.innerHTML = renderReaderPopoverContent();
-      bindReaderPopoverEvents();
-      readerPopover?.classList.remove('hidden');
-      readerBtn.setAttribute('aria-expanded', 'true');
-    } else {
-      readerPopover?.classList.add('hidden');
-      readerBtn.setAttribute('aria-expanded', 'false');
-    }
+    if (isHidden) openReaderDrawer();
+    else closeReaderDrawer();
   });
 
   // Passwordless Sign-in Popover events
@@ -1911,10 +1925,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     const inAuth = authWrap?.contains(target);
     const inSearch = expandSearchWrap?.contains(target) || searchToggleBtn?.contains(target);
     if (!inWorld && !inPillars) closeAllDd();
-    if (!inReader) {
-      readerPopover?.classList.add('hidden');
-      readerBtn?.setAttribute('aria-expanded', 'false');
-    }
+    if (!inReader) closeReaderDrawer();
     if (!inAuth) {
       authPopover?.classList.add('hidden');
       authBtn?.setAttribute('aria-expanded', 'false');
@@ -2027,12 +2038,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       closeExpandSearch();
       authPopover?.classList.add('hidden');
       authBtn?.setAttribute('aria-expanded', 'false');
-      if (readerPopover && readerBtn) {
-        readerPopover.innerHTML = renderReaderPopoverContent();
-        bindReaderPopoverEvents();
-        readerPopover.classList.remove('hidden');
-        readerBtn.setAttribute('aria-expanded', 'true');
-      }
+      openReaderDrawer();
     });
   });
 
