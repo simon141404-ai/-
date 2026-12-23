@@ -48,13 +48,13 @@ let remoteInitError: string | null = null;
 const splashEl = document.getElementById('porishor-intro');
 const splashStart = performance.now();
 const splashReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SPLASH_MIN = splashReduced ? 500 : 1400;
+const SPLASH_MIN = splashReduced ? 600 : 2100;
 
 function dismissPorishorIntro(): void {
   if (introDismissed || !splashEl) return;
   introDismissed = true;
   splashEl.classList.add('is-leaving');
-  window.setTimeout(() => splashEl.remove(), splashReduced ? 140 : 400);
+  window.setTimeout(() => splashEl.remove(), splashReduced ? 160 : 500);
 }
 
 function scheduleSplashExit(): void {
@@ -66,7 +66,7 @@ if (splashEl) {
   splashEl.addEventListener('click', dismissPorishorIntro);
   if (document.readyState === 'complete') scheduleSplashExit();
   else window.addEventListener('load', scheduleSplashExit, { once: true });
-  window.setTimeout(dismissPorishorIntro, 2400);
+  window.setTimeout(dismissPorishorIntro, 3200);
 }
 
 
@@ -194,8 +194,6 @@ function renderRoute(): void {
       ${renderFooter()}
     </div>
   `;
-
-  dismissPorishorIntro();
 
   bindShellEvents(() => {
     const next = syncThemeToggleToReaderPrefs();
