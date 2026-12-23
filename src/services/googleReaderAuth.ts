@@ -2,7 +2,45 @@ import { getSupabaseConfig } from './supabaseClient';
 const READER_KEY = 'porishor_reader_auth_v1';
 const SESSION_KEY = 'porishor_google_reader_session_v1';
 type GoogleSession = { access_token: string; refresh_token: string; expires_at: number };
-export function startGoogleReaderSignIn(): void {
+export type GoogleProviderStatus = 'enabled' | 'disabled' | 'unknown';
+
+const PROVIDER_CACHE_KEY = 'porishor_google_provider_v1';
+const PROVIDER_TTL_MS = 10 * 60 * 1000;
+let providerPromise: Promise<GoogleProviderStatus> | null = null;
+
+/**
+ * Supabase answers /auth/v1/settings publicly, so we can tell whether the Google
+ * provider is enabled before sending the visitor to the authorize endpoint — that
+ * endpoint answers with raw JSON ("provider is not enabled") when it is not.
+ */
+export function getGoogleProviderStatus(force = false): Promise<GoogleProviderStatus> {
+ if (providerPromise && !force) return providerPromise;
+ providerPromise = (async (): Promise<GoogleProviderStatus> => {
+  try {
+   const cached = JSON.parse(sessionStorage.getItem(PROVIDER_CACHE_KEY) || 'null') as { status: GoogleProviderStatus; at: number } | null;
+   if (!force && cached && Date.now() - cached.at < PROVIDER_TTL_MS) return cached.status;
+  } catch {}
+  const { url, key } = getSupabaseConfig();
+  if (!url || !key) return 'unknown';
+  try {
+   const response = await fetch(url + '/auth/v1/settings', { headers: { apikey: key } });
+   if (!response.ok) return 'unknown';
+   const settings = await response.json() as { external?: Record<string, boolean> };
+   const status: GoogleProviderStatus = settings.external?.google === true ? 'enabled' : 'disabled';
+   try { sessionStorage.setItem(PROVIDER_CACHE_KEY, JSON.stringify({ status, at: Date.now() })); } catch {}
+   return status;
+  } catch {
+   return 'unknown';
+  }
+ })();
+ return providerPromise;
+}
+
+export async function startGoogleReaderSignIn(): Promise<void> {
+ const status = await getGoogleProviderStatus();
+ if (status === 'disabled') {
+  throw new Error('Google লগইন এখনো চালু করা হয়নি। আপাতত ইমেইল কোড দিয়ে প্রবেশ করুন।');
+ }
  const { url } = getSupabaseConfig(); const redirectTo = window.location.origin + window.location.pathname + window.location.search;
  const target = new URL(url + '/auth/v1/authorize'); target.searchParams.set('provider','google'); target.searchParams.set('redirect_to',redirectTo); window.location.assign(target.toString());
 }

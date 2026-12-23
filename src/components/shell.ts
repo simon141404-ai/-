@@ -12,7 +12,7 @@ import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worl
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
 import { renderBrandMark } from './logo';
-import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
+import { getGoogleProviderStatus, startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
 import { sendReaderEmailOtp, verifyReaderEmailOtp, signOutSupabase } from '../services/supabaseClient';
 import { showToast } from './ui';
 import {
@@ -221,7 +221,7 @@ export function renderHeader(currentPath: string): string {
             </button>
             <div
               id="nav-auth-popover"
-              class="hidden absolute right-0 top-full mt-4 w-[340px] sm:w-[360px] liquid-popover p-4 sm:p-5 z-50 dropdown-panel-enter"
+              class="hidden absolute right-0 top-full mt-4 w-[340px] sm:w-[360px] liquid-popover px-4 pt-4 pb-5 sm:px-5 sm:pt-5 sm:pb-6 z-50 dropdown-panel-enter"
               role="dialog"
               aria-label="পাঠক প্রবেশ ও অ্যাকাউন্ট"
             >
@@ -1389,7 +1389,7 @@ function renderAuthPopoverContent(errorMsg = ''): string {
       >
         কোড পাঠান
       </button>
-      <p class="text-[10px] text-[var(--text-muted)] leading-relaxed">
+      <p class="pt-0.5 pb-1 text-[10px] leading-relaxed text-[var(--text-muted)]">
         ইমেইল যাচাইয়ের পর নিরাপদে অ্যাকাউন্ট তৈরি হবে বা প্রবেশ সম্পন্ন হবে।
       </p>
     </form>
@@ -1872,7 +1872,29 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       });
     });
 
-    authPopover.querySelector<HTMLButtonElement>('[data-google-signin]')?.addEventListener('click', () => { try { startGoogleReaderSignIn(); } catch (error) { showToast(error instanceof Error ? error.message : 'Google লগইন চালু করা যায়নি।', 'error'); } });
+    const googleBtn = authPopover.querySelector<HTMLButtonElement>('[data-google-signin]');
+    googleBtn?.addEventListener('click', async () => {
+      googleBtn.disabled = true;
+      try {
+        await startGoogleReaderSignIn();
+      } catch (error) {
+        googleBtn.disabled = false;
+        showToast(error instanceof Error ? error.message : 'Google লগইন চালু করা যায়নি।', 'error');
+      }
+    });
+    if (googleBtn) {
+      void getGoogleProviderStatus().then((status) => {
+        if (status !== 'disabled' || !googleBtn.isConnected) return;
+        googleBtn.disabled = true;
+        googleBtn.setAttribute('aria-disabled', 'true');
+        googleBtn.title = 'Google প্রোভাইডার এখনো চালু করা হয়নি';
+        googleBtn.classList.add('cursor-not-allowed', 'opacity-60');
+        const note = document.createElement('p');
+        note.className = 'mb-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-2.5 py-2 text-[10px] leading-relaxed text-[var(--accent-text)]';
+        note.textContent = 'Google লগইন এখনো চালু করা হয়নি। আপাতত নিচের ইমেইল কোড দিয়ে প্রবেশ করুন — প্রোভাইডার চালু হলেই এই বাটন কাজ করবে।';
+        googleBtn.after(note);
+      });
+    }
 
     const emailForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-email-form');
     emailForm?.addEventListener('submit', async (e) => {
