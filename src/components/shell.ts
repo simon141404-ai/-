@@ -11,6 +11,7 @@ import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTy
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
+import { renderBrandMark } from './logo';
 import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
 import { sendReaderEmailOtp, verifyReaderEmailOtp, signOutSupabase } from '../services/supabaseClient';
 import { showToast } from './ui';
@@ -38,7 +39,7 @@ import {
 function renderBrandLogo(extraClass = ''): string {
   return `
     <span class="porishor-brand ${extraClass}">
-      <img class="porishor-brand-mark" src="/porishor-mark.svg" alt="" aria-hidden="true" />
+      ${renderBrandMark('porishor-brand-mark')}
       <span class="porishor-brand-name">${escapeHtml(getDb().settings.siteName || 'পরিসর')}</span>
     </span>`;
 }
