@@ -11,6 +11,7 @@ import {
   recordPostView,
 } from '../services/dataStore';
 import { getReaderPrefs, saveReaderPrefs } from '../services/readerPrefs';
+import { recordRemotePostView } from '../services/remoteStore';
 import { trackActiveReaders } from '../services/presenceTracker';
 import { startAudioReading, pauseAudioReading, resumeAudioReading, stopAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice } from '../services/audioReader';
 import { renderArticleCard, renderEmptyState, resolveCoverImageUrl, showToast } from '../components/ui';
@@ -19,6 +20,7 @@ import { icons } from '../components/icons';
 import {
   escapeHtml,
   formatDhakaDate,
+  formatViewCount,
   injectTocIds,
   sanitizeArticleHtml,
   toBnDigits,
@@ -394,6 +396,15 @@ export function renderArticlePage(slug: string): string {
 export function bindArticlePageEvents(slug: string): void {
   const post = getPostBySlug(slug, false);
   if (!post) return;
+
+  // Counts the open in Supabase and repaints the label with the stored total.
+  void recordRemotePostView(post.id).then((total) => {
+    if (total === null) return;
+    document.querySelectorAll<HTMLElement>(`[data-post-views="${post.id}"]`).forEach((el) => {
+      const date = el.textContent?.split(' · ')[0] || '';
+      el.textContent = `${date} · ${formatViewCount(total)}`;
+    });
+  });
 
   const audioStatus = document.getElementById('article-audio-status');
   const articleAudioText = () => (document.querySelector('#article-body-container .article-prose')?.textContent || post.summary).replace(/\s+/g, ' ').trim();

@@ -1,7 +1,7 @@
 import type { Post } from '../types';
 import { getPillarById, getTopicById, isBookmarked } from '../services/dataStore';
 import { EDITORIAL_IMAGES } from '../assets/editorialImages';
-import { escapeHtml, formatDhakaDate, toBnDigits } from '../utils/format';
+import { escapeHtml, formatDhakaDate, formatViewCount, toBnDigits } from '../utils/format';
 import { icons } from './icons';
 
 const PILLAR_COVER: Record<string, string> = {
@@ -37,7 +37,7 @@ export function renderAuthorBlock(post: Post, options: { showViews?: boolean; sh
   const { showViews = true, showUpdated = false } = options;
   const meta = [
     formatDhakaDate(post.publishedAt),
-    showViews && post.totalViews > 0 ? `${toBnDigits(post.totalViews)} বার পঠিত` : '',
+    showViews ? formatViewCount(post.totalViews) : '',
     showUpdated ? `হালনাগাদ: ${formatDhakaDate(post.updatedAt)}` : '',
   ]
     .filter(Boolean)
@@ -49,7 +49,7 @@ export function renderAuthorBlock(post: Post, options: { showViews?: boolean; sh
       ${renderAuthorAvatar(post.authorName)}
       <div class="min-w-0">
         <a href="/writer/${encodeURIComponent(post.authorName)}" data-link class="block text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-text)] truncate">${escapeHtml(post.authorName)}</a>
-        <div class="text-xs text-[var(--text-muted)] tabular-nums truncate">${meta}</div>
+        <div class="text-xs text-[var(--text-muted)] tabular-nums truncate"${showViews ? ` data-post-views="${escapeHtml(post.id)}"` : ''}>${meta}</div>
       </div>
     </div>`;
 }
@@ -85,8 +85,8 @@ export function renderPostMeta(post: Post, includeViews = false): string {
     `<span class="tabular-nums">প্রায় ${toBnDigits(post.readingMinutes)} মিনিট পাঠ</span>`,
   ].filter(Boolean);
 
-  if (includeViews && post.totalViews > 0) {
-    parts.push(`<span class="tabular-nums">${toBnDigits(post.totalViews)} বার পঠিত</span>`);
+  if (includeViews) {
+    parts.push(`<span class="tabular-nums">${formatViewCount(post.totalViews)}</span>`);
   }
 
   return `<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)]">${parts.join(
@@ -238,8 +238,8 @@ export function renderCompactPostRow(post: Post, indexNumber?: number): string {
           <span aria-hidden="true">·</span>
           <span class="tabular-nums">${toBnDigits(post.readingMinutes)} মিনিট</span>
           ${
-            typeof indexNumber === 'number' && post.totalViews > 0
-              ? `<span aria-hidden="true">·</span><span class="tabular-nums">${toBnDigits(post.totalViews)} বার পঠিত</span>`
+            typeof indexNumber === 'number'
+              ? `<span aria-hidden="true">·</span><span class="tabular-nums">${formatViewCount(post.totalViews)}</span>`
               : ''
           }
         </div>

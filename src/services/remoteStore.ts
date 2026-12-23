@@ -33,6 +33,22 @@ async function fetchRows<T extends Row>(table: string, query: string, token?: st
   return supabaseRequest<T[]>(rowUrl(table, query), { method: 'GET' }, token);
 }
 
+const POST_COLUMNS = 'id,slug,title,summary,body_html,pillar_id,topic_id,cover_image_id,cover_alt,cover_caption,audio_url,audio_title,audio_description,audio_duration_seconds,audio_file_size_bytes,audio_mime_type,author_name,status,is_featured,featured_order,word_count,reading_minutes,published_at,updated_at,created_at';
+
+/**
+ * posts.views arrives with the post_views_total migration; until it is applied a
+ * select naming the column fails outright, so fall back to the plain column set
+ * and let the daily post_views aggregate stand in for the total.
+ */
+async function fetchPostRows(token?: string): Promise<Row[]> {
+  const order = '&order=published_at.desc.nullslast';
+  try {
+    return await fetchRows('posts', `select=${POST_COLUMNS},views${order}`, token);
+  } catch {
+    return fetchRows('posts', `select=${POST_COLUMNS}${order}`, token);
+  }
+}
+
 function mapPillar(row: Row, current: AppDatabase): Pillar {
   const known = current.pillars.find((p) => p.slug === row.slug)
     || INITIAL_PILLARS.find((p) => p.slug === row.slug);
@@ -101,7 +117,7 @@ function mapPost(row: Row, mediaById: Map<string, MediaItem>, viewsByPost: Map<s
     readingMinutes: Math.max(1, Number(row.reading_minutes || 1)),
     publishedAt: row.published_at || row.created_at,
     updatedAt: row.updated_at || row.created_at,
-    totalViews: viewsByPost.get(row.id) || 0,
+    totalViews: Math.max(Number(row.views || 0), viewsByPost.get(row.id) || 0),
   };
 }
 
@@ -127,6 +143,55 @@ function mapContact(row: Row): ContactMessage {
   };
 }
 
+const VIEW_SENT_KEY = 'porishor_view_sent_v1';
+
+function viewSentKey(postId: string): string {
+  const day = new Date().toISOString().slice(0, 10);
+  return `${day}:${postId}`;
+}
+
+/**
+ * Counts one open of a published post and returns the stored total.
+ *
+ * /api/post-view holds the service key and calls increment_post_view(), which is
+ * the only writer allowed by the database. If that route is not deployed yet we
+ * try the RPC directly, which works once the post_views_total migration grants
+ * it to the anon role. Deduped per post per session so a reload does not inflate
+ * the count.
+ */
+export async function recordRemotePostView(postId: string): Promise<number | null> {
+  if (!isUuid(postId)) return null;
+  const key = viewSentKey(postId);
+  try {
+    const sent = JSON.parse(sessionStorage.getItem(VIEW_SENT_KEY) || '[]') as string[];
+    if (Array.isArray(sent) && sent.includes(key)) return null;
+    sessionStorage.setItem(VIEW_SENT_KEY, JSON.stringify([...(Array.isArray(sent) ? sent : []), key].slice(-100)));
+  } catch {}
+
+  try {
+    const response = await fetch('/api/post-view', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId }),
+    });
+    if (response.ok) {
+      const payload = (await response.json()) as { views?: unknown };
+      if (typeof payload.views === 'number' && Number.isFinite(payload.views)) return payload.views;
+    }
+  } catch {}
+
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const total = await supabaseRequest<number | null>('/rest/v1/rpc/increment_post_view', {
+      method: 'POST',
+      body: JSON.stringify({ target_post_id: postId }),
+    });
+    return typeof total === 'number' && Number.isFinite(total) ? total : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatabase> {
   if (!isSupabaseConfigured()) return current;
 
@@ -137,7 +202,7 @@ export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatab
   const [pillarRows, topicRows, postRows, mediaRows, viewRows, settingsRows, messageRows, newsletterRows] = await Promise.all([
     fetchRows('pillars', 'select=id,slug,name_en,name_bn,description,sort_order,is_active&order=sort_order.asc', token),
     fetchRows('topics', 'select=id,pillar_id,slug,name_en,name_bn,description,is_active&order=slug.asc', token),
-    fetchRows('posts', 'select=id,slug,title,summary,body_html,pillar_id,topic_id,cover_image_id,cover_alt,cover_caption,audio_url,audio_title,audio_description,audio_duration_seconds,audio_file_size_bytes,audio_mime_type,author_name,status,is_featured,featured_order,word_count,reading_minutes,published_at,updated_at,created_at&order=published_at.desc.nullslast', token),
+    fetchPostRows(token),
     fetchRows('media', 'select=id,storage_path,public_url,alt_text,width,height,mime_type,file_size_bytes,created_at&order=created_at.desc', token),
     fetchRows('post_views', 'select=post_id,view_day,view_count', token),
     fetchRows('site_settings', 'select=setting_key,setting_value&setting_key=eq.general&limit=1', token),

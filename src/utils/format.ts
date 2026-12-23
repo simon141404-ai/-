@@ -7,6 +7,18 @@ export function toBnDigits(value: number | string): string {
   return String(value).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
 }
 
+/**
+ * Compact view label: exact below a thousand, one decimal above it
+ * (5400 -> "5.4K views", 125 -> "125 views", 0 -> "0 views").
+ */
+export function formatViewCount(views: number): string {
+  const total = Number.isFinite(views) && views > 0 ? Math.round(views) : 0;
+  if (total < 1000) return `${total} ${total === 1 ? 'view' : 'views'}`;
+  const scaled = total / 1000;
+  const compact = scaled >= 10 ? Math.round(scaled).toString() : scaled.toFixed(1).replace(/\.0$/, '');
+  return `${compact}K views`;
+}
+
 /** Normalize Unicode to NFC so Bangla search matches reliably */
 export function normalizeBn(text: string): string {
   return (text || '').normalize('NFC').toLowerCase().trim();
