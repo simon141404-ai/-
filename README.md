@@ -7,9 +7,11 @@
 - ১২টি pillar এবং ১৪০টি topic taxonomy
 - লেখক directory ও প্রতিটি লেখকের পৃথক article archive
 - Curated collections/reading series এবং per-writer archives
-- Persistent newsletter subscription list with admin-only visibility
+- One slim newsletter card above the footer, persisted for admin-only visibility
 - Search, topic filters, article pages, table of contents and reading progress
-- Save-for-later bookmarks, reading lists and reader preferences
+- Splash loader: the mark draws itself (arcs trim on, page settles, sound bars breathe), then lifts away
+- Thin top progress bar: route transitions and article scroll depth
+- Save-for-later bookmarks, reading lists and a reader settings drawer (12 themes, 4 fonts, text size, line spacing)
 - Article audio metadata, listen library and RSS feed
 - Dynamic XML sitemap containing published article URLs
 - About, contact, editorial policy, privacy and terms pages
@@ -66,6 +68,9 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) and [OWNER_ACCOUNT_SETUP.md](./OWNER_ACCOUN
 - `src/utils/` — formatting, SEO metadata and RSS helpers
 - `supabase/` — SQL migrations and seed scripts
 - `public/` — static assets and robots policy
+- `public/porishor-mark.svg` — icon mark (horizon arc, open book page, sound bars)
+- `public/porishor-logo.svg` — full lockup with the name and tagline
+- `src/components/logo.ts` — inline mark used by the header and footer, themed with `currentColor`
 
 ## Deployment
 

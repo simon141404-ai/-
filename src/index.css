@@ -1198,7 +1198,7 @@ svg {
 .porishor-brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   color: var(--text-primary);
   line-height: 1;
 }
@@ -1220,7 +1220,12 @@ html.dark .porishor-brand .porishor-mark { color: #e6efe8; }
   letter-spacing: 0;
 }
 .porishor-brand-header .porishor-mark { width: 36px; height: 36px; flex-basis: 36px; }
-.porishor-brand-header .porishor-brand-name { font-size: 23px; }
+.porishor-brand-header .porishor-brand-name {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
 .porishor-brand-mobile .porishor-mark { width: 32px; height: 32px; flex-basis: 32px; }
 .porishor-brand-mobile .porishor-brand-name { font-size: 21px; }
 .porishor-brand-footer .porishor-mark { width: 42px; height: 42px; flex-basis: 42px; }

@@ -474,57 +474,6 @@ export function renderHomePage(): string {
         </div>
       </section>
 
-      <!-- 6. Reader Retention: Newsletter Subscription & RSS Feed -->
-      <section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6" aria-label="নিউজলেটার ও RSS ফিড">
-        <div class="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] p-6 sm:p-10">
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-            <div class="md:col-span-6">
-              <div class="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-text)] mb-2">
-                ${icons.mail('w-4 h-4')}
-                <span>নতুন লেখা সরাসরি আপনার ইনবক্সে</span>
-              </div>
-              <h2 class="font-editorial text-2xl sm:text-3xl font-bold text-[var(--text-primary)] leading-snug mb-2">
-                ইমেইলে নতুন লেখা পান
-              </h2>
-              <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
-                কোনো বিজ্ঞাপন বা অপ্রয়োজনীয় বার্তা নয়—নতুন দীর্ঘ প্রবন্ধ বা পাঠ-তালিকা প্রকাশিত হলে সংক্ষেপে জানানো হবে। চাইলে RSS ফিডের মাধ্যমেও অনুসরণ করতে পারেন।
-              </p>
-            </div>
-            <div class="md:col-span-6 space-y-3">
-              <form id="home-newsletter-form" class="flex flex-col sm:flex-row gap-2.5" novalidate>
-                <label class="flex-1">
-                  <span class="sr-only">আপনার ইমেইল ঠিকানা</span>
-                  <input
-                    type="email"
-                    id="home-newsletter-email"
-                    required
-                    placeholder="আপনার ইমেইল ঠিকানা লিখুন..."
-                    class="w-full h-11 px-4 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]"
-                  />
-                </label>
-                <button
-                  type="submit"
-                  class="h-11 px-5 rounded-xl bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer shrink-0"
-                >
-                  সাবস্ক্রাইব করুন
-                </button>
-              </form>
-              <div id="home-newsletter-status" class="hidden text-xs font-medium"></div>
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--text-muted)]">
-                <span>ইমেইল ঠিকানা নিরাপদে সাবস্ক্রিপশন তালিকায় জমা হয়।</span>
-                <button
-                  type="button"
-                  data-rss-download
-                  class="inline-flex items-center gap-1.5 text-[var(--accent-text)] font-medium hover:underline cursor-pointer"
-                >
-                  ${icons.rss('w-3.5 h-3.5')}
-                  <span>Articles RSS ফিড ডাউনলোড</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   `;
 }
@@ -543,41 +492,6 @@ export function bindHomePageEvents(): void {
   const loadMoreWrap = document.getElementById('home-load-more-wrap');
   const loadMoreBtn = document.getElementById('home-load-more');
   const filterForm = document.getElementById('home-filter-form');
-
-  const newsletterForm = document.getElementById('home-newsletter-form') as HTMLFormElement | null;
-  const newsletterEmail = document.getElementById('home-newsletter-email') as HTMLInputElement | null;
-  const newsletterStatus = document.getElementById('home-newsletter-status');
-  newsletterForm?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const value = (newsletterEmail?.value || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      if (newsletterStatus) {
-        newsletterStatus.className = 'text-xs font-medium text-[var(--status-error)]';
-        newsletterStatus.textContent = 'সঠিক ইমেইল ঠিকানা লিখুন।';
-      }
-      newsletterEmail?.focus();
-      return;
-    }
-    const button = newsletterForm.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (button) { button.disabled = true; button.textContent = 'যোগ করা হচ্ছে…'; }
-    try {
-      const result = await subscribeToNewsletter(value, 'homepage');
-      if (newsletterStatus) {
-        newsletterStatus.className = 'text-xs font-medium text-[var(--status-success)]';
-        newsletterStatus.textContent = result.alreadySubscribed
-          ? 'এই ইমেইলটি আগে থেকেই তালিকায় আছে।'
-          : 'ধন্যবাদ! নতুন লেখা প্রকাশিত হলে আপনাকে জানানো হবে।';
-      }
-      newsletterForm.reset();
-    } catch (error) {
-      if (newsletterStatus) {
-        newsletterStatus.className = 'text-xs font-medium text-[var(--status-error)]';
-        newsletterStatus.textContent = error instanceof Error ? error.message : 'সাবস্ক্রিপশন যোগ করা যায়নি। আবার চেষ্টা করুন।';
-      }
-    } finally {
-      if (button) { button.disabled = false; button.textContent = 'সাবস্ক্রাইব করুন'; }
-    }
-  });
 
   if (!grid || !searchInput || !pillarSelect) return;
 
