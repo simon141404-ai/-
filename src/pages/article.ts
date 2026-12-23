@@ -84,11 +84,6 @@ export function renderArticlePage(slug: string): string {
   const showUpdated = post.updatedAt && post.updatedAt.slice(0, 10) !== post.publishedAt.slice(0, 10);
 
   return `
-    <!-- Thin Reading Progress Track directly below sticky header -->
-    <div id="reading-progress-track" class="no-print fixed top-16 left-0 right-0 h-[3px] z-30 bg-[var(--border-hairline)]">
-      <div id="reading-progress-bar" class="h-full bg-[var(--accent)] origin-left" style="transform: scaleX(0); width: 100%;"></div>
-    </div>
-
     <div class="page-enter bg-[var(--bg-reading)] border-b border-[var(--border-hairline)]">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
         <!-- Breadcrumb -->
@@ -400,7 +395,6 @@ export function bindArticlePageEvents(slug: string): void {
   const post = getPostBySlug(slug, false);
   if (!post) return;
 
-  const progressBar = document.getElementById('reading-progress-bar');
   const audioStatus = document.getElementById('article-audio-status');
   const articleAudioText = () => (document.querySelector('#article-body-container .article-prose')?.textContent || post.summary).replace(/\s+/g, ' ').trim();
   document.getElementById('article-audio-play')?.addEventListener('click', () => { try { startAudioReading(articleAudioText(), () => { if (audioStatus) audioStatus.textContent = 'শোনা সম্পন্ন হয়েছে।'; }); if (audioStatus) audioStatus.textContent = 'প্রবন্ধটি পড়ে শোনানো হচ্ছে…'; } catch (error) { if (audioStatus) audioStatus.textContent = error instanceof Error ? error.message : 'অডিও চালু করা যায়নি।'; } });
@@ -451,7 +445,7 @@ export function bindArticlePageEvents(slug: string): void {
   let ticking = false;
   const updateProgress = () => {
     ticking = false;
-    if (!bodyEl || !progressBar) return;
+    if (!bodyEl) return;
     const rect = bodyEl.getBoundingClientRect();
     const totalScrollable = Math.max(1, bodyEl.offsetHeight - window.innerHeight * 0.55);
     const passed = Math.max(0, -rect.top + window.innerHeight * 0.15);
@@ -460,7 +454,6 @@ export function bindArticlePageEvents(slug: string): void {
     const totalMins = Math.max(1, post.readingMinutes);
     const rem = ratio >= 0.98 ? 0 : Math.ceil(totalMins * (1 - ratio));
 
-    progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
     if (railFill) railFill.style.width = `${pctNum}%`;
     if (railPct) railPct.textContent = `${toBnDigits(pctNum)}%`;
     if (mobileFill) mobileFill.style.width = `${pctNum}%`;

@@ -108,20 +108,35 @@ function progressDone(): void {
   else finish();
 }
 
-function updateReadingProgress(): void {
+const paintReadingProgress = (): void => {
   if (!progressEl) return;
   const body = document.getElementById('article-body-container');
   if (!body) return;
   const rect = body.getBoundingClientRect();
-  const scrollable = rect.height - window.innerHeight;
-  const ratio = scrollable > 0 ? -rect.top / scrollable : 0;
+  const viewport = window.innerHeight;
+  const scrollable = rect.height - viewport;
+  // Articles shorter than the viewport have no scroll range of their own, so fall
+  // back to how far the piece has travelled from bottom-aligned to top-aligned.
+  const ratio = scrollable > 0
+    ? -rect.top / scrollable
+    : (viewport - rect.top) / Math.max(1, rect.height);
   window.clearInterval(progressTrickle);
   window.clearTimeout(progressHide);
   progressEl.classList.add('is-reading');
   paintProgress(ratio, ratio > 0.001);
+};
+
+let readingFrame = 0;
+function updateReadingProgress(): void {
+  if (readingFrame) return;
+  readingFrame = window.requestAnimationFrame(() => {
+    readingFrame = 0;
+    paintReadingProgress();
+  });
 }
 
 window.addEventListener('scroll', updateReadingProgress, { passive: true });
+window.addEventListener('resize', updateReadingProgress, { passive: true });
 
 function navigate(url: string, replace = false): void {
   if (replace) {
