@@ -151,5 +151,5 @@ export function stopAudioReading(): void {
 }
 
 export function setAudioReadingRate(value: number): void {
-  rate = Math.min(1.8, Math.max(0.65, Number.isFinite(value) ? value : 1));
+  rate = Math.min(2, Math.max(0.65, Number.isFinite(value) ? value : 1));
 }

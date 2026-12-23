@@ -30,6 +30,31 @@ export function formatDhakaDate(isoString: string, includeTime = false): string 
   }
 }
 
+/** Compact international view-count label (e.g. 211K, 1.2M). */
+export function formatCompactCount(value: number): string {
+  const safeValue = Number.isFinite(value) ? Math.max(0, value) : 0;
+  return new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(safeValue);
+}
+
+/** Article publication date in the English editorial format used by publication metadata. */
+export function formatEnglishDhakaDate(isoString: string): string {
+  try {
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return isoString;
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Dhaka',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(date);
+  } catch {
+    return isoString;
+  }
+}
+
 /** Current YYYY-MM-DD key in Asia/Dhaka timezone */
 export function getDhakaDayKey(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {

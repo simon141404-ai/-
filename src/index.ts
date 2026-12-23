@@ -127,8 +127,8 @@ function renderRoute(): void {
     const slug = decodeURIComponent(pathname.slice(basePath.length));
     contentHtml = renderListDetailPage(slug);
   } else if (pathname === '/listen') {
-    contentHtml = renderListenPage();
-    afterMount = () => bindListenPageEvents();
+    contentHtml = renderListenPage(params);
+    afterMount = () => bindListenPageEvents(params);
   } else if (pathname === '/writers') {
     contentHtml = renderWritersPage();
   } else if (pathname.startsWith('/writer/')) {

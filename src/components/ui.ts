@@ -1,6 +1,6 @@
 import type { Post } from '../types';
 import { getPillarById, getTopicById, isBookmarked } from '../services/dataStore';
-import { escapeHtml, formatDhakaDate, toBnDigits } from '../utils/format';
+import { escapeHtml, formatDhakaDate, formatCompactCount, toBnDigits } from '../utils/format';
 import { icons } from './icons';
 
 /** Quiet unboxed metadata line using typographic separators (no pills) */
@@ -15,7 +15,7 @@ export function renderPostMeta(post: Post, includeViews = false): string {
   ].filter(Boolean);
 
   if (includeViews) {
-    parts.push(`<span class="tabular-nums">${toBnDigits(post.totalViews)} বার পঠিত</span>`);
+    parts.push(`<span class="tabular-nums">${formatCompactCount(post.totalViews)} views</span>`);
   }
 
   return `<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)]">${parts.join(
