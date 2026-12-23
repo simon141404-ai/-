@@ -83,6 +83,7 @@ ${items}
   return new Response(feed, {
     headers: {
       'content-type': 'application/rss+xml; charset=utf-8',
+      'content-disposition': 'attachment; filename="porishor-audio-rss.xml"',
       'cache-control': 'public, s-maxage=300, stale-while-revalidate=600',
     },
   });
