@@ -13,14 +13,6 @@
     <link rel="apple-touch-icon" href="/favicon.svg" />
     <link rel="mask-icon" href="/porishor-mark.svg" color="#216e57" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <script>
-      // Hide the splash before first paint on repeat visits so it never flashes.
-      try {
-        if (sessionStorage.getItem('porishor:splash') === 'seen') {
-          document.documentElement.classList.add('splash-seen');
-        }
-      } catch (e) {}
-    </script>
     <meta name="theme-color" content="#183d32" />
     <meta property="og:title" content="পরিসর" />
     <meta
