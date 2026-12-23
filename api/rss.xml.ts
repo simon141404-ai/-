@@ -1,5 +1,5 @@
-export async function GET(): Promise<Response> {
-  const origin = 'https://porishor.vercel.app';
+export async function GET(req: Request): Promise<Response> {
+  const origin = new URL(req.url).origin;
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const apiKey =
     process.env.SUPABASE_ANON_KEY ||
