@@ -14,8 +14,7 @@ import { getReaderPrefs, saveReaderPrefs } from '../services/readerPrefs';
 import { trackActiveReaders } from '../services/presenceTracker';
 import { startAudioReading, pauseAudioReading, resumeAudioReading, stopAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice } from '../services/audioReader';
 import { renderArticleCard, renderEmptyState, resolveCoverImageUrl, showToast } from '../components/ui';
-import { renderAuthorBlock, renderReadSavePills } from '../components/ui';
-import { renderOtherCategoriesCard } from '../components/categories';
+import { renderAuthorBlock } from '../components/ui';
 import { icons } from '../components/icons';
 import {
   escapeHtml,
@@ -117,33 +116,34 @@ export function renderArticlePage(slug: string): string {
           <div class="pt-5 pb-5 border-t border-b border-[var(--border-hairline)]">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               ${renderAuthorBlock(post, { showViews: true, showUpdated: Boolean(showUpdated) })}
-              <div class="no-print flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  id="article-copy-link"
-                  aria-label="লিংক কপি"
-                  title="লিংক কপি"
-                  class="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
-                >
-                  ${icons.link('w-4 h-4')}
-                </button>
+              <div class="no-print flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   id="article-share-btn"
-                  aria-label="শেয়ার"
-                  title="শেয়ার"
-                  class="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                  class="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-4 py-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)] cursor-pointer"
                 >
-                  ${icons.share('w-4 h-4')}
+                  ${icons.share('w-3.5 h-3.5')}
+                  <span>শেয়ার</span>
                 </button>
                 <button
                   type="button"
                   id="article-print-btn"
-                  aria-label="প্রিন্ট বা PDF"
-                  title="প্রিন্ট / PDF"
-                  class="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                  class="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-4 py-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)] cursor-pointer"
                 >
-                  ${icons.printer('w-4 h-4')}
+                  ${icons.printer('w-3.5 h-3.5')}
+                  <span>প্রিন্ট</span>
+                </button>
+                <button
+                  type="button"
+                  data-bookmark-toggle="${escapeHtml(post.id)}"
+                  class="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+                    saved
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-reading)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]'
+                  }"
+                >
+                  ${saved ? icons.bookmarkFill('w-3.5 h-3.5') : icons.bookmark('w-3.5 h-3.5')}
+                  <span>${saved ? 'সংরক্ষিত' : 'সংরক্ষণ'}</span>
                 </button>
               </div>
             </div>
@@ -161,7 +161,6 @@ export function renderArticlePage(slug: string): string {
               </span>
             </div>
 
-            <div class="mt-5">${renderReadSavePills(post, '#article-body-container', 'পড়া শুরু করুন')}</div>
           </div>
         </header>
 
@@ -183,7 +182,7 @@ export function renderArticlePage(slug: string): string {
 
         <!-- Two-Column Asymmetric Reading Canvas (Body + Sticky Margin Rail) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <article id="article-body-container" class="lg:col-span-8">
+          <article id="article-body-container" class="order-2 lg:order-2 lg:col-span-9">
             <div class="article-prose" lang="bn">
               ${bodyWithIds}
             </div>
@@ -215,99 +214,35 @@ export function renderArticlePage(slug: string): string {
             </div>
           </article>
 
-          <!-- Sticky Margin Rail: Live Progress Card + Circular Liquid Glass Actions + Font Controls + Table of Contents -->
-          <aside class="no-print lg:col-span-4 lg:sticky lg:top-24 space-y-5">
-            <!-- Scroll-based Reading Progress & Live Readers Card -->
-            <div class="p-5 rounded-2xl liquid-reader-badge space-y-4">
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="inline-flex items-center gap-2 font-medium text-[var(--text-primary)]">
-                  <span class="pulse-dot" aria-hidden="true"></span>
-                  <span data-live-readers-text>১ জন এখন এটি পড়ছেন</span>
-                </span>
-                <span id="rail-progress-pct" class="font-mono text-[11px] tabular-nums text-[var(--accent-text)] font-semibold">০%</span>
-              </div>
-
-              <div class="space-y-2">
-                <div class="h-1.5 w-full rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
-                  <div
-                    id="rail-progress-fill"
-                    class="h-full rounded-full bg-[var(--accent)] transition-[width] duration-150 ease-out"
-                    style="width: 0%;"
-                  ></div>
-                </div>
-                <p id="rail-time-left" class="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+          <!-- Left sticky rail: progress, contents and four round actions, no boxes -->
+          <aside class="no-print order-1 lg:order-1 lg:col-span-3 lg:sticky lg:top-24 space-y-6">
+            <div>
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span id="rail-time-left" class="font-medium tabular-nums text-[var(--text-secondary)]">
                   আর ${toBnDigits(post.readingMinutes)} মিনিট বাকি
-                </p>
+                </span>
+                <span id="rail-progress-pct" class="font-mono tabular-nums font-semibold text-[var(--accent-text)]">০%</span>
               </div>
-
-              <!-- 4 Sticky Circular Liquid Glass Action Buttons (Share, Print, Bookmark, Aa) -->
-              <div class="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  data-rail-share
-                  aria-label="প্রবন্ধ শেয়ার করুন"
-                  title="শেয়ার"
-                  class="liquid-fab"
-                >
-                  ${icons.share('w-4 h-4')}
-                </button>
-                <button
-                  type="button"
-                  data-rail-print
-                  aria-label="প্রিন্ট বা PDF সংরক্ষণ"
-                  title="প্রিন্ট / PDF"
-                  class="liquid-fab"
-                >
-                  ${icons.printer('w-4 h-4')}
-                </button>
-                <button
-                  type="button"
-                  data-bookmark-toggle="${escapeHtml(post.id)}"
-                  aria-label="${saved ? 'সংরক্ষণ থেকে সরান' : 'পরে পড়ার জন্য সংরক্ষণ করুন'}"
-                  title="${saved ? 'সংরক্ষিত' : 'সংরক্ষণ'}"
-                  class="liquid-fab ${saved ? 'text-[var(--accent-text)] border-[var(--accent)]' : ''}"
-                >
-                  ${saved ? icons.bookmarkFill('w-4 h-4 text-[var(--accent-text)]') : icons.bookmark('w-4 h-4')}
-                </button>
-                <button
-                  type="button"
-                  data-rail-open-aa
-                  aria-label="পড়ার ফন্ট ও থিম সেটিংস"
-                  title="পড়ার সেটিংস (Aa)"
-                  class="liquid-fab font-editorial font-bold text-sm"
-                >
-                  Aa
-                </button>
+              <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
+                <div id="rail-progress-fill" class="h-full rounded-full bg-[var(--accent)] transition-[width] duration-150 ease-out" style="width: 0%;"></div>
               </div>
-            </div>
-
-            <div class="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/55">
-              <h2 class="text-xs font-semibold text-[var(--text-muted)] mb-3">পড়ার সুবিধা</h2>
-              <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border-hairline)]">
-                <span class="text-xs text-[var(--text-secondary)]">অক্ষরের আকার</span>
-                <div class="inline-flex items-center gap-1">
-                  <button type="button" id="font-dec" aria-label="অক্ষর ছোট করুন" class="px-2.5 py-1 rounded border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">অ-</button>
-                  <span id="font-size-val" class="text-xs tabular-nums w-10 text-center text-[var(--text-muted)]">${toBnDigits(fontSizePct)}%</span>
-                  <button type="button" id="font-inc" aria-label="অক্ষর বড় করুন" class="px-2.5 py-1 rounded border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">অ+</button>
-                </div>
-              </div>
-              <button type="button" data-theme-toggle class="w-full flex items-center justify-between text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">
-                <span>থিম পরিবর্তন করুন</span>
-                <span class="font-medium text-[var(--text-primary)]">হালকা / ডার্ক</span>
-              </button>
+              <p class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span data-live-readers-text>১ জন এখন এটি পড়ছেন</span>
+              </p>
             </div>
 
             ${
               toc.length > 0
                 ? `
-              <nav aria-label="সূচিপত্র" class="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/55">
-                <h2 class="text-xs font-semibold text-[var(--text-muted)] mb-3">এই প্রবন্ধের সূচিপত্র</h2>
-                <ul class="space-y-2 text-sm">
+              <nav aria-label="সূচিপত্র">
+                <h2 class="mb-2 text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">সূচিপত্র</h2>
+                <ul class="space-y-2 border-l border-[var(--border-hairline)] pl-3 text-[13px]">
                   ${toc
                     .map(
                       (item) => `
-                    <li class="${item.level === 3 ? 'pl-4' : ''}">
-                      <a href="#${escapeHtml(item.id)}" data-toc-link class="text-[var(--text-secondary)] hover:text-[var(--accent-text)] leading-snug block transition-colors">
+                    <li class="${item.level === 3 ? 'pl-3' : ''}">
+                      <a href="#${escapeHtml(item.id)}" data-toc-link class="block leading-snug text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]">
                         ${escapeHtml(item.text)}
                       </a>
                     </li>`,
@@ -318,7 +253,26 @@ export function renderArticlePage(slug: string): string {
                 : ''
             }
 
-            ${renderOtherCategoriesCard({ currentPillarId: post.pillarId, limit: 6 })}
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" data-rail-share aria-label="প্রবন্ধ শেয়ার করুন" title="শেয়ার" class="liquid-fab">
+                ${icons.share('w-4 h-4')}
+              </button>
+              <button type="button" data-rail-print aria-label="প্রিন্ট বা PDF সংরক্ষণ" title="প্রিন্ট / PDF" class="liquid-fab">
+                ${icons.printer('w-4 h-4')}
+              </button>
+              <button
+                type="button"
+                data-bookmark-toggle="${escapeHtml(post.id)}"
+                aria-label="${saved ? 'সংরক্ষণ থেকে সরান' : 'পরে পড়ার জন্য সংরক্ষণ করুন'}"
+                title="${saved ? 'সংরক্ষিত' : 'সংরক্ষণ'}"
+                class="liquid-fab ${saved ? 'text-[var(--accent-text)] border-[var(--accent)]' : ''}"
+              >
+                ${saved ? icons.bookmarkFill('w-4 h-4 text-[var(--accent-text)]') : icons.bookmark('w-4 h-4')}
+              </button>
+              <button type="button" data-rail-open-aa aria-label="পড়ার ফন্ট ও থিম সেটিংস" title="পড়ার সেটিংস (Aa)" class="liquid-fab font-editorial text-sm font-bold">
+                Aa
+              </button>
+            </div>
           </aside>
         </div>
       </div>
