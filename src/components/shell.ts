@@ -102,7 +102,7 @@ export function renderHeader(currentPath: string): string {
   const worldStats = getWorldStats();
 
   return `
-    <header class="sticky top-0 z-40 liquid-navbar">
+    <header class="fixed top-0 inset-x-0 z-40 w-full liquid-navbar">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8 relative">
         <!-- Zone 1: Single-line Brand Wordmark -->
         <a href="/" data-link class="whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
