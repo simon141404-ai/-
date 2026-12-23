@@ -462,6 +462,26 @@ html.dark .nav-search-pill {
   }
 }
 
+/* The pill is the only frame: kill the browser's inner focus ring on the field. */
+.nav-search-pill input,
+.nav-search-pill input:focus,
+.nav-search-pill input:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  appearance: none;
+}
+.nav-search-pill:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* `hidden` must win over the utility set on the trigger (display:flex was overriding it). */
+#nav-search-toggle.hidden,
+#nav-search-toggle[hidden] {
+  display: none !important;
+}
+
 .nav-search-pill-enter {
   transform-origin: right center;
   animation: navSearchPillIn 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -772,8 +792,9 @@ html.dark .subtle-scroll::-webkit-scrollbar-thumb:hover {
   max-width: 68ch;
 }
 
-.article-prose h2 {
-  font-family: var(--font-serif);
+.article-prose h2,
+.article-prose h3 {
+  font-family: var(--reader-font, var(--font-serif));
   font-size: 1.5em;
   font-weight: 700;
   line-height: 1.38;
