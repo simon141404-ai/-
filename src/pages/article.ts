@@ -15,6 +15,7 @@ import { trackActiveReaders } from '../services/presenceTracker';
 import { startAudioReading, pauseAudioReading, resumeAudioReading, stopAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice } from '../services/audioReader';
 import { renderArticleCard, renderEmptyState, resolveCoverImageUrl, showToast } from '../components/ui';
 import { renderAuthorBlock, renderReadSavePills } from '../components/ui';
+import { renderOtherCategoriesCard } from '../components/categories';
 import { icons } from '../components/icons';
 import {
   escapeHtml,
@@ -316,6 +317,8 @@ export function renderArticlePage(slug: string): string {
               </nav>`
                 : ''
             }
+
+            ${renderOtherCategoriesCard({ currentPillarId: post.pillarId, limit: 6 })}
           </aside>
         </div>
       </div>
