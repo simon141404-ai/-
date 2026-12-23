@@ -12,7 +12,7 @@ import {
 } from '../services/dataStore';
 import { getReaderPrefs, saveReaderPrefs } from '../services/readerPrefs';
 import { trackActiveReaders } from '../services/presenceTracker';
-import { startAudioReading, pauseAudioReading, resumeAudioReading, stopAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice } from '../services/audioReader';
+import { AUDIO_CHARS_PER_SECOND, startAudioReading, stopAudioReading, pauseAudioReading, resumeAudioReading, isAudioReadingPaused, isAudioReadingPlaying, onAudioReadingProgress, seekAudioReading, skipAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice } from '../services/audioReader';
 import { renderArticleCard, renderEmptyState, resolveCoverImageUrl, showToast } from '../components/ui';
 import { renderAuthorBlock } from '../components/ui';
 import { icons } from '../components/icons';
@@ -173,7 +173,134 @@ export function renderArticlePage(slug: string): string {
           ${post.coverCaption ? `<figcaption class="mt-2.5 text-xs text-[var(--text-muted)]">${escapeHtml(post.coverCaption)}</figcaption>` : ''}
         </figure>
 
-<section class="max-w-4xl mb-8 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5" aria-label="অডিওতে শুনুন"><div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-[var(--text-primary)]">প্রবন্ধটি শুনুন</div><p class="text-xs text-[var(--text-muted)] mt-1">বাংলা টেক্সট-টু-স্পিচ · ভয়েস ডিভাইসভেদে আলাদা হতে পারে</p></div><a href="/listen" data-link class="text-xs font-medium text-[var(--accent-text)] hover:underline">অডিও পাঠাগার →</a></div><div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" id="article-audio-play" class="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold">▶ শুনুন</button><button type="button" id="article-audio-pause" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">বিরতি</button><button type="button" id="article-audio-resume" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">চালু</button><button type="button" id="article-audio-stop" class="px-3 py-2 rounded-full border border-[var(--border-hairline)] text-xs">বন্ধ</button><label class="text-xs text-[var(--text-muted)]">ভয়েস <select id="article-audio-voice" class="ml-1 max-w-[190px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"><option value="">স্বয়ংক্রিয় বাংলা ভয়েস</option></select></label><label class="text-xs text-[var(--text-muted)] ml-auto">গতি <select id="article-audio-rate" class="ml-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"><option value="0.8">০.৮×</option><option value="1" selected>১×</option><option value="1.15">১.১৫×</option><option value="1.3">১.৩×</option><option value="1.5">১.৫×</option></select></label></div><p id="article-audio-status" class="mt-2 text-[11px] text-[var(--text-muted)]" aria-live="polite">শোনার জন্য Play চাপুন।</p></section>
+<!-- Podcast-style vertical audio card -->
+        <section
+          id="article-audio-card"
+          class="no-print mb-8 w-full max-w-[360px] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 shadow-[0_16px_40px_-28px_rgba(15,23,42,0.45)]"
+          aria-label="প্রবন্ধটি শুনুন"
+        >
+          <div class="flex items-start gap-3">
+            <img
+              src="${escapeHtml(resolveCoverImageUrl(post))}"
+              alt=""
+              referrerpolicy="no-referrer"
+              class="h-11 w-11 shrink-0 rounded-xl object-cover border border-[var(--border-hairline)]"
+              onerror="this.style.display='none';"
+            />
+            <div class="min-w-0">
+              <div class="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[var(--accent-text)]">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span id="article-audio-badge">শোনার জন্য প্রস্তুত</span>
+              </div>
+              <h2 class="mt-0.5 text-[12.5px] font-semibold leading-snug text-[var(--text-primary)] line-clamp-2">
+                ${escapeHtml(post.title)}
+              </h2>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <input
+              type="range"
+              min="0"
+              max="1000"
+              step="1"
+              value="0"
+              id="article-audio-seek"
+              aria-label="অডিও অগ্রগতি"
+              class="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border-strong)] accent-[var(--accent)]"
+            />
+            <div class="mt-1.5 flex items-center justify-between text-[10.5px] tabular-nums text-[var(--text-muted)]">
+              <span id="article-audio-elapsed">০:০০</span>
+              <span id="article-audio-duration">০:০০</span>
+            </div>
+          </div>
+
+          <div class="mt-3 flex items-center justify-center gap-6">
+            <button
+              type="button"
+              id="article-audio-back15"
+              aria-label="১৫ সেকেন্ড পেছনে"
+              title="১৫ সেকেন্ড পেছনে"
+              class="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              ${icons.rotateBack('w-4 h-4')}<span>১৫</span>
+            </button>
+            <button
+              type="button"
+              id="article-audio-play"
+              aria-label="শোনা শুরু করুন"
+              class="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-[0_8px_20px_-8px_rgba(27,94,58,0.7)] transition-transform hover:scale-[1.04] cursor-pointer"
+            >
+              ${icons.play('w-6 h-6')}
+            </button>
+            <button
+              type="button"
+              id="article-audio-forward15"
+              aria-label="১৫ সেকেন্ড সামনে"
+              title="১৫ সেকেন্ড সামনে"
+              class="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <span>১৫</span>${icons.rotateForward('w-4 h-4')}
+            </button>
+          </div>
+
+          <div class="mt-4">
+            <div class="mb-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">গতি</div>
+            <div class="grid grid-cols-4 gap-1 rounded-xl border border-[var(--border-hairline)] bg-black/[0.03] p-1 dark:bg-white/[0.04]">
+              ${[1, 1.25, 1.5, 2]
+                .map(
+                  (r) => `
+                <button
+                  type="button"
+                  data-audio-rate="${r}"
+                  aria-pressed="${r === 1 ? 'true' : 'false'}"
+                  class="rounded-[9px] py-1.5 text-[11px] transition-colors cursor-pointer ${
+                    r === 1
+                      ? 'bg-[var(--bg-canvas)] font-semibold text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--accent)]'
+                      : 'text-[var(--text-secondary)] hover:bg-black/[0.04] dark:hover:bg-white/10'
+                  }"
+                >
+                  ${r === 1 ? '১x' : r === 2 ? '২x' : toBnDigits(r) + 'x'}
+                </button>`,
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="mt-3">
+            <div class="mb-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">স্লিপ টাইমার</div>
+            <div class="grid grid-cols-3 gap-1">
+              ${[
+                { id: '15', label: '১৫ মিনিট' },
+                { id: '30', label: '৩০ মিনিট' },
+                { id: 'end', label: 'প্রবন্ধ শেষে' },
+              ]
+                .map(
+                  (opt) => `
+                <button
+                  type="button"
+                  data-audio-sleep="${opt.id}"
+                  aria-pressed="false"
+                  class="rounded-lg border border-[var(--border-hairline)] px-1 py-1.5 text-[10.5px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  ${opt.label}
+                </button>`,
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <label class="mt-3 flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-muted)]">
+            <span>ভয়েস</span>
+            <select id="article-audio-voice" class="max-w-[190px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1.5 text-[10.5px] text-[var(--text-secondary)]">
+              <option value="">স্বয়ংক্রিয় বাংলা ভয়েস</option>
+            </select>
+          </label>
+
+          <p id="article-audio-status" class="mt-2 text-[10.5px] leading-relaxed text-[var(--text-muted)]" aria-live="polite">
+            শোনার জন্য Play চাপুন।
+          </p>
+        </section>
 
         <!-- Two-Column Asymmetric Reading Canvas (Body + Sticky Margin Rail) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
@@ -396,18 +523,131 @@ export function bindArticlePageEvents(slug: string): void {
   if (!post) return;
 
   const audioStatus = document.getElementById('article-audio-status');
+  const audioBadge = document.getElementById('article-audio-badge');
+  const audioPlayBtn = document.getElementById('article-audio-play') as HTMLButtonElement | null;
+  const audioSeek = document.getElementById('article-audio-seek') as HTMLInputElement | null;
+  const audioElapsed = document.getElementById('article-audio-elapsed');
+  const audioDuration = document.getElementById('article-audio-duration');
   const articleAudioText = () => (document.querySelector('#article-body-container .article-prose')?.textContent || post.summary).replace(/\s+/g, ' ').trim();
-  document.getElementById('article-audio-play')?.addEventListener('click', () => { try { startAudioReading(articleAudioText(), () => { if (audioStatus) audioStatus.textContent = 'শোনা সম্পন্ন হয়েছে।'; }); if (audioStatus) audioStatus.textContent = 'প্রবন্ধটি পড়ে শোনানো হচ্ছে…'; } catch (error) { if (audioStatus) audioStatus.textContent = error instanceof Error ? error.message : 'অডিও চালু করা যায়নি।'; } });
-  document.getElementById('article-audio-pause')?.addEventListener('click', () => { pauseAudioReading(); if (audioStatus) audioStatus.textContent = 'অডিও বিরতিতে আছে।'; });
-  document.getElementById('article-audio-resume')?.addEventListener('click', () => resumeAudioReading());
-  document.getElementById('article-audio-stop')?.addEventListener('click', () => { stopAudioReading(); if (audioStatus) audioStatus.textContent = 'অডিও বন্ধ করা হয়েছে।'; });
-  document.getElementById('article-audio-rate')?.addEventListener('change', (event) => setAudioReadingRate(Number((event.target as HTMLSelectElement).value)));
+  const clock = (totalSeconds: number) => {
+    const safe = Math.max(0, Math.round(totalSeconds));
+    return `${toBnDigits(Math.floor(safe / 60))}:${toBnDigits(String(safe % 60).padStart(2, '0'))}`;
+  };
+  const setAudioUi = (playing: boolean, paused: boolean, finished = false) => {
+    if (audioBadge) {
+      audioBadge.textContent = finished ? 'শোনা শেষ' : playing ? (paused ? 'বিরতিতে আছে' : 'চলছে…') : 'শোনার জন্য প্রস্তুত';
+    }
+    if (audioPlayBtn) {
+      audioPlayBtn.innerHTML = playing && !paused ? icons.pause('w-6 h-6') : icons.play('w-6 h-6');
+      audioPlayBtn.setAttribute('aria-label', playing && !paused ? 'বিরতি দিন' : 'শোনা শুরু করুন');
+    }
+  };
+  onAudioReadingProgress((state) => {
+    if (audioSeek && document.activeElement !== audioSeek) audioSeek.value = String(Math.round(state.ratio * 1000));
+    if (audioElapsed) audioElapsed.textContent = clock(state.elapsedSec);
+    if (audioDuration) audioDuration.textContent = clock(state.durationSec);
+    setAudioUi(state.playing, state.paused, state.finished);
+    if (state.finished) clearSleepTimer();
+  });
+
+  if (audioDuration) audioDuration.textContent = clock(articleAudioText().length / AUDIO_CHARS_PER_SECOND);
+
+  let sleepTimer: number | undefined;
+  const clearSleepTimer = () => {
+    if (sleepTimer) window.clearTimeout(sleepTimer);
+    sleepTimer = undefined;
+    document.querySelectorAll<HTMLButtonElement>('[data-audio-sleep]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', 'false');
+      btn.classList.remove('border-[var(--accent)]', 'bg-[var(--accent-soft)]', 'font-semibold', 'text-[var(--accent-text)]');
+    });
+  };
+  const highlightSpeed = (value: number) => {
+    document.querySelectorAll<HTMLButtonElement>('[data-audio-rate]').forEach((btn) => {
+      const active = Number(btn.dataset.audioRate) === value;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.classList.toggle('bg-[var(--bg-canvas)]', active);
+      btn.classList.toggle('font-semibold', active);
+      btn.classList.toggle('shadow-sm', active);
+      btn.classList.toggle('ring-1', active);
+      btn.classList.toggle('ring-[var(--accent)]', active);
+      btn.classList.toggle('text-[var(--text-primary)]', active);
+      btn.classList.toggle('text-[var(--text-secondary)]', !active);
+    });
+  };
+
+  audioPlayBtn?.addEventListener('click', () => {
+    if (isAudioReadingPlaying()) {
+      if (isAudioReadingPaused()) {
+        resumeAudioReading();
+        if (audioStatus) audioStatus.textContent = 'আবার চালু হয়েছে।';
+        setAudioUi(true, false);
+      } else {
+        pauseAudioReading();
+        if (audioStatus) audioStatus.textContent = 'বিরতিতে আছে।';
+        setAudioUi(true, true);
+      }
+      return;
+    }
+    try {
+      startAudioReading(articleAudioText(), () => {
+        if (audioStatus) audioStatus.textContent = 'শোনা সম্পন্ন হয়েছে।';
+        clearSleepTimer();
+      });
+      if (audioStatus) audioStatus.textContent = 'প্রবন্ধটি পড়ে শোনানো হচ্ছে…';
+      setAudioUi(true, false);
+    } catch (error) {
+      if (audioStatus) audioStatus.textContent = error instanceof Error ? error.message : 'অডিও চালু করা যায়নি।';
+    }
+  });
+
+  document.getElementById('article-audio-back15')?.addEventListener('click', () => {
+    skipAudioReading(-15);
+    if (audioStatus) audioStatus.textContent = '১৫ সেকেন্ড পেছনে গেছে।';
+  });
+  document.getElementById('article-audio-forward15')?.addEventListener('click', () => {
+    skipAudioReading(15);
+    if (audioStatus) audioStatus.textContent = '১৫ সেকেন্ড সামনে গেছে।';
+  });
+  audioSeek?.addEventListener('input', () => {
+    seekAudioReading(Number(audioSeek.value) / 1000);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-audio-rate]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const value = Number(btn.dataset.audioRate);
+      setAudioReadingRate(value);
+      highlightSpeed(value);
+      if (audioStatus) audioStatus.textContent = `গতি ${btn.textContent?.trim()} করা হয়েছে।`;
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-audio-sleep]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.audioSleep || '';
+      clearSleepTimer();
+      if (mode === 'end') {
+        if (audioStatus) audioStatus.textContent = 'প্রবন্ধ শেষ হলেই থেমে যাবে।';
+        return;
+      }
+      const minutes = Number(mode);
+      btn.setAttribute('aria-pressed', 'true');
+      btn.classList.add('border-[var(--accent)]', 'bg-[var(--accent-soft)]', 'font-semibold', 'text-[var(--accent-text)]');
+      sleepTimer = window.setTimeout(() => {
+        pauseAudioReading();
+        setAudioUi(true, true);
+        if (audioStatus) audioStatus.textContent = `স্লিপ টাইমার: ${toBnDigits(minutes)} মিনিট শেষ, পড়া বিরতিতে আছে।`;
+        clearSleepTimer();
+      }, minutes * 60 * 1000);
+      if (audioStatus) audioStatus.textContent = `স্লিপ টাইমার ${toBnDigits(minutes)} মিনিটে সেট হয়েছে।`;
+    });
+  });
+
   const audioVoiceSelect = document.getElementById('article-audio-voice') as HTMLSelectElement | null;
   const populateAudioVoices = () => {
     if (!audioVoiceSelect) return;
     const selected = audioVoiceSelect.value;
     const voices = getAudioReadingVoices();
-    audioVoiceSelect.innerHTML = '<option value="">স্বয়ংক্রিয় বাংলা ভয়েস</option>' + voices.map((voice) =>
+    audioVoiceSelect.innerHTML = '<option value="">স্বয়ংক্রিয় বাংলা ভয়েস</option>' + voices.map((voice) =>
       '<option value="' + escapeHtml(voice.voiceURI) + '">' + escapeHtml(voice.name + ' (' + voice.lang + ')') + '</option>'
     ).join('');
     if (selected && voices.some((voice) => voice.voiceURI === selected)) audioVoiceSelect.value = selected;
@@ -416,8 +656,9 @@ export function bindArticlePageEvents(slug: string): void {
   if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = populateAudioVoices;
   audioVoiceSelect?.addEventListener('change', () => {
     setAudioReadingVoice(audioVoiceSelect.value);
-    if (audioStatus) audioStatus.textContent = 'ভয়েস পছন্দ সংরক্ষণ হয়েছে। নতুন করে চালালে প্রয়োগ হবে।';
+    if (audioStatus) audioStatus.textContent = 'ভয়েস পছন্দ সংরক্ষণ হয়েছে। নতুন করে চালালে প্রযোজ্য হবে।';
   });
+
   const remainingEl = document.getElementById('remaining-read-time');
   const endMarker = document.getElementById('article-end-marker');
   const bodyEl = document.getElementById('article-body-container');
