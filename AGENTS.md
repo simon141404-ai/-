@@ -33,6 +33,7 @@
 - Comments live in `public.post_comments` (migration `20261224000000_reader_comments_and_profile_prefs.sql`). Reads and writes go through `/api/comments*` with the service role, so RLS can keep the table closed to anonymous clients.
 - `COMMENTS_REQUIRE_APPROVAL=1` makes new comments `pending`; otherwise they publish immediately. `PATCH /api/comments` with `{ id, status }` is admin-only, and `GET /api/comments?mine=1` lists the reader's own rows.
 - Hobby plan allows 12 serverless functions per deployment, so comment and moderation handlers share `api/comments/index.ts`. Check the count before adding a route.
+- Reader accounts have two entry points: `POST /api/reader-auth` (email + password, confirmed server-side with the service role key, no mail needed) and the Supabase email one-time code. Password sign-up is the fallback that works while no mail provider is configured; the address is not email-verified, so revisit it once SMTP/Resend is on.
 - Vercel transpiles each `api/**` file on its own and runs it as ESM: relative imports need the `.js` specifier (`../_lib/email.js`) or they fail with `ERR_MODULE_NOT_FOUND`.
 - Until the migration runs, `GET /api/comments` answers `ready:false` and the article shows "মন্তব্য সিস্টেম এখনো চালু হয়নি" instead of an error.
 - The reader settings popover is a 360px card: light swatches in one row of 6, dark in one row of 7, green `#1B5E43` active ring, size 85–140%.

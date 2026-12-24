@@ -120,8 +120,9 @@ const OTP_ERROR_HINTS: Array<[RegExp, string]> = [
 ];
 
 export async function sendReaderEmailOtp(email: string): Promise<void> {
+  const redirectTo = encodeURIComponent(`${window.location.origin}/`);
   try {
-    await supabaseRequest('/auth/v1/otp', {
+    await supabaseRequest(`/auth/v1/otp?redirect_to=${redirectTo}`, {
       method: 'POST',
       body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: true }),
     });
@@ -151,6 +152,44 @@ export async function signInWithPassword(email: string, password: string): Promi
   const session = normalizeSession(response);
   saveSupabaseSession(session);
   return session;
+}
+
+async function readerPasswordRequest(
+  action: 'signin' | 'signup',
+  email: string,
+  password: string,
+  displayName?: string,
+): Promise<SupabaseSession> {
+  const response = await fetch('/api/reader-auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, email: email.trim().toLowerCase(), password, displayName }),
+  });
+  const data = (await response.json().catch(() => null)) as
+    | { ok?: boolean; message?: string; session?: SupabaseSession }
+    | null;
+  if (!response.ok || !data?.ok || !data.session) {
+    throw new Error(
+      data?.message || 'প্রবেশ করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+    );
+  }
+  const session = normalizeSession(data.session);
+  saveSupabaseSession(session);
+  return session;
+}
+
+/** Password sign-in for reader accounts (works without any mail provider). */
+export function signInReaderWithPassword(email: string, password: string): Promise<SupabaseSession> {
+  return readerPasswordRequest('signin', email, password);
+}
+
+/** Creates a reader account with a password; the address is confirmed server-side. */
+export function signUpReaderWithPassword(
+  email: string,
+  password: string,
+  displayName?: string,
+): Promise<SupabaseSession> {
+  return readerPasswordRequest('signup', email, password, displayName);
 }
 
 export async function refreshSupabaseSession(
