@@ -81,7 +81,7 @@ export async function loadMyComments(): Promise<ArticleComment[]> {
   const reader = getSignedInReader();
   const token = await accessToken();
   if (!reader || !token) return [];
-  const response = await fetch('/api/comments/mine', { headers: { Authorization: `Bearer ${token}` } });
+  const response = await fetch('/api/comments?mine=1', { headers: { Authorization: `Bearer ${token}` } });
   const payload = (await response.json().catch(() => ({}))) as { comments?: ArticleComment[] };
   return response.ok ? payload.comments || [] : [];
 }

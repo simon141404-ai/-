@@ -2,7 +2,9 @@
  * /api/comments — reader comments on an article.
  *
  * GET    ?postId=<uuid>          public list of visible comments
+ * GET    ?mine=1                 the signed-in reader's own comments
  * POST   { postId, body }        signed-in reader creates a comment
+ * PATCH  { id, status }          admin approves or rejects one
  * DELETE ?id=<uuid>              the author (or an admin) removes one
  *
  * Reads and writes run with the service role so the table can stay closed to
@@ -73,11 +75,49 @@ async function readViewer(
   }
 }
 
+async function listMine(config: ServiceConfig, req: Request): Promise<Response> {
+  const viewer = await readViewer(config, req.headers.get('authorization'));
+  if (!viewer) return json({ ok: false, code: 'sign-in-required' }, 401);
+  try {
+    const response = await fetch(
+      `${config.url}/rest/v1/post_comments?user_id=eq.${viewer.id}&select=id,post_id,body,status,created_at,posts(slug,title)&order=created_at.desc&limit=100`,
+      { headers: headers(config), signal: AbortSignal.timeout(8_000) },
+    );
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 200);
+      if (detail.includes('42P01') || detail.includes('PGRST205')) return json({ ok: true, ready: false, comments: [] });
+      return json({ ok: false, code: 'list-failed' }, 502);
+    }
+    const rows = (await response.json()) as Array<
+      CommentRow & { posts?: { slug?: string; title?: string } | null }
+    >;
+    return json({
+      ok: true,
+      ready: true,
+      comments: rows.map((row) => ({
+        id: row.id,
+        postId: row.post_id,
+        body: row.body,
+        status: row.status,
+        createdAt: row.created_at,
+        postSlug: row.posts?.slug || '',
+        postTitle: row.posts?.title || '',
+      })),
+    });
+  } catch (error) {
+    console.error(`[comments] mine threw: ${error instanceof Error ? error.message : error}`);
+    return json({ ok: false, code: 'list-failed' }, 502);
+  }
+}
+
 export async function GET(req: Request): Promise<Response> {
   const config = serviceConfig();
   if (!config) return json({ ok: false, code: 'server-not-configured' }, 503);
 
-  const postId = new URL(req.url).searchParams.get('postId') || '';
+  const params = new URL(req.url).searchParams;
+  if (params.get('mine') === '1') return listMine(config, req);
+
+  const postId = params.get('postId') || '';
   if (!UUID_RE.test(postId)) return json({ ok: false, code: 'invalid-post-id' }, 400);
 
   try {
@@ -171,6 +211,40 @@ export async function POST(req: Request): Promise<Response> {
   } catch (error) {
     console.error(`[comments] insert threw: ${error instanceof Error ? error.message : error}`);
     return json({ ok: false, code: 'insert-failed' }, 502);
+  }
+}
+
+export async function PATCH(req: Request): Promise<Response> {
+  const config = serviceConfig();
+  if (!config) return json({ ok: false, code: 'server-not-configured' }, 503);
+  if (!(await isAdminRequest(config, req.headers.get('authorization')))) {
+    return json({ ok: false, code: 'forbidden' }, 403);
+  }
+
+  let payload: { id?: unknown; status?: unknown };
+  try {
+    payload = (await req.json()) as typeof payload;
+  } catch {
+    return json({ ok: false, code: 'invalid-body' }, 400);
+  }
+  const id = typeof payload.id === 'string' ? payload.id : '';
+  const status = typeof payload.status === 'string' ? payload.status : '';
+  if (!UUID_RE.test(id) || !['approved', 'rejected', 'pending'].includes(status)) {
+    return json({ ok: false, code: 'invalid-request' }, 400);
+  }
+
+  try {
+    const response = await fetch(`${config.url}/rest/v1/post_comments?id=eq.${id}`, {
+      method: 'PATCH',
+      headers: headers(config),
+      body: JSON.stringify({ status }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return json({ ok: false, code: 'update-failed' }, 502);
+    return json({ ok: true, id, status });
+  } catch (error) {
+    console.error(`[comments] moderate threw: ${error instanceof Error ? error.message : error}`);
+    return json({ ok: false, code: 'update-failed' }, 502);
   }
 }
 
