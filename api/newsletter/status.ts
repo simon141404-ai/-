@@ -6,8 +6,8 @@
  * answers. No addresses and no counts are exposed.
  */
 
-import { activeProvider, missingEmailVariables } from '../../server/email';
-import { serviceConfig } from '../../server/supabaseAdmin';
+import { activeProvider, missingEmailVariables } from '../_lib/email.js';
+import { serviceConfig } from '../_lib/supabaseAdmin.js';
 
 export async function GET(): Promise<Response> {
   const provider = activeProvider();

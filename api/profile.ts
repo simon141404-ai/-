@@ -8,7 +8,7 @@
  * that a reader can only touch their own profile.
  */
 
-import { findSubscriber, serviceConfig, type ServiceConfig } from '../server/supabaseAdmin';
+import { findSubscriber, serviceConfig, type ServiceConfig } from './_lib/supabaseAdmin.js';
 
 interface ProfileRow {
   user_id: string;

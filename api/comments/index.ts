@@ -9,7 +9,7 @@
  * anonymous clients; the caller's Supabase session decides who they are.
  */
 
-import { isAdminRequest, serviceConfig, type ServiceConfig } from '../../server/supabaseAdmin';
+import { isAdminRequest, serviceConfig, type ServiceConfig } from '../_lib/supabaseAdmin.js';
 
 interface CommentRow {
   id: string;

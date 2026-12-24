@@ -1,6 +1,6 @@
 /** GET /api/comments/mine — the signed-in reader's own comments, newest first. */
 
-import { serviceConfig, type ServiceConfig } from '../../server/supabaseAdmin';
+import { serviceConfig, type ServiceConfig } from '../_lib/supabaseAdmin.js';
 
 function headers(config: ServiceConfig): HeadersInit {
   return { apikey: config.key, Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' };

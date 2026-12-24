@@ -6,8 +6,8 @@
  * probe links with a POST (some corporate mail scanners do).
  */
 
-import { decodeEmail, siteOrigin, unsubscribePage, verifyUnsubscribeToken } from '../../server/newsletter';
-import { deactivateSubscriber, serviceConfig } from '../../server/supabaseAdmin';
+import { decodeEmail, siteOrigin, unsubscribePage, verifyUnsubscribeToken } from '../_lib/newsletter.js';
+import { deactivateSubscriber, serviceConfig } from '../_lib/supabaseAdmin.js';
 
 function html(body: string, status = 200): Response {
   return new Response(body, {

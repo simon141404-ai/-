@@ -9,9 +9,9 @@
  * Body: { "postId": "<uuid>" } or { "latest": 3 } or { "dryRun": true }.
  */
 
-import { sendEmail } from '../../server/email';
-import { digestEmail, siteOrigin, unsubscribeUrl, type DigestArticle } from '../../server/newsletter';
-import { isAdminRequest, listActiveSubscribers, serviceConfig } from '../../server/supabaseAdmin';
+import { sendEmail } from '../_lib/email.js';
+import { digestEmail, siteOrigin, unsubscribeUrl, type DigestArticle } from '../_lib/newsletter.js';
+import { isAdminRequest, listActiveSubscribers, serviceConfig } from '../_lib/supabaseAdmin.js';
 
 interface PostRow {
   id: string;

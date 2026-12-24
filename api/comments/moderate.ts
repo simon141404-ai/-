@@ -5,7 +5,7 @@
  * PATCH { id, status }                     approve or reject
  */
 
-import { isAdminRequest, serviceConfig, type ServiceConfig } from '../../server/supabaseAdmin';
+import { isAdminRequest, serviceConfig, type ServiceConfig } from '../_lib/supabaseAdmin.js';
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
