@@ -88,7 +88,7 @@ export function renderContactPage(): string {
           </div>
           <div>
             <label for="cf-email" class="block text-sm font-medium text-[var(--text-primary)] mb-1.5">ইমেইল ঠিকানা</label>
-            <input id="cf-email" name="email" type="email" required placeholder="you@example.com" class="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
+            <input id="cf-email" name="email" type="email" required placeholder="apnar@email.com" class="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
           </div>
         </div>
 

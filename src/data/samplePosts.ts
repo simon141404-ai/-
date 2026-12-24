@@ -9,7 +9,7 @@ export const INITIAL_SETTINGS: SiteSettings = {
   heroSubtitle:
     'শিক্ষা, সমাজ, বিজ্ঞান, প্রকৃতি, অর্থনীতি ও সংস্কৃতিসহ ১২টি স্তম্ভ এবং ১৪০টি বিষয়ে সাজানো নির্ভরযোগ্য একটি বাংলা জ্ঞানভান্ডার।',
   heroCtaText: 'প্রবন্ধ পড়ুন',
-  contactEmail: 'editorial@porishor.example',
+  contactEmail: 'contact@opekkha.com',
   footerNote: 'পরিসর — নিরপেক্ষ, বিজ্ঞাপনমুক্ত ও পাঠকবান্ধব বাংলা জ্ঞান প্ল্যাটফর্ম।',
   editorialDisclaimer:
     'স্বাস্থ্য, আইন, অর্থনীতি ও কর-সংক্রান্ত প্রবন্ধগুলো সাধারণ সচেতনতার উদ্দেশ্যে প্রকাশিত। চূড়ান্ত সিদ্ধান্তের আগে সংশ্লিষ্ট বিষয়ে নিবন্ধিত পেশাদারের পরামর্শ গ্রহণ করুন।',
@@ -136,7 +136,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: 1,
     publishedAt: '2026-12-19T06:00:00Z',
     updatedAt: '2026-12-20T09:30:00Z',
-    totalViews: 1842,
+    totalViews: 0,
   },
   {
     id: 'post-002',
@@ -173,7 +173,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: 2,
     publishedAt: '2026-12-18T05:30:00Z',
     updatedAt: '2026-12-18T05:30:00Z',
-    totalViews: 1520,
+    totalViews: 0,
   },
   {
     id: 'post-003',
@@ -209,7 +209,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: 3,
     publishedAt: '2026-12-17T10:00:00Z',
     updatedAt: '2026-12-17T10:00:00Z',
-    totalViews: 1390,
+    totalViews: 0,
   },
   {
     id: 'post-004',
@@ -246,7 +246,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: 4,
     publishedAt: '2026-12-16T07:15:00Z',
     updatedAt: '2026-12-16T07:15:00Z',
-    totalViews: 1276,
+    totalViews: 0,
   },
   {
     id: 'post-005',
@@ -280,7 +280,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: null,
     publishedAt: '2026-12-15T11:00:00Z',
     updatedAt: '2026-12-15T11:00:00Z',
-    totalViews: 1140,
+    totalViews: 0,
   },
   {
     id: 'post-006',
@@ -308,7 +308,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: null,
     publishedAt: '2026-12-14T09:00:00Z',
     updatedAt: '2026-12-14T09:00:00Z',
-    totalViews: 980,
+    totalViews: 0,
   },
   {
     id: 'post-007',
@@ -339,7 +339,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: null,
     publishedAt: '2026-12-13T08:00:00Z',
     updatedAt: '2026-12-13T08:00:00Z',
-    totalViews: 874,
+    totalViews: 0,
   },
   {
     id: 'post-008',
@@ -366,7 +366,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: null,
     publishedAt: '2026-12-12T06:45:00Z',
     updatedAt: '2026-12-12T06:45:00Z',
-    totalViews: 642,
+    totalViews: 0,
   },
   {
     id: 'post-009',
@@ -395,7 +395,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: null,
     publishedAt: '2026-12-11T10:30:00Z',
     updatedAt: '2026-12-11T10:30:00Z',
-    totalViews: 1095,
+    totalViews: 0,
   },
   {
     id: 'post-010',
@@ -424,7 +424,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: null,
     publishedAt: '2026-12-10T04:15:00Z',
     updatedAt: '2026-12-10T04:15:00Z',
-    totalViews: 755,
+    totalViews: 0,
   },
   {
     id: 'post-011',
@@ -454,7 +454,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: null,
     publishedAt: '2026-12-09T12:00:00Z',
     updatedAt: '2026-12-09T12:00:00Z',
-    totalViews: 590,
+    totalViews: 0,
   },
   {
     id: 'post-012',
@@ -483,7 +483,7 @@ const RAW_POSTS: RawPostSeed[] = [
     featuredOrder: null,
     publishedAt: '2026-12-08T08:00:00Z',
     updatedAt: '2026-12-08T08:00:00Z',
-    totalViews: 468,
+    totalViews: 0,
   },
   {
     id: 'post-013',

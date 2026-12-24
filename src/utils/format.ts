@@ -143,7 +143,7 @@ export function calculateReadingStats(html: string): { wordCount: number; readin
   const plain = stripHtml(html);
   const words = plain ? plain.split(/\s+/).filter(Boolean) : [];
   const wordCount = words.length;
-  const readingMinutes = Math.max(1, Math.ceil(wordCount / 190));
+  const readingMinutes = Math.max(1, Math.ceil(wordCount / 200));
   return { wordCount, readingMinutes };
 }
 

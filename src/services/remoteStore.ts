@@ -6,6 +6,7 @@ import {
   isSupabaseConfigured,
   supabaseRequest,
 } from './supabaseClient';
+import { calculateReadingStats } from '../utils/format';
 
 type Row = Record<string, any>;
 
@@ -97,6 +98,7 @@ function mapMedia(row: Row): MediaItem {
 
 function mapPost(row: Row, mediaById: Map<string, MediaItem>, viewsByPost: Map<string, number>): Post {
   const cover = row.cover_image_id ? mediaById.get(row.cover_image_id) : undefined;
+  const stats = calculateReadingStats(row.body_html || '');
   return {
     id: row.id,
     slug: row.slug,
@@ -118,8 +120,8 @@ function mapPost(row: Row, mediaById: Map<string, MediaItem>, viewsByPost: Map<s
     status: row.status === 'published' ? 'published' : 'draft',
     isFeatured: Boolean(row.is_featured),
     featuredOrder: row.featured_order === null ? null : Number(row.featured_order),
-    wordCount: Number(row.word_count || 0),
-    readingMinutes: Math.max(1, Number(row.reading_minutes || 1)),
+    wordCount: stats.wordCount || Number(row.word_count || 0),
+    readingMinutes: stats.readingMinutes || Math.max(1, Number(row.reading_minutes || 1)),
     publishedAt: row.published_at || row.created_at,
     updatedAt: row.updated_at || row.created_at,
     totalViews: Math.max(Number(row.views || 0), viewsByPost.get(row.id) || 0),
