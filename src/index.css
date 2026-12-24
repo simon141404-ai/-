@@ -2383,3 +2383,17 @@ html.dark .article-cover-credit {
     padding-bottom: 150px;
   }
 }
+
+/* The reader auth popover hangs off the far-right header button; below 480px it
+   would spill past the left edge, so pin it to the viewport instead. */
+@media (max-width: 480px) {
+  #nav-auth-popover {
+    position: fixed;
+    top: 4.5rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+  }
+}

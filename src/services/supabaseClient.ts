@@ -110,15 +110,94 @@ export async function supabaseRequest<T>(
   return data as T;
 }
 
-/** Send a real Supabase email OTP for a reader account. */
-const OTP_ERROR_HINTS: Array<[RegExp, string]> = [
-  [/email_address_not_authorized|email address not authorized/i, 'এই ঠিকানায় এখনো মেইল পাঠানোর অনুমতি নেই। সাইটের অ্যাডমিনকে SMTP সেটআপ করতে বলুন।'],
-  [/over_email_send_rate_limit|rate limit|too many/i, 'একটু আগেই কোড পাঠানো হয়েছে। ৬০ সেকেন্ড অপেক্ষা করে আবার চেষ্টা করুন।'],
-  [/signups? not allowed|signup is disabled/i, 'নতুন অ্যাকাউন্ট তৈরি এখন বন্ধ আছে। পরে আবার চেষ্টা করুন।'],
-  [/invalid.*email|email.*invalid/i, 'ইমেইল ঠিকানাটি সঠিক নয়।'],
-  [/failed to fetch|network/i, 'নেটওয়ার্ক সমস্যা — ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।'],
-];
+export type AuthErrorCode =
+  | 'invalid-email'
+  | 'weak-password'
+  | 'invalid-credentials'
+  | 'account-exists'
+  | 'rate-limit'
+  | 'invalid-otp'
+  | 'mail-unavailable'
+  | 'confirm-email'
+  | 'network'
+  | 'unknown';
 
+export class AuthError extends Error {
+  readonly code: AuthErrorCode;
+
+  constructor(code: AuthErrorCode, message: string) {
+    super(message);
+    this.name = 'AuthError';
+    this.code = code;
+  }
+}
+
+const NETWORK_MESSAGE = 'নেটওয়ার্ক সমস্যা — ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।';
+
+/** Maps raw GoTrue wording onto a Bangla message the reader can act on. */
+function toAuthError(raw: string, fallback: string): AuthError {
+  const text = raw || '';
+  if (/over_email_send_rate_limit|email rate limit|rate limit|too many/i.test(text)) {
+    return new AuthError('rate-limit', 'একটু আগেই কোড পাঠানো হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।');
+  }
+  if (/email_address_not_authorized|email address not authorized/i.test(text)) {
+    return new AuthError(
+      'mail-unavailable',
+      'এই ঠিকানায় এখনই মেইল পাঠানো যাচ্ছে না। পাসওয়ার্ড দিয়ে প্রবেশ করুন, অথবা অ্যাডমিনকে মেইল সার্ভার (SMTP) সেটআপ করতে বলুন।',
+    );
+  }
+  if (/email_address_invalid|invalid email|email.*invalid/i.test(text)) {
+    return new AuthError('invalid-email', 'ইমেইল ঠিকানাটি সঠিক নয় — অন্য ঠিকানা দিয়ে চেষ্টা করুন।');
+  }
+  if (/otp_expired|token has expired|invalid.*token|token.*invalid/i.test(text)) {
+    return new AuthError('invalid-otp', 'কোডটি ভুল বা মেয়াদোত্তীর্ণ। নতুন কোড নিয়ে আবার চেষ্টা করুন।');
+  }
+  if (/invalid login credentials|invalid_grant|invalid password/i.test(text)) {
+    return new AuthError('invalid-credentials', 'ইমেইল বা পাসওয়ার্ড ঠিক নয়।');
+  }
+  if (/user already registered|already registered|already exists/i.test(text)) {
+    return new AuthError('account-exists', 'এই ইমেইলে অ্যাকাউন্ট আছে — পাসওয়ার্ড দিয়ে প্রবেশ করুন।');
+  }
+  if (/email not confirmed/i.test(text)) {
+    return new AuthError('confirm-email', 'ইমেইলটি এখনো যাচাই হয়নি — মেইলে পাঠানো লিংকে ক্লিক করে আবার প্রবেশ করুন।');
+  }
+  if (/signups? not allowed|signup is disabled/i.test(text)) {
+    return new AuthError('unknown', 'নতুন অ্যাকাউন্ট তৈরি এখন বন্ধ আছে। পরে আবার চেষ্টা করুন।');
+  }
+  if (/failed to fetch|network|load failed|timeout/i.test(text)) {
+    return new AuthError('network', NETWORK_MESSAGE);
+  }
+  return new AuthError('unknown', fallback);
+}
+
+/** Best-effort reader_profiles row so comments and the profile page carry a name. */
+async function ensureReaderProfile(session: SupabaseSession): Promise<void> {
+  const meta = (session.user as { user_metadata?: Record<string, string> }).user_metadata || {};
+  const displayName = (meta.display_name || meta.full_name || meta.name || '').trim();
+  const payload: Record<string, string> = {
+    user_id: session.user.id,
+    email: session.user.email || '',
+  };
+  if (displayName) payload.display_name = displayName;
+  await supabaseRequest(
+    '/rest/v1/reader_profiles?on_conflict=user_id',
+    {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(payload),
+    },
+    session.access_token,
+  ).catch(() => undefined);
+}
+
+function acceptSession(response: SupabaseSession): SupabaseSession {
+  const session = normalizeSession(response);
+  saveSupabaseSession(session);
+  void ensureReaderProfile(session);
+  return session;
+}
+
+/** Sends a Supabase email OTP (6-digit code) for a reader account. */
 export async function sendReaderEmailOtp(email: string): Promise<void> {
   const redirectTo = encodeURIComponent(`${window.location.origin}/`);
   try {
@@ -127,31 +206,95 @@ export async function sendReaderEmailOtp(email: string): Promise<void> {
       body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: true }),
     });
   } catch (error) {
-    const raw = error instanceof Error ? error.message : String(error);
-    const hint = OTP_ERROR_HINTS.find(([pattern]) => pattern.test(raw));
-    throw new Error(hint ? hint[1] : `কোড পাঠানো যায়নি: ${raw}`);
+    throw toAuthError(
+      error instanceof Error ? error.message : String(error),
+      'কোড পাঠানো যায়নি। একটু পরে আবার চেষ্টা করুন।',
+    );
   }
 }
 
-/** Verify a Supabase email OTP and persist the authenticated reader session. */
+/** Verifies a Supabase email OTP and persists the authenticated reader session. */
 export async function verifyReaderEmailOtp(email: string, token: string): Promise<SupabaseSession> {
-  const response = await supabaseRequest<SupabaseSession>('/auth/v1/verify', {
-    method: 'POST',
-    body: JSON.stringify({ email: email.trim().toLowerCase(), token: token.replace(/\D/g, ''), type: 'email' }),
-  });
-  const session = normalizeSession(response);
-  saveSupabaseSession(session);
-  return session;
+  const code = token.replace(/\D/g, '');
+  if (code.length !== 6) throw new AuthError('invalid-otp', '৬ সংখ্যার কোডটি সম্পূর্ণ লিখুন।');
+  try {
+    const response = await supabaseRequest<SupabaseSession>('/auth/v1/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase(), token: code, type: 'email' }),
+    });
+    return acceptSession(response);
+  } catch (error) {
+    throw toAuthError(error instanceof Error ? error.message : String(error), 'কোড যাচাই করা যায়নি। আবার চেষ্টা করুন।');
+  }
 }
 
 export async function signInWithPassword(email: string, password: string): Promise<SupabaseSession> {
-  const response = await supabaseRequest<SupabaseSession>(
-    '/auth/v1/token?grant_type=password',
-    { method: 'POST', body: JSON.stringify({ email, password }) },
-  );
-  const session = normalizeSession(response);
-  saveSupabaseSession(session);
-  return session;
+  try {
+    const response = await supabaseRequest<SupabaseSession>(
+      '/auth/v1/token?grant_type=password',
+      { method: 'POST', body: JSON.stringify({ email, password }) },
+    );
+    return acceptSession(response);
+  } catch (error) {
+    throw toAuthError(error instanceof Error ? error.message : String(error), 'প্রবেশ করা যায়নি। আবার চেষ্টা করুন।');
+  }
+}
+
+type ReaderAuthReply = {
+  ok?: boolean;
+  code?: string;
+  message?: string;
+  session?: SupabaseSession;
+};
+
+const SERVER_ERROR_CODES: Record<string, AuthErrorCode> = {
+  'invalid-email': 'invalid-email',
+  'weak-password': 'weak-password',
+  'account-exists': 'account-exists',
+  'invalid-credentials': 'invalid-credentials',
+  'too-many-attempts': 'rate-limit',
+};
+
+/** Signs in against GoTrue directly, used when the /api/reader-auth route is absent. */
+async function directPasswordSignIn(email: string, password: string): Promise<SupabaseSession> {
+  return signInWithPassword(email.trim().toLowerCase(), password);
+}
+
+/**
+ * Creates the account straight from the browser. Supabase only returns a session
+ * here when email confirmation is off, so a confirmation mail is reported as such.
+ */
+async function directPasswordSignUp(
+  email: string,
+  password: string,
+  displayName?: string,
+): Promise<SupabaseSession> {
+  const { url, key } = getSupabaseConfig();
+  let response: Response;
+  try {
+    response = await fetch(`${url}/auth/v1/signup`, {
+      method: 'POST',
+      headers: { apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        password,
+        data: displayName ? { display_name: displayName, full_name: displayName } : undefined,
+      }),
+    });
+  } catch {
+    throw new AuthError('network', NETWORK_MESSAGE);
+  }
+  const data = (await response.json().catch(() => null)) as (SupabaseSession & { session?: unknown }) | null;
+  if (!response.ok) {
+    throw toAuthError(getErrorMessage(data), 'অ্যাকাউন্ট তৈরি করা যায়নি। একটু পরে আবার চেষ্টা করুন।');
+  }
+  if (!data?.access_token || !data?.refresh_token) {
+    throw new AuthError(
+      'confirm-email',
+      'অ্যাকাউন্ট তৈরি হয়েছে — ইমেইলে পাঠানো যাচাইয়ের লিংকে ক্লিক করে তারপর প্রবেশ করুন।',
+    );
+  }
+  return acceptSession(data);
 }
 
 async function readerPasswordRequest(
@@ -160,22 +303,35 @@ async function readerPasswordRequest(
   password: string,
   displayName?: string,
 ): Promise<SupabaseSession> {
-  const response = await fetch('/api/reader-auth', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, email: email.trim().toLowerCase(), password, displayName }),
-  });
-  const data = (await response.json().catch(() => null)) as
-    | { ok?: boolean; message?: string; session?: SupabaseSession }
-    | null;
-  if (!response.ok || !data?.ok || !data.session) {
-    throw new Error(
-      data?.message || 'প্রবেশ করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+  const normalizedEmail = email.trim().toLowerCase();
+  let reply: ReaderAuthReply | null = null;
+  let status = 0;
+  try {
+    const response = await fetch('/api/reader-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, email: normalizedEmail, password, displayName }),
+    });
+    status = response.status;
+    reply = (await response.json().catch(() => null)) as ReaderAuthReply | null;
+  } catch {
+    reply = null;
+  }
+
+  if (status >= 200 && status < 300 && reply?.ok && reply.session) {
+    return acceptSession(reply.session);
+  }
+  // A missing or unconfigured API route must not block the reader: talk to GoTrue instead.
+  const routeUnavailable = !reply || status === 404 || status === 405 || status === 503;
+  if (!routeUnavailable && reply) {
+    throw new AuthError(
+      SERVER_ERROR_CODES[reply.code || ''] || 'unknown',
+      reply.message || 'প্রবেশ করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
     );
   }
-  const session = normalizeSession(data.session);
-  saveSupabaseSession(session);
-  return session;
+  return action === 'signin'
+    ? directPasswordSignIn(normalizedEmail, password)
+    : directPasswordSignUp(normalizedEmail, password, displayName);
 }
 
 /** Password sign-in for reader accounts (works without any mail provider). */

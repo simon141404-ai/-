@@ -30,11 +30,16 @@ import {
 } from '../utils/format';
 
 let cleanupArticleListeners: (() => void) | null = null;
+let authChangeHandler: (() => void) | null = null;
 
 export function disposeArticleListeners(): void {
   if (cleanupArticleListeners) {
     cleanupArticleListeners();
     cleanupArticleListeners = null;
+  }
+  if (authChangeHandler) {
+    document.removeEventListener('porishor:auth-changed', authChangeHandler);
+    authChangeHandler = null;
   }
 }
 
@@ -1149,8 +1154,6 @@ function bindCommentSection(postId: string): void {
   const textarea = document.getElementById('comment-body') as HTMLTextAreaElement | null;
   const statusEl = document.getElementById('comment-status');
   const counter = document.querySelector<HTMLElement>('[data-comments-count]');
-  const reader = getSignedInReader();
-
   const paint = (comments: ArticleComment[], ready: boolean) => {
     if (!host) return;
     if (!ready) {
@@ -1162,7 +1165,7 @@ function bindCommentSection(postId: string): void {
     if (!comments.length) {
       host.innerHTML = `<p class="text-[12.5px] text-[var(--text-muted)]">এখনো কোনো মন্তব্য নেই — প্রথম মন্তব্যটি আপনিই করুন।</p>`;
     } else {
-      host.innerHTML = comments.map((comment) => renderCommentRow(comment, Boolean(reader))).join('');
+      host.innerHTML = comments.map((comment) => renderCommentRow(comment, Boolean(getSignedInReader()))).join('');
       host.querySelectorAll<HTMLElement>('[data-delete-comment]').forEach((button) => {
         button.addEventListener('click', async () => {
           const id = button.dataset.deleteComment;
@@ -1191,14 +1194,23 @@ function bindCommentSection(postId: string): void {
       if (host) host.innerHTML = `<p class="text-[12.5px] text-[var(--text-muted)]">মন্তব্য লোড করা যায়নি।</p>`;
     });
 
-  if (!reader) {
-    if (statusEl) statusEl.textContent = 'মন্তব্য লিখতে সাইন-ইন করুন।';
-    textarea?.setAttribute('placeholder', 'মন্তব্য লিখতে আগে সাইন-ইন করুন…');
-  }
+  const syncComposer = () => {
+    const signedIn = Boolean(getSignedInReader());
+    if (statusEl) {
+      statusEl.className = 'text-[11.5px] font-medium text-[var(--text-muted)]';
+      statusEl.textContent = signedIn ? '' : 'মন্তব্য লিখতে সাইন-ইন করুন।';
+    }
+    textarea?.setAttribute('placeholder', signedIn ? 'আপনার মতামত লিখুন…' : 'মন্তব্য লিখতে আগে সাইন-ইন করুন…');
+  };
+  syncComposer();
+  // The header popover signs readers in without a page reload, so follow it here.
+  if (authChangeHandler) document.removeEventListener('porishor:auth-changed', authChangeHandler);
+  authChangeHandler = syncComposer;
+  document.addEventListener('porishor:auth-changed', authChangeHandler);
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!reader) {
+    if (!getSignedInReader()) {
       if (statusEl) {
         statusEl.className = 'text-[11.5px] font-medium text-[var(--status-error)]';
         statusEl.textContent = 'মন্তব্য করতে আগে সাইন-ইন করুন।';

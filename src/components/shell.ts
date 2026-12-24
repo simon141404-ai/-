@@ -12,13 +12,13 @@ import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worl
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
 import { renderBrandMark } from './logo';
-import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
 import {
   sendReaderEmailOtp,
   signInReaderWithPassword,
   signOutSupabase,
   signUpReaderWithPassword,
   verifyReaderEmailOtp,
+  type SupabaseSession,
 } from '../services/supabaseClient';
 import { showToast } from './ui';
 import {
@@ -1365,63 +1365,198 @@ function renderReaderPopoverContent(): string {
 
 let authMode: 'otp' | 'password' = 'otp';
 let authPasswordSignup = false;
+let authNotice: { kind: 'success' | 'error' | 'info'; text: string; suggestPassword?: boolean } | null = null;
+let otpCooldownUntil = 0;
+let otpCooldownTimer: number | null = null;
 
-function renderAuthPasswordForm(errorMsg: string): string {
+const OTP_RESEND_SECONDS = 60;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function otpCooldownLeft(): number {
+  return Math.max(0, Math.ceil((otpCooldownUntil - Date.now()) / 1000));
+}
+
+function renderAuthNotice(): string {
+  if (!authNotice) return '';
+  const tone =
+    authNotice.kind === 'success'
+      ? 'border-[var(--status-success)]/25 bg-[var(--status-success-bg)] text-[var(--status-success)]'
+      : authNotice.kind === 'error'
+        ? 'border-[var(--status-error)]/25 bg-[var(--status-error-bg)] text-[var(--status-error)]'
+        : 'border-[var(--accent)]/20 bg-[var(--accent-soft)] text-[var(--accent-text)]';
+  const fallback = authNotice.suggestPassword && authMode !== 'password'
+    ? `<button type="button" data-auth-mode="password" class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold underline cursor-pointer">পাসওয়ার্ড দিয়ে প্রবেশ করুন →</button>`
+    : '';
   return `
-    <form id="nav-auth-password-form" class="space-y-3.5 text-xs">
-      <div class="pb-2.5 border-b border-[var(--border-hairline)]">
-        <div class="text-sm font-semibold text-[var(--text-primary)]">${authPasswordSignup ? 'নতুন অ্যাকাউন্ট খুলুন' : 'পাসওয়ার্ড দিয়ে প্রবেশ'}</div>
-        <p class="text-[11px] text-[var(--text-muted)] mt-0.5 leading-relaxed">
-          ${authPasswordSignup ? 'ইমেইল ও একটি পাসওয়ার্ড দিন — অ্যাকাউন্ট সাথে সাথে তৈরি হবে।' : 'আপনার ইমেইল ও পাসওয়ার্ড দিন — কোনো কোডের অপেক্ষা নেই।'}
-        </p>
-      </div>
+    <div role="status" aria-live="polite" class="rounded-xl border px-3 py-2 text-[11px] font-medium leading-relaxed ${tone}">
+      <p>${escapeHtml(authNotice.text)}</p>
+      ${fallback}
+    </div>`;
+}
+
+function renderAuthModeTabs(): string {
+  const tab = (mode: 'otp' | 'password', label: string) => `
+    <button
+      type="button"
+      role="tab"
+      aria-selected="${authMode === mode ? 'true' : 'false'}"
+      data-auth-mode="${mode}"
+      class="h-9 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+        authMode === mode
+          ? 'bg-[var(--accent)] text-[var(--bg-canvas)]'
+          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+      }"
+    >${label}</button>`;
+  return `
+    <div role="tablist" aria-label="প্রবেশের ধরন" class="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-black/[0.05] p-1 dark:bg-white/[0.07]">
+      ${tab('otp', 'ইমেইল কোড')}
+      ${tab('password', 'পাসওয়ার্ড')}
+    </div>`;
+}
+
+function renderAuthSectionHead(title: string, hint: string): string {
+  return `
+    <div class="pb-2.5 border-b border-[var(--border-hairline)]">
+      <div class="text-sm font-semibold text-[var(--text-primary)]">${title}</div>
+      <p class="text-[11px] text-[var(--text-muted)] mt-0.5 leading-relaxed">${hint}</p>
+    </div>`;
+}
+
+const AUTH_FIELD_CLASS =
+  'w-full h-10 px-3 rounded-xl border border-[var(--border-strong)] bg-white/75 dark:bg-white/[0.06] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]';
+const AUTH_LABEL_CLASS = 'block text-[11px] font-medium text-[var(--text-muted)] mb-1';
+const AUTH_PRIMARY_CLASS =
+  'w-full h-11 sm:h-9 rounded-xl bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed';
+const AUTH_LINK_CLASS = 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline cursor-pointer';
+
+function renderAuthOtpForm(): string {
+  return `
+    <form id="nav-auth-email-form" class="space-y-3.5 text-xs" novalidate>
+      ${renderAuthSectionHead('পাসওয়ার্ড ছাড়াই প্রবেশ', 'ইমেইল দিন — ৬ সংখ্যার এককালীন কোড পাঠানো হবে।')}
 
       <div>
-        <label for="nav-auth-password-email" class="block text-[11px] font-medium text-[var(--text-muted)] mb-1">আপনার ইমেইল</label>
+        <label for="nav-auth-email-input" class="${AUTH_LABEL_CLASS}">আপনার ইমেইল</label>
+        <input
+          type="email"
+          id="nav-auth-email-input"
+          name="email"
+          placeholder="reader@example.com"
+          autocomplete="email"
+          inputmode="email"
+          required
+          class="${AUTH_FIELD_CLASS}"
+        />
+      </div>
+
+      ${renderAuthNotice()}
+
+      <button type="submit" class="${AUTH_PRIMARY_CLASS}">কোড পাঠান</button>
+      <p class="text-[10px] leading-relaxed text-[var(--text-muted)]">
+        কোড না এলে উপরের “পাসওয়ার্ড” ট্যাব থেকে পাসওয়ার্ড দিয়ে প্রবেশ করুন বা নতুন অ্যাকাউন্ট খুলুন।
+      </p>
+    </form>`;
+}
+
+function renderAuthOtpVerifyForm(pending: { email: string }): string {
+  const left = otpCooldownLeft();
+  return `
+    <form id="nav-auth-otp-form" class="space-y-3.5 text-xs" novalidate>
+      ${renderAuthSectionHead('কোড যাচাই করুন', `${escapeHtml(pending.email)} — এই ঠিকানায় পাঠানো ৬ সংখ্যার কোডটি লিখুন। মেয়াদ ১০ মিনিট।`)}
+
+      <div>
+        <label for="nav-auth-otp-input" class="${AUTH_LABEL_CLASS}">৬ সংখ্যার কোড</label>
+        <input
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          id="nav-auth-otp-input"
+          placeholder="000000"
+          required
+          class="w-full h-11 px-3 rounded-xl border border-[var(--border-strong)] bg-white/75 dark:bg-white/[0.06] text-center font-mono text-lg tracking-[0.3em] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+        />
+      </div>
+
+      ${renderAuthNotice()}
+
+      <button type="submit" class="${AUTH_PRIMARY_CLASS}">যাচাই ও প্রবেশ করুন</button>
+      <div class="flex items-center justify-between gap-2 text-[11px]">
+        <button type="button" data-auth-change-email class="${AUTH_LINK_CLASS}">← ইমেইল পরিবর্তন</button>
+        <button
+          type="button"
+          data-auth-resend
+          ${left > 0 ? 'disabled' : ''}
+          class="text-[11px] font-medium ${
+            left > 0 ? 'text-[var(--text-muted)] opacity-60 cursor-not-allowed' : 'text-[var(--accent-text)] hover:underline cursor-pointer'
+          }"
+        >${left > 0 ? `আবার পাঠান (${toBnDigits(left)})` : 'নতুন কোড পাঠান'}</button>
+      </div>
+      <p class="text-[10px] leading-relaxed text-[var(--text-muted)]">
+        কোড না পেলে স্প্যাম ফোল্ডার দেখুন, অথবা “পাসওয়ার্ড” ট্যাব থেকে পাসওয়ার্ড দিয়ে প্রবেশ করুন।
+      </p>
+    </form>`;
+}
+
+function renderAuthPasswordForm(): string {
+  const signup = authPasswordSignup;
+  return `
+    <form id="nav-auth-password-form" class="space-y-3.5 text-xs" novalidate>
+      ${renderAuthSectionHead(
+        signup ? 'নতুন অ্যাকাউন্ট খুলুন' : 'পাসওয়ার্ড দিয়ে প্রবেশ',
+        signup
+          ? 'নাম, ইমেইল ও পাসওয়ার্ড দিন — অ্যাকাউন্ট সাথে সাথে তৈরি হবে।'
+          : 'ইমেইল ও পাসওয়ার্ড দিন — কোনো কোডের অপেক্ষা নেই।',
+      )}
+
+      ${
+        signup
+          ? `<div>
+        <label for="nav-auth-name" class="${AUTH_LABEL_CLASS}">আপনার নাম <span class="font-normal">(ঐচ্ছিক)</span></label>
+        <input type="text" id="nav-auth-name" name="name" maxlength="60" placeholder="পাঠকের নাম" autocomplete="name" class="${AUTH_FIELD_CLASS}" />
+      </div>`
+          : ''
+      }
+
+      <div>
+        <label for="nav-auth-password-email" class="${AUTH_LABEL_CLASS}">আপনার ইমেইল</label>
         <input
           type="email"
           id="nav-auth-password-email"
+          name="email"
           placeholder="reader@example.com"
           autocomplete="email"
+          inputmode="email"
           required
-          class="w-full h-10 px-3 rounded-xl border border-[var(--border-strong)] bg-white/75 dark:bg-white/[0.06] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]"
+          class="${AUTH_FIELD_CLASS}"
         />
       </div>
 
       <div>
-        <label for="nav-auth-password-input" class="block text-[11px] font-medium text-[var(--text-muted)] mb-1">পাসওয়ার্ড</label>
+        <label for="nav-auth-password-input" class="${AUTH_LABEL_CLASS}">পাসওয়ার্ড</label>
         <input
           type="password"
           id="nav-auth-password-input"
+          name="password"
           placeholder="অন্তত ৮ অক্ষর"
-          autocomplete="${authPasswordSignup ? 'new-password' : 'current-password'}"
+          autocomplete="${signup ? 'new-password' : 'current-password'}"
           minlength="8"
           required
-          class="w-full h-10 px-3 rounded-xl border border-[var(--border-strong)] bg-white/75 dark:bg-white/[0.06] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]"
+          class="${AUTH_FIELD_CLASS}"
         />
       </div>
 
-      ${errorMsg ? `<p class="text-[11px] text-[var(--status-error)] font-medium">${escapeHtml(errorMsg)}</p>` : ''}
+      ${renderAuthNotice()}
 
+      <button type="submit" class="${AUTH_PRIMARY_CLASS}">${signup ? 'অ্যাকাউন্ট খুলুন' : 'প্রবেশ করুন'}</button>
       <button
-        type="submit"
-        class="w-full h-9 rounded-xl bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-      >
-        ${authPasswordSignup ? 'অ্যাকাউন্ট খুলুন' : 'প্রবেশ করুন'}
-      </button>
-      <div class="flex items-center justify-between text-[11px]">
-        <button type="button" data-auth-mode="otp" class="text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline cursor-pointer">
-          ← ইমেইল কোড
-        </button>
-        <button type="button" data-auth-toggle-signup class="text-[var(--accent-text)] hover:underline cursor-pointer">
-          ${authPasswordSignup ? 'আগে থেকেই অ্যাকাউন্ট আছে?' : 'নতুন অ্যাকাউন্ট খুলুন'}
-        </button>
-      </div>
-    </form>
-  `;
+        type="button"
+        data-auth-toggle-signup
+        class="w-full h-11 sm:h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:border-[var(--accent)]/40 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+      >${signup ? 'আগে থেকেই অ্যাকাউন্ট আছে? প্রবেশ করুন' : 'নতুন অ্যাকাউন্ট খুলুন'}</button>
+    </form>`;
 }
 
-function renderAuthPopoverContent(errorMsg = ''): string {
+function renderAuthPopoverContent(): string {
   const reader = getSignedInReader();
   const bookmarkCount = getBookmarks().length;
 
@@ -1493,93 +1628,14 @@ function renderAuthPopoverContent(errorMsg = ''): string {
   }
 
   const pending = getPendingOtp();
-  if (pending) {
-    return `
-      <form id="nav-auth-otp-form" class="space-y-3.5 text-xs">
-        <div class="pb-2.5 border-b border-[var(--border-hairline)]">
-          <div class="text-sm font-semibold text-[var(--text-primary)]">কোড যাচাই করুন</div>
-          <p class="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">${escapeHtml(pending.email)}</p>
-        </div>
-
-        <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন। কোডের মেয়াদ ১০ মিনিট। ইমেইলে লগইন লিংক এলে সেটিতেও ক্লিক করতে পারেন।</p>
-
-        <div>
-          <label for="nav-auth-otp-input" class="block text-[11px] font-medium text-[var(--text-muted)] mb-1">৬ সংখ্যার কোড</label>
-          <input
-            type="text"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            maxlength="6"
-            id="nav-auth-otp-input"
-            placeholder="000000"
-            required
-            class="w-full h-10 px-3 rounded-xl border border-[var(--border-strong)] bg-white/75 dark:bg-white/[0.06] text-center font-mono text-base tracking-[0.25em] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
-          />
-        </div>
-
-        ${errorMsg ? `<p class="text-[11px] text-[var(--status-error)] font-medium">${escapeHtml(errorMsg)}</p>` : ''}
-
-        <button
-          type="submit"
-          class="w-full h-9 rounded-xl bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-        >
-          যাচাই ও প্রবেশ করুন
-        </button>
-        <div class="flex items-center justify-between text-[11px]">
-          <button type="button" data-auth-change-email class="text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline cursor-pointer">
-            ← ইমেইল পরিবর্তন
-          </button>
-          <button type="button" data-auth-resend class="text-[var(--accent-text)] hover:underline cursor-pointer">
-            নতুন কোড
-          </button>
-        </div>
-      </form>
-    `;
-  }
-
-  if (authMode === 'password') return renderAuthPasswordForm(errorMsg);
-
+  const body = pending && authMode === 'otp'
+    ? renderAuthOtpVerifyForm(pending)
+    : authMode === 'password'
+      ? renderAuthPasswordForm()
+      : renderAuthOtpForm();
   return `
-    <button type="button" data-google-signin class="w-full h-10 mb-3 rounded-xl border border-[var(--border-strong)] bg-white text-[#202124] text-xs font-semibold inline-flex items-center justify-center gap-2 hover:bg-gray-50 cursor-pointer"><span class="font-bold text-base">G</span> Google দিয়ে চালিয়ে যান</button>
-    <div class="text-center text-[10px] text-[var(--text-muted)] mb-3">অথবা ইমেইল দিয়ে প্রবেশ করুন</div>
-    <form id="nav-auth-email-form" class="space-y-3.5 text-xs">
-      <div class="pb-2.5 border-b border-[var(--border-hairline)]">
-        <div class="text-sm font-semibold text-[var(--text-primary)]">পাসওয়ার্ড ছাড়াই প্রবেশ</div>
-        <p class="text-[11px] text-[var(--text-muted)] mt-0.5 leading-relaxed">
-          ইমেইল দিন — ৬ সংখ্যার এককালীন কোড দিয়ে নিরাপদে সাইন-ইন করুন।
-        </p>
-      </div>
-
-      <div>
-        <label for="nav-auth-email-input" class="block text-[11px] font-medium text-[var(--text-muted)] mb-1">আপনার ইমেইল</label>
-        <input
-          type="email"
-          id="nav-auth-email-input"
-          placeholder="reader@example.com"
-          required
-          class="w-full h-10 px-3 rounded-xl border border-[var(--border-strong)] bg-white/75 dark:bg-white/[0.06] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--accent)]"
-        />
-      </div>
-
-      ${errorMsg ? `<p class="text-[11px] text-[var(--status-error)] font-medium">${escapeHtml(errorMsg)}</p>` : ''}
-
-      <button
-        type="submit"
-        class="w-full h-9 rounded-xl bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-      >
-        কোড পাঠান
-      </button>
-      <button
-        type="button"
-        data-auth-mode="password"
-        class="w-full h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:border-[var(--accent)]/40 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-      >
-        পাসওয়ার্ড দিয়ে প্রবেশ বা নতুন অ্যাকাউন্ট
-      </button>
-      <p class="pt-0.5 pb-1 text-[10px] leading-relaxed text-[var(--text-muted)]">
-        ইমেইল যাচাইয়ের পর নিরাপদে অ্যাকাউন্ট তৈরি হবে বা প্রবেশ সম্পন্ন হবে।
-      </p>
-    </form>
+    ${renderAuthModeTabs()}
+    ${body}
   `;
 }
 
@@ -2037,12 +2093,60 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   });
 
   // Passwordless Sign-in Popover events
-  const refreshAuthUi = (errorMsg = '') => {
+  const notifyAuthChanged = () => {
+    document.dispatchEvent(new CustomEvent('porishor:auth-changed'));
+  };
+
+  const refreshAuthUi = () => {
     if (authBtn) authBtn.innerHTML = renderAuthButtonInner();
     if (authPopover) {
-      authPopover.innerHTML = renderAuthPopoverContent(errorMsg);
+      authPopover.innerHTML = renderAuthPopoverContent();
       bindAuthPopoverEvents();
     }
+  };
+
+  const setAuthNotice = (kind: 'success' | 'error' | 'info', text: string) => {
+    authNotice = { kind, text };
+    refreshAuthUi();
+  };
+
+  const startOtpCooldown = () => {
+    otpCooldownUntil = Date.now() + OTP_RESEND_SECONDS * 1000;
+    if (otpCooldownTimer) window.clearInterval(otpCooldownTimer);
+    otpCooldownTimer = window.setInterval(() => {
+      const button = authPopover?.querySelector<HTMLButtonElement>('[data-auth-resend]');
+      const left = otpCooldownLeft();
+      if (!button || left <= 0) {
+        if (otpCooldownTimer) window.clearInterval(otpCooldownTimer);
+        otpCooldownTimer = null;
+        if (button) {
+          button.disabled = false;
+          button.textContent = 'নতুন কোড পাঠান';
+          button.className = 'text-[11px] font-medium text-[var(--accent-text)] hover:underline cursor-pointer';
+        }
+        return;
+      }
+      button.disabled = true;
+      button.textContent = `আবার পাঠান (${toBnDigits(left)})`;
+      button.className = 'text-[11px] font-medium text-[var(--text-muted)] opacity-60 cursor-not-allowed';
+    }, 1000);
+  };
+
+  /** One sign-in path for both methods: storage, header, toast and the page behind. */
+  const completeReaderSignIn = (session: SupabaseSession, fallbackEmail: string) => {
+    const meta = (session.user as { user_metadata?: Record<string, string> }).user_metadata || {};
+    const reader = saveSignedInReader(
+      session.user.email || fallbackEmail,
+      meta.display_name || meta.full_name || meta.name,
+    );
+    authMode = 'otp';
+    authPasswordSignup = false;
+    authNotice = { kind: 'success', text: `স্বাগতম, ${reader.name}! আপনি এখন সাইন-ইন করা আছেন।` };
+    clearPendingOtp();
+    refreshAuthUi();
+    showToast(`স্বাগতম, ${reader.name}!`, 'success');
+    notifyAuthChanged();
+    return reader;
   };
 
   const bindAuthPopoverEvents = () => {
@@ -2060,59 +2164,68 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       });
     });
 
-    const googleBtn = authPopover.querySelector<HTMLButtonElement>('[data-google-signin]');
-    googleBtn?.addEventListener('click', async () => {
-      googleBtn.disabled = true;
-      try {
-        await startGoogleReaderSignIn();
-      } catch (error) {
-        googleBtn.disabled = false;
-        showToast(error instanceof Error ? error.message : 'Google লগইন চালু করা যায়নি।', 'error');
-        // Never leave the visitor on a dead button: hand them the email path.
-        authPopover?.querySelector<HTMLInputElement>('#nav-auth-email-input')?.focus();
-      }
-    });
-
     const emailForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-email-form');
     emailForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (emailForm.dataset.busy === '1') return;
       const input = emailForm.querySelector<HTMLInputElement>('#nav-auth-email-input');
       const email = input?.value.trim().toLowerCase() || '';
       const submit = emailForm.querySelector<HTMLButtonElement>('button[type="submit"]');
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        refreshAuthUi('সঠিক ইমেইল ঠিকানা লিখুন।');
+      if (!EMAIL_PATTERN.test(email)) {
+        setAuthNotice('error', 'সঠিক ইমেইল ঠিকানা লিখুন — যেমন reader@example.com');
+        if (input) { input.value = email; input.focus(); }
         return;
       }
+      emailForm.dataset.busy = '1';
       if (submit) { submit.disabled = true; submit.textContent = 'কোড পাঠানো হচ্ছে…'; }
       try {
         await sendReaderEmailOtp(email);
         createPendingOtp(email);
+        authNotice = { kind: 'success', text: `${email} ঠিকানায় ৬ সংখ্যার কোড পাঠানো হয়েছে।` };
+        startOtpCooldown();
         refreshAuthUi();
-        showToast('আপনার ইমেইলে ৬ সংখ্যার কোড পাঠানো হয়েছে।', 'success');
-        window.setTimeout(() => authPopover?.querySelector<HTMLInputElement>('#nav-auth-otp-input')?.focus(), 40);
+        showToast('আপনার ইমেইলে ৬ সংখ্যার কোড পাঠানো হয়েছে।', 'success');
+        window.setTimeout(() => authPopover?.querySelector<HTMLInputElement>('#nav-auth-otp-input')?.focus(), 60);
       } catch (error) {
-        refreshAuthUi(error instanceof Error ? error.message : 'ইমেইলে কোড পাঠানো যায়নি।');
+        const code = (error as { code?: string }).code;
+        authNotice = {
+          kind: 'error',
+          text: error instanceof Error ? error.message : 'ইমেইলে কোড পাঠানো যায়নি।',
+          suggestPassword: code === 'mail-unavailable' || code === 'rate-limit',
+        };
+        refreshAuthUi();
+      } finally {
+        delete emailForm.dataset.busy;
       }
     });
 
     const otpForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-otp-form');
+    const otpInput = otpForm?.querySelector<HTMLInputElement>('#nav-auth-otp-input');
+    otpInput?.addEventListener('input', () => {
+      const digits = otpInput.value.replace(/\D/g, '').slice(0, 6);
+      if (digits !== otpInput.value) otpInput.value = digits;
+      if (digits.length === 6) otpForm?.requestSubmit();
+    });
+
     otpForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (otpForm.dataset.busy === '1') return;
       const pending = getPendingOtp();
-      const input = otpForm.querySelector<HTMLInputElement>('#nav-auth-otp-input');
       const submit = otpForm.querySelector<HTMLButtonElement>('button[type="submit"]');
-      const code = input?.value.trim() || '';
-      if (!pending) { refreshAuthUi('কোডের মেয়াদ শেষ। আবার ইমেইল দিন।'); return; }
-      if (!/^\d{6}$/.test(code)) { refreshAuthUi('৬ সংখ্যার সঠিক কোডটি লিখুন।'); return; }
+      const code = (otpInput?.value || '').replace(/\D/g, '');
+      if (!pending) { setAuthNotice('error', 'কোডের মেয়াদ শেষ — আবার ইমেইল দিন।'); return; }
+      if (code.length !== 6) { setAuthNotice('error', '৬ সংখ্যার কোডটি সম্পূর্ণ লিখুন।'); otpInput?.focus(); return; }
+      otpForm.dataset.busy = '1';
       if (submit) { submit.disabled = true; submit.textContent = 'যাচাই হচ্ছে…'; }
       try {
         const session = await verifyReaderEmailOtp(pending.email, code);
-        const authUser = session.user as typeof session.user & { user_metadata?: { full_name?: string; name?: string } };
-        const reader = saveSignedInReader(pending.email, authUser.user_metadata?.full_name || authUser.user_metadata?.name);
-        refreshAuthUi();
-        showToast(`স্বাগতম, ${reader.name}!`, 'success');
+        completeReaderSignIn(session, pending.email);
       } catch (error) {
-        refreshAuthUi(error instanceof Error ? error.message : 'কোড যাচাই করা যায়নি।');
+        setAuthNotice('error', error instanceof Error ? error.message : 'কোড যাচাই করা যায়নি।');
+        const next = authPopover?.querySelector<HTMLInputElement>('#nav-auth-otp-input');
+        if (next) { next.value = code; next.focus(); next.select(); }
+      } finally {
+        delete otpForm.dataset.busy;
       }
     });
 
@@ -2120,79 +2233,105 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       btn.addEventListener('click', () => {
         authMode = btn.dataset.authMode === 'password' ? 'password' : 'otp';
         authPasswordSignup = false;
+        authNotice = null;
         refreshAuthUi();
+        const firstField = authPopover?.querySelector<HTMLInputElement>(
+          authMode === 'password' ? '#nav-auth-password-email' : '#nav-auth-email-input',
+        );
+        firstField?.focus();
       });
     });
 
     authPopover.querySelector<HTMLButtonElement>('[data-auth-toggle-signup]')?.addEventListener('click', () => {
       authPasswordSignup = !authPasswordSignup;
+      authNotice = null;
       refreshAuthUi();
+      window.setTimeout(
+        () => authPopover?.querySelector<HTMLInputElement>('#nav-auth-password-email')?.focus(),
+        40,
+      );
     });
 
     const passwordForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-password-form');
     passwordForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (passwordForm.dataset.busy === '1') return;
       const emailInput = passwordForm.querySelector<HTMLInputElement>('#nav-auth-password-email');
       const passwordInput = passwordForm.querySelector<HTMLInputElement>('#nav-auth-password-input');
+      const nameInput = passwordForm.querySelector<HTMLInputElement>('#nav-auth-name');
       const submit = passwordForm.querySelector<HTMLButtonElement>('button[type="submit"]');
       const email = emailInput?.value.trim().toLowerCase() || '';
       const password = passwordInput?.value || '';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        refreshAuthUi('সঠিক ইমেইল ঠিকানা লিখুন।');
-        return;
-      }
-      if (password.length < 8) {
-        refreshAuthUi('পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে।');
-        return;
-      }
+      const displayName = nameInput?.value.trim() || undefined;
+      const failPassword = (message: string) => {
+        setAuthNotice('error', message);
+        const emailField = authPopover?.querySelector<HTMLInputElement>('#nav-auth-password-email');
+        if (emailField) emailField.value = email;
+        const nameField = authPopover?.querySelector<HTMLInputElement>('#nav-auth-name');
+        if (nameField && displayName) nameField.value = displayName;
+        authPopover?.querySelector<HTMLInputElement>('#nav-auth-password-input')?.focus();
+      };
+      if (!EMAIL_PATTERN.test(email)) { failPassword('সঠিক ইমেইল ঠিকানা লিখুন — যেমন reader@example.com'); return; }
+      if (password.length < 8) { failPassword('পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে।'); return; }
+      passwordForm.dataset.busy = '1';
       if (submit) {
         submit.disabled = true;
         submit.textContent = authPasswordSignup ? 'অ্যাকাউন্ট তৈরি হচ্ছে…' : 'প্রবেশ করা হচ্ছে…';
       }
       try {
         const session = authPasswordSignup
-          ? await signUpReaderWithPassword(email, password)
+          ? await signUpReaderWithPassword(email, password, displayName)
           : await signInReaderWithPassword(email, password);
-        const authUser = session.user as typeof session.user & {
-          user_metadata?: { full_name?: string; name?: string; display_name?: string };
-        };
-        const meta = authUser.user_metadata || {};
-        const reader = saveSignedInReader(email, meta.display_name || meta.full_name || meta.name);
-        authMode = 'otp';
-        authPasswordSignup = false;
-        refreshAuthUi();
-        showToast(`স্বাগতম, ${reader.name}!`, 'success');
+        completeReaderSignIn(session, email);
       } catch (error) {
-        refreshAuthUi(error instanceof Error ? error.message : 'প্রবেশ করা যায়নি।');
+        failPassword(error instanceof Error ? error.message : 'প্রবেশ করা যায়নি। আবার চেষ্টা করুন।');
+      } finally {
+        delete passwordForm.dataset.busy;
       }
     });
 
     authPopover.querySelector<HTMLButtonElement>('[data-auth-change-email]')?.addEventListener('click', () => {
       clearPendingOtp();
+      authNotice = null;
       refreshAuthUi();
+      window.setTimeout(() => authPopover?.querySelector<HTMLInputElement>('#nav-auth-email-input')?.focus(), 40);
     });
 
     authPopover.querySelector<HTMLButtonElement>('[data-auth-resend]')?.addEventListener('click', async () => {
       const pending = getPendingOtp();
-      if (!pending) { refreshAuthUi('কোডের মেয়াদ শেষ। আবার ইমেইল দিন।'); return; }
+      const button = authPopover?.querySelector<HTMLButtonElement>('[data-auth-resend]');
+      if (!pending) { setAuthNotice('error', 'কোডের মেয়াদ শেষ — আবার ইমেইল দিন।'); return; }
+      if (otpCooldownLeft() > 0) return;
+      if (button) { button.disabled = true; button.textContent = 'পাঠানো হচ্ছে…'; }
       try {
         await sendReaderEmailOtp(pending.email);
         createPendingOtp(pending.email);
+        authNotice = { kind: 'success', text: 'নতুন কোড ইমেইলে পাঠানো হয়েছে।' };
+        startOtpCooldown();
         refreshAuthUi();
-        showToast('নতুন কোড ইমেইলে পাঠানো হয়েছে।', 'success');
+        showToast('নতুন কোড ইমেইলে পাঠানো হয়েছে।', 'success');
+        window.setTimeout(() => authPopover?.querySelector<HTMLInputElement>('#nav-auth-otp-input')?.focus(), 60);
       } catch (error) {
-        refreshAuthUi(error instanceof Error ? error.message : 'নতুন কোড পাঠানো যায়নি।');
+        const code = (error as { code?: string }).code;
+        authNotice = {
+          kind: 'error',
+          text: error instanceof Error ? error.message : 'নতুন কোড পাঠানো যায়নি।',
+          suggestPassword: code === 'mail-unavailable' || code === 'rate-limit',
+        };
+        refreshAuthUi();
       }
     });
 
     authPopover.querySelector<HTMLButtonElement>('[data-auth-signout]')?.addEventListener('click', () => {
       signOutReader();
       void signOutSupabase();
-      void signOutGoogleReader();
+      authNotice = { kind: 'info', text: 'আপনি সাইন আউট করেছেন।' };
       refreshAuthUi();
-      showToast('সফলভাবে সাইন আউট হয়েছে।', 'info');
+      showToast('সফলভাবে সাইন আউট হয়েছে।', 'info');
+      notifyAuthChanged();
     });
   };
+
   bindAuthPopoverEvents();
   authPopover?.addEventListener('click', (e) => e.stopPropagation());
   authBtn?.addEventListener('click', (e) => {

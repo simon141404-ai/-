@@ -58,3 +58,15 @@
 - Editor autosave writes to `localStorage` (`porishor_editor_draft_<id>`) 900 ms after typing and shows the time of the last save. `restoreDraft()` puts the draft back only when it is newer than the saved post, so a stale draft never overwrites the database.
 - Audio upload (`uploadPodcastAudio`) uses XMLHttpRequest, not `fetch`, because it reports real progress to `#ed-audio-progress-bar`.
 - Header icon buttons are 36 px on desktop and 44 px below 768 px so the phone header keeps a usable touch target without overflowing at 375 px.
+
+## Reader authentication (as of #60)
+
+- Google OAuth is gone: `src/services/googleReaderAuth.ts` was deleted, along with the "Google দিয়ে চালিয়ে যান" button and the boot-time callback handlers. `index.ts` still clears `porishor_google_reader_session_v1` and `porishor_google_provider_v1` so a leftover token cannot linger.
+- The header popover (`#nav-auth-popover` in `src/components/shell.ts`) is the only sign-in surface. It has two tabs, `ইমেইল কোড` (default) and `পাসওয়ার্ড`; `authMode`, `authPasswordSignup` and `authNotice` are module-level state that survives popover re-renders.
+- Every failure goes through `AuthError` (`src/services/supabaseClient.ts`) with a `code`, so the UI can react: `mail-unavailable` and `rate-limit` add a "পাসওয়ার্ড দিয়ে প্রবেশ করুন →" button inside the notice.
+- Email OTP: `sendReaderEmailOtp` → `POST /auth/v1/otp`, `verifyReaderEmailOtp` → `POST /auth/v1/verify` with `type: 'email'`. The 6-digit input strips non-digits, auto-submits at 6 characters, and the resend button counts down `OTP_RESEND_SECONDS` (60).
+- Password path: `signInReaderWithPassword` / `signUpReaderWithPassword` call `/api/reader-auth` (service role, confirms the address without mail). When that route is missing or unconfigured (404/405/503, e.g. `vite dev`), they fall back to GoTrue directly: `/auth/v1/token?grant_type=password` and `/auth/v1/signup`. A direct signup without a session means a confirmation mail was sent, reported as `confirm-email`.
+- After any successful sign-in `completeReaderSignIn()` writes `porishor_reader_auth_v1` and `porishor_supabase_session_v1`, updates the header, shows a toast and dispatches `porishor:auth-changed` on `document`. `index.ts` re-renders `/profile` and `/saved` on that event; `src/pages/article.ts` updates the comment composer in place (its listener is removed by `disposeArticleListeners()`).
+- `ensureReaderProfile()` upserts `reader_profiles` after sign-in so comments show a display name; it is best effort and never blocks the session.
+- Below 480px `#nav-auth-popover` switches to `position: fixed` with 12px viewport insets (see `src/index.css`) — anchored to the right-hand header button it used to hang 16px off the left edge.
+- Email codes still need a working SMTP provider in Supabase; the built-in mailer allows only a few messages per hour, which surfaces as `rate-limit` in Bangla.

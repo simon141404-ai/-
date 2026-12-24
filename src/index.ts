@@ -3,7 +3,6 @@ import { applyReaderPrefs, syncThemeToggleToReaderPrefs } from './services/reade
 import { isAdminAuthenticated, restoreAdminSession } from './services/authService';
 import { bindShellEvents, renderFooter, renderHeader } from './components/shell';
 import { showToast } from './components/ui';
-import { completeGoogleReaderSignIn, restoreGoogleReaderSession } from './services/googleReaderAuth';
 import { renderListenPage, bindListenPageEvents } from './pages/listen';
 import { bindHomePageEvents, renderHomePage } from './pages/home';
 import { bindWorldPageEvents, renderWorldPage } from './pages/world';
@@ -345,12 +344,21 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('popstate', () => renderRoute());
 
+// /profile and /saved render differently once signed in, so redraw them in place.
+document.addEventListener('porishor:auth-changed', () => {
+  const path = window.location.pathname;
+  if (path === '/profile' || path === '/saved') renderRoute();
+});
+
 document.addEventListener('DOMContentLoaded', async () => {
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Porishor offline support could not start:', error));
   }
-  await completeGoogleReaderSignIn().catch((error) => console.error('Google sign-in callback failed:', error));
-  await restoreGoogleReaderSession();
+  // Google sign-in is gone; drop the leftovers so an old token cannot linger.
+  try {
+    localStorage.removeItem('porishor_google_reader_session_v1');
+    sessionStorage.removeItem('porishor_google_provider_v1');
+  } catch {}
   // Restore a Supabase Auth session first so RLS-aware CMS data can be loaded.
   await restoreAdminSession();
   try {
