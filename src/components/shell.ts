@@ -219,6 +219,8 @@ export function renderHeader(currentPath: string): string {
             ` : ''}
 
             ${getNavLinks()
+              // The brand and the hard-coded home link already cover "/".
+              .filter((link) => link.href !== '/')
               .map((link) => renderNavLink(link, currentPath, linkCls, bookmarkCount))
               .join('\n            ')}
           </nav>
@@ -652,6 +654,7 @@ export function renderHeader(currentPath: string): string {
             ` : ''}
 
             ${getNavLinks()
+              .filter((link) => link.href !== '/' && link.href !== '/search')
               .map((link) => {
                 const icon =
                   link.href === '/'
