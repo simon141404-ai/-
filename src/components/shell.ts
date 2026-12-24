@@ -1112,27 +1112,11 @@ function renderDropdownTopicsPane(
   `;
 }
 
-function socialIcon(platform: string): string {
-  switch (platform) {
-    case 'facebook':
-      return icons.facebook('w-4 h-4');
-    case 'youtube':
-      return icons.youtube('w-4 h-4');
-    case 'telegram':
-      return icons.telegram('w-4 h-4');
-    case 'rss':
-      return icons.rss('w-4 h-4');
-    case 'email':
-      return icons.mail('w-4 h-4');
-    default:
-      return icons.link('w-4 h-4');
-  }
-}
-
 function renderSocialLink(item: SocialLink): string {
   const href = item.platform === 'email' && !item.url.startsWith('mailto:') ? `mailto:${item.url}` : item.url;
   const external = href.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : '';
-  return `<a href="${escapeHtml(href)}"${external} aria-label="${escapeHtml(SOCIAL_LABELS[item.platform] || item.platform)}" title="${escapeHtml(SOCIAL_LABELS[item.platform] || item.platform)}" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:border-[var(--accent)] transition-colors">${socialIcon(item.platform)}</a>`;
+  const label = SOCIAL_LABELS[item.platform] || item.platform;
+  return `<a href="${escapeHtml(href)}"${external} class="hover:text-[var(--accent-text)]">${escapeHtml(label)}</a>`;
 }
 
 export function renderFooter(): string {
@@ -1182,60 +1166,35 @@ export function renderFooter(): string {
     </section>
 
     <footer class="relative isolate border-t border-[var(--border-hairline)] bg-white dark:bg-[var(--bg-surface)]">
-      <!-- .footer-inner adds pb-20 and md:pr-20 so bottom-right overlays cannot cover the links. -->
+      <!-- .footer-inner adds md:pr-20 so bottom-right overlays cannot cover the link rows. -->
       <div class="footer-inner relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
-        <div class="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
-          <!-- Left: brand badge and copyright -->
-          <div class="min-w-0">
-            <a href="/" data-link aria-label="${escapeHtml(settings.siteName)} — মূলপাতা" class="inline-flex shrink-0 items-center">
-              <span class="porishor-brand porishor-brand-footer">
-                ${
-                  footer.logoUrl
-                    ? `<img src="${escapeHtml(footer.logoUrl)}" alt="${escapeHtml(settings.siteName)}" class="h-9 w-auto max-w-[170px] object-contain" decoding="async" />`
-                    : renderBrandBadge('lg')
-                }
-                <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
-              </span>
-            </a>
-            ${
-              footer.phone || footer.address
-                ? `<div class="mt-3 space-y-1 text-[12px] text-[var(--text-muted)]">
-                    ${footer.phone ? `<p>${escapeHtml(footer.phone)}</p>` : ''}
-                    ${footer.address ? `<p class="max-w-xs leading-relaxed">${escapeHtml(footer.address)}</p>` : ''}
-                  </div>`
-                : ''
-            }
-            <p class="mt-4 text-[11.5px] text-[var(--text-muted)]">${escapeHtml(getFooterCopyright())}</p>
-          </div>
+        <div class="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+          <!-- Left: logo and brand name only -->
+          <a href="/" data-link aria-label="${escapeHtml(settings.siteName)} — মূলপাতা" class="inline-flex shrink-0 items-center self-start">
+            <span class="porishor-brand porishor-brand-footer">
+              ${
+                footer.logoUrl
+                  ? `<img src="${escapeHtml(footer.logoUrl)}" alt="${escapeHtml(settings.siteName)}" class="h-9 w-auto max-w-[170px] object-contain" decoding="async" />`
+                  : renderBrandBadge('lg')
+              }
+              <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
+            </span>
+          </a>
 
-          <!-- Right: navigation, social and feeds, right-aligned on desktop -->
+          <!-- Right: three stacked rows, right-aligned on desktop -->
           <div class="flex flex-col gap-3 text-[13px] text-[var(--text-secondary)] md:items-end md:text-right">
             <nav aria-label="সাইট তথ্য" class="flex flex-wrap items-center gap-x-6 gap-y-2 md:justify-end">
               ${getFooterLinks()
                 .map((link) => `<a href="${escapeHtml(link.href)}" data-link class="hover:text-[var(--accent-text)]">${escapeHtml(link.label)}</a>`)
-                .join('\n              ')}
+                .join('')}
             </nav>
 
             <div class="flex flex-wrap items-center gap-x-6 gap-y-2 md:justify-end">
               ${
                 footer.social.length > 0
                   ? footer.social.map(renderSocialLink).join('')
-                  : `<button
-                type="button"
-                data-community-link="Facebook"
-                class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)] cursor-pointer"
-              >
-                ${icons.facebook('w-4 h-4')}
-                <span>Facebook</span>
-              </button>
-              <button
-                type="button"
-                data-community-link="YouTube"
-                class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)] cursor-pointer"
-              >
-                ${icons.youtube('w-4 h-4')}
-                <span>YouTube</span>
-              </button>`
+                  : `<button type="button" data-community-link="Facebook" class="hover:text-[var(--accent-text)] cursor-pointer">Facebook</button>
+              <button type="button" data-community-link="YouTube" class="hover:text-[var(--accent-text)] cursor-pointer">YouTube</button>`
               }
             </div>
 
@@ -1254,7 +1213,7 @@ export function renderFooter(): string {
 
         ${
           footer.columns.length > 0
-            ? `<div class="mt-8 grid gap-8 border-t border-[var(--border-hairline)] pt-8 sm:grid-cols-2 lg:grid-cols-4">
+            ? `<div class="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           ${footer.columns
             .map(
               (col) => `
@@ -1274,6 +1233,11 @@ export function renderFooter(): string {
         </div>`
             : ''
         }
+
+        <!-- Divider, then the copyright on its own bottom row -->
+        <div class="mt-8 border-t border-gray-200 pt-5 dark:border-[var(--border-hairline)]">
+          <p class="text-[11.5px] text-[var(--text-muted)]">${escapeHtml(getFooterCopyright())}</p>
+        </div>
       </div>
     </footer>
     <div id="article-lightbox" class="lightbox-root" role="dialog" aria-modal="true" aria-label="ছবি বড় করে দেখুন" aria-hidden="true">

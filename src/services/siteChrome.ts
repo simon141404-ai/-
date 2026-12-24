@@ -128,7 +128,9 @@ export function getFooterLinks(): NavLink[] {
   const links = cleanLinks(settings().footerLinks, DEFAULT_FOOTER_LINKS);
   // A saved empty list (or one that cleaned down to nothing) must not leave the
   // footer without its legal links, so fall back instead of rendering nothing.
-  return links.length > 0 ? links : DEFAULT_FOOTER_LINKS;
+  return (links.length > 0 ? links : DEFAULT_FOOTER_LINKS).map((link) =>
+    link.label === 'শর্তাবলি' && link.href === '/terms' ? { ...link, label: 'শর্তাবলী' } : link,
+  );
 }
 
 export function isWorldMenuVisible(): boolean {
@@ -271,8 +273,6 @@ export function sectionSubtitle(id: HomeSectionId): string {
 
 export interface FooterChrome {
   logoUrl: string;
-  phone: string;
-  address: string;
   columns: FooterColumn[];
   social: SocialLink[];
   hasCustomSocial: boolean;
@@ -303,8 +303,6 @@ export function getFooterChrome(): FooterChrome {
     : [];
   return {
     logoUrl: (site.footerLogoUrl || '').trim(),
-    phone: (site.footerPhone || '').trim(),
-    address: (site.footerAddress || '').trim(),
     columns,
     social,
     hasCustomSocial: Array.isArray(site.socialLinks),

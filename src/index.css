@@ -1650,7 +1650,7 @@ html.dark header.site-header {
 /* Footer keeps its right-hand links clear of floating widgets and browser
    extensions. Plain CSS so Tailwind's responsive px-* utilities cannot win. */
 .footer-inner {
-  padding-bottom: 5rem;
+  padding-bottom: 2.5rem;
 }
 @media (min-width: 768px) {
   .footer-inner {
