@@ -5,8 +5,8 @@ import {
   getPostCountByPillar,
   getPostCountByTopic,
   getTheme,
-  subscribeToNewsletter,
 } from '../services/dataStore';
+import { NEWSLETTER_EMAIL_RE, subscribeNewsletter } from '../services/newsletter';
 import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTypes';
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
@@ -986,7 +986,48 @@ export function renderFooter(): string {
   const year = toBnDigits(new Date().getFullYear());
 
   return `
-    <footer class="mt-20 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+    <!-- Newsletter: pill card sitting directly above the footer -->
+    <section class="no-print mt-20 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]" aria-labelledby="newsletter-title">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-col gap-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 md:flex-row md:items-center md:justify-between md:gap-8">
+          <div class="min-w-0">
+            <h2 id="newsletter-title" class="text-[15px] font-bold tracking-tight text-[var(--text-primary)]">নিউজলেটার</h2>
+            <p class="mt-1 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">নতুন লেখা, সরাসরি আপনার ইনবক্সে।</p>
+          </div>
+
+          <form id="footer-newsletter-form" class="w-full md:w-[420px] md:shrink-0" novalidate>
+            <div class="flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-1.5 pl-4 transition-colors focus-within:border-[#1B5E43]">
+              <label for="footer-newsletter-email" class="sr-only">আপনার ইমেইল</label>
+              <input
+                id="footer-newsletter-email"
+                name="email"
+                type="email"
+                inputmode="email"
+                autocomplete="email"
+                placeholder="আপনার ইমেইল"
+                aria-describedby="footer-newsletter-status"
+                class="h-9 min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+              />
+              <button
+                type="submit"
+                class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-[#1B5E43] px-5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+              >
+                <span data-newsletter-spinner class="hidden">
+                  <svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"></circle>
+                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+                  </svg>
+                </span>
+                <span data-newsletter-label>সাবস্ক্রাইব</span>
+              </button>
+            </div>
+            <p id="footer-newsletter-status" role="status" aria-live="polite" class="mt-2 hidden items-start gap-1.5 text-[11.5px] font-medium leading-snug"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <footer class="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <!-- Top row: brand on the left, links stacked on the right -->
         <div class="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
@@ -2091,41 +2132,64 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     });
   });
 
-  // Footer Weekly Digest subscription form (shared localStorage key with homepage newsletter)
-  const footerNewsletterForm = document.getElementById('footer-newsletter-form') as HTMLFormElement | null;
-  const footerNewsletterEmail = document.getElementById('footer-newsletter-email') as HTMLInputElement | null;
-  const footerNewsletterStatus = document.getElementById('footer-newsletter-status');
-  footerNewsletterForm?.addEventListener('submit', async (e) => {
+  // Newsletter pill card above the footer
+  const newsletterForm = document.getElementById('footer-newsletter-form') as HTMLFormElement | null;
+  const newsletterEmail = document.getElementById('footer-newsletter-email') as HTMLInputElement | null;
+  const newsletterStatus = document.getElementById('footer-newsletter-status');
+  const newsletterButton = newsletterForm?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
+  const newsletterSpinner = newsletterForm?.querySelector<HTMLElement>('[data-newsletter-spinner]') ?? null;
+  const newsletterLabel = newsletterForm?.querySelector<HTMLElement>('[data-newsletter-label]') ?? null;
+
+  const setNewsletterBusy = (busy: boolean) => {
+    if (newsletterButton) newsletterButton.disabled = busy;
+    if (newsletterEmail) newsletterEmail.disabled = busy;
+    newsletterSpinner?.classList.toggle('hidden', !busy);
+    if (newsletterLabel) newsletterLabel.textContent = busy ? 'পাঠানো হচ্ছে…' : 'সাবস্ক্রাইব';
+  };
+
+  const showNewsletterStatus = (tone: 'success' | 'info' | 'error', message: string) => {
+    if (!newsletterStatus) return;
+    const palette = {
+      success: 'text-[var(--status-success)]',
+      info: 'text-[var(--accent-text)]',
+      error: 'text-[var(--status-error)]',
+    } as const;
+    newsletterStatus.className = `mt-2 flex items-start gap-1.5 text-[11.5px] font-medium leading-snug ${palette[tone]}`;
+    newsletterStatus.innerHTML = `<span class="mt-[1px] shrink-0">${tone === 'success' ? icons.check('w-3.5 h-3.5') : icons.info('w-3.5 h-3.5')}</span><span>${escapeHtml(message)}</span>`;
+  };
+
+  newsletterEmail?.addEventListener('input', () => {
+    if (!newsletterStatus || newsletterStatus.classList.contains('hidden')) return;
+    newsletterStatus.classList.add('hidden');
+    newsletterStatus.innerHTML = '';
+  });
+
+  newsletterForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const raw = (footerNewsletterEmail?.value || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
-      if (footerNewsletterStatus) {
-        footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
-        footerNewsletterStatus.textContent = 'সঠিক ইমেইল ঠিকানা লিখুন।';
-      }
-      footerNewsletterEmail?.focus();
+    const raw = (newsletterEmail?.value || '').trim();
+    if (!raw || !NEWSLETTER_EMAIL_RE.test(raw)) {
+      showNewsletterStatus('error', 'সঠিক ইমেইল ঠিকানা লিখুন।');
+      newsletterEmail?.focus();
       return;
     }
 
-    const button = footerNewsletterForm?.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (button) { button.disabled = true; button.textContent = 'যোগ হচ্ছে…'; }
+    setNewsletterBusy(true);
     try {
-      const result = await subscribeToNewsletter(raw, 'footer');
-      if (footerNewsletterStatus) {
-        footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-success)]';
-        footerNewsletterStatus.textContent = result.alreadySubscribed
-          ? 'এই ইমেইলটি আগে থেকেই তালিকায় আছে।'
-          : 'ধন্যবাদ! সাপ্তাহিক জ্ঞানপত্রে যুক্ত হয়েছেন।';
+      const result = await subscribeNewsletter(raw, 'footer');
+      if (result.code === 'already-subscribed') {
+        showNewsletterStatus('info', 'আপনি ইতিমধ্যেই সাবস্ক্রাইব করেছেন।');
+        showToast('আপনি ইতিমধ্যেই সাবস্ক্রাইব করেছেন।', 'info');
+      } else if (result.code === 'subscribed' || result.code === 'reactivated') {
+        showNewsletterStatus('success', result.message);
+        if (newsletterEmail) newsletterEmail.value = '';
+        showToast(result.message, 'success');
+      } else {
+        showNewsletterStatus('error', result.message);
       }
-      if (footerNewsletterEmail) footerNewsletterEmail.value = '';
-      showToast(result.alreadySubscribed ? 'আপনি আগে থেকেই সাবস্ক্রাইব করেছেন।' : 'সাপ্তাহিক জ্ঞানপত্রে যুক্ত হওয়ার জন্য ধন্যবাদ।', 'success');
     } catch (error) {
-      if (footerNewsletterStatus) {
-        footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
-        footerNewsletterStatus.textContent = error instanceof Error ? error.message : 'সাবস্ক্রিপশন যোগ করা যায়নি। আবার চেষ্টা করুন।';
-      }
+      showNewsletterStatus('error', error instanceof Error ? error.message : 'সাবস্ক্রিপশন যোগ করা যায়নি। আবার চেষ্টা করুন।');
     } finally {
-      if (button) { button.disabled = false; button.textContent = 'যুক্ত হন'; }
+      setNewsletterBusy(false);
     }
   });
 
