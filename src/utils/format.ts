@@ -8,15 +8,16 @@ export function toBnDigits(value: number | string): string {
 }
 
 /**
- * Compact view label: exact below a thousand, one decimal above it
- * (5400 -> "5.4K views", 125 -> "125 views", 0 -> "0 views").
+ * Bangla view label: exact below a thousand, one decimal above it
+ * (5400 -> "৫.৪ হাজার পাঠ", 125 -> "১২৫ পাঠ", 0 -> "০ পাঠ").
  */
 export function formatViewCount(views: number): string {
   const total = Number.isFinite(views) && views > 0 ? Math.round(views) : 0;
-  if (total < 1000) return `${total} ${total === 1 ? 'view' : 'views'}`;
-  const scaled = total / 1000;
+  if (total < 1000) return `${toBnDigits(total)} পাঠ`;
+  const unit = total < 100000 ? 'হাজার' : 'লাখ';
+  const scaled = total / (total < 100000 ? 1000 : 100000);
   const compact = scaled >= 10 ? Math.round(scaled).toString() : scaled.toFixed(1).replace(/\.0$/, '');
-  return `${compact}K views`;
+  return `${toBnDigits(compact)} ${unit} পাঠ`;
 }
 
 /** Normalize Unicode to NFC so Bangla search matches reliably */
