@@ -46,6 +46,9 @@ export interface Post {
   coverImageUrl: string;
   coverAlt: string;
   coverCaption?: string;
+  coverCredit?: string;
+  /** 'full' spans the editorial plate; 'column' sits inside the reading column. */
+  coverLayout?: 'full' | 'column';
   audioUrl?: string;
   audioTitle?: string;
   audioDescription?: string;

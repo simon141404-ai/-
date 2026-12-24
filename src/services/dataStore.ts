@@ -619,6 +619,8 @@ export function upsertPost(payload: {
   coverImageUrl: string;
   coverAlt: string;
   coverCaption?: string;
+  coverCredit?: string;
+  coverLayout?: 'full' | 'column';
   audioUrl?: string;
   audioTitle?: string;
   audioDescription?: string;
@@ -655,6 +657,8 @@ export function upsertPost(payload: {
       existing.coverImageUrl = payload.coverImageUrl.trim();
       existing.coverAlt = payload.coverAlt.trim();
       existing.coverCaption = payload.coverCaption?.trim() || '';
+      existing.coverCredit = payload.coverCredit?.trim() || '';
+      existing.coverLayout = payload.coverLayout === 'column' ? 'column' : 'full';
       existing.audioUrl = payload.audioUrl ?? existing.audioUrl ?? '';
       existing.audioTitle = payload.audioTitle ?? existing.audioTitle ?? '';
       existing.audioDescription = payload.audioDescription ?? existing.audioDescription ?? '';
@@ -692,6 +696,8 @@ export function upsertPost(payload: {
     coverImageUrl: payload.coverImageUrl.trim(),
     coverAlt: payload.coverAlt.trim(),
     coverCaption: payload.coverCaption?.trim() || '',
+    coverCredit: payload.coverCredit?.trim() || '',
+    coverLayout: payload.coverLayout === 'column' ? 'column' : 'full',
     audioUrl: payload.audioUrl || '',
     audioTitle: payload.audioTitle || '',
     audioDescription: payload.audioDescription || '',

@@ -110,6 +110,8 @@ function mapPost(row: Row, mediaById: Map<string, MediaItem>, viewsByPost: Map<s
     coverImageUrl: cover?.dataUrl || '',
     coverAlt: row.cover_alt || cover?.altText || '',
     coverCaption: row.cover_caption || '',
+    coverCredit: row.cover_credit || '',
+    coverLayout: row.cover_layout === 'column' ? 'column' : 'full',
     audioUrl: row.audio_url || '',
     audioTitle: row.audio_title || '',
     audioDescription: row.audio_description || '',
@@ -285,7 +287,7 @@ export async function saveRemotePost(post: Post, db: AppDatabase): Promise<void>
     throw new Error('স্তম্ভ ও বিষয় ডেটাবেস থেকে লোড হয়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।');
   }
   const media = db.media.find((item) => item.dataUrl === post.coverImageUrl || item.id === post.coverImageUrl);
-  await postJson(rowUrl('posts', 'on_conflict=id'), {
+  const payload: Record<string, unknown> = {
     id: post.id,
     slug: post.slug,
     title: post.title,
@@ -310,7 +312,20 @@ export async function saveRemotePost(post: Post, db: AppDatabase): Promise<void>
     reading_minutes: post.readingMinutes,
     published_at: post.status === 'published' ? post.publishedAt : null,
     updated_at: post.updatedAt,
-  }, session.access_token);
+  };
+  // The cover layout/credit columns ship in their own migration, so a database
+  // that has not run it yet must still save the article.
+  try {
+    await postJson(rowUrl('posts', 'on_conflict=id'), {
+      ...payload,
+      cover_layout: post.coverLayout === 'column' ? 'column' : 'full',
+      cover_credit: post.coverCredit || '',
+    }, session.access_token);
+  } catch (error) {
+    if (!/cover_layout|cover_credit|PGRST204|column .* does not exist/i.test(String(error))) throw error;
+    console.warn('[remoteStore] posts table is missing cover_layout/cover_credit; saving without them.');
+    await postJson(rowUrl('posts', 'on_conflict=id'), payload, session.access_token);
+  }
 }
 
 export async function deleteRemotePost(postId: string): Promise<void> {

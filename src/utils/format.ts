@@ -93,6 +93,7 @@ export function escapeHtml(str: string): string {
 export function sanitizeArticleHtml(dirtyHtml: string): string {
   return DOMPurify.sanitize(dirtyHtml || '', {
     ALLOWED_TAGS: [
+      'h1',
       'h2',
       'h3',
       'h4',
@@ -112,6 +113,10 @@ export function sanitizeArticleHtml(dirtyHtml: string): string {
       'code',
       'pre',
       'hr',
+      'mark',
+      'sup',
+      'span',
+      'div',
       'img',
       'figure',
       'figcaption',
@@ -122,7 +127,7 @@ export function sanitizeArticleHtml(dirtyHtml: string): string {
       'th',
       'td',
     ],
-    ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'src', 'alt', 'width', 'height', 'loading', 'id'],
+    ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'src', 'alt', 'width', 'height', 'loading', 'id', 'class'],
     ALLOW_DATA_ATTR: false,
   });
 }

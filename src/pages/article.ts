@@ -18,6 +18,7 @@ import { AUDIO_CHARS_PER_SECOND, startAudioReading, stopAudioReading, pauseAudio
 import { renderArticleCard, renderEmptyState, resolveCoverImageUrl, showToast } from '../components/ui';
 import { renderAuthorBlock } from '../components/ui';
 import { icons } from '../components/icons';
+import type { Post } from '../types';
 import {
   escapeHtml,
   formatDhakaDate,
@@ -35,6 +36,48 @@ export function disposeArticleListeners(): void {
     cleanupArticleListeners();
     cleanupArticleListeners = null;
   }
+}
+
+
+/**
+ * Editorial cover plate. `full` spans the page grid, `column` sits inside the
+ * reading column, so the same markup serves both CMS layout choices.
+ */
+function renderCoverFigure(post: Post, variant: 'full' | 'column'): string {
+  const src = resolveCoverImageUrl(post);
+  if (!src) return '';
+  const caption = post.coverCaption?.trim() || '';
+  const credit = post.coverCredit?.trim() || '';
+  return `
+    <figure class="article-cover ${variant === 'full' ? 'mb-10' : 'mb-8'}">
+      <button
+        type="button"
+        class="article-cover-frame group"
+        data-zoom-src="${escapeHtml(src)}"
+        data-zoom-alt="${escapeHtml(post.coverAlt || post.title)}"
+        aria-label="ছবিটি বড় করে দেখুন"
+      >
+        <img
+          src="${escapeHtml(src)}"
+          alt="${escapeHtml(post.coverAlt || post.title)}"
+          referrerpolicy="no-referrer"
+          loading="eager"
+          decoding="async"
+          class="article-cover-img"
+          onerror="this.closest('figure').style.display='none';"
+        />
+        <span class="article-cover-zoom" aria-hidden="true">${icons.search('w-4 h-4')}</span>
+      </button>
+      ${
+        caption || credit
+          ? `<figcaption class="article-cover-caption">
+              <span class="article-cover-caption-text">${escapeHtml(caption)}</span>
+              ${credit ? `<span class="article-cover-credit">ছবি: ${escapeHtml(credit)}</span>` : ''}
+            </figcaption>`
+          : ''
+      }
+    </figure>
+  `;
 }
 
 export function renderArticlePage(slug: string): string {
@@ -162,24 +205,13 @@ export function renderArticlePage(slug: string): string {
           </div>
         </header>
 
-        <!-- Cover Image -->
-        <figure class="max-w-4xl mb-10">
-          <div class="aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-            <img
-              src="${escapeHtml(resolveCoverImageUrl(post))}"
-              alt="${escapeHtml(post.coverAlt || post.title)}"
-              referrerpolicy="no-referrer"
-              class="w-full h-full object-cover"
-              onerror="this.parentElement.parentElement.style.display='none';"
-            />
-          </div>
-          ${post.coverCaption ? `<figcaption class="mt-2.5 text-xs text-[var(--text-muted)]">${escapeHtml(post.coverCaption)}</figcaption>` : ''}
-        </figure>
+        <!-- Cover Image: full-grid plate unless the editor picked the column layout -->
+        ${post.coverLayout === 'column' ? '' : renderCoverFigure(post, 'full')}
 
         <!-- Three-column reading canvas: margin rail, article body, audio rail -->
         <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)_240px] lg:gap-6 xl:grid-cols-[260px_minmax(0,1fr)_320px] xl:gap-10">
           <!-- Left rail: reading progress, live reader count and table of contents -->
-          <aside class="no-print order-1 space-y-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto subtle-scroll lg:pr-1">
+          <aside class="no-print order-1 hidden space-y-6 lg:block lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto subtle-scroll lg:pr-1">
             <div>
               <div class="flex items-center justify-between gap-2 text-[11px]">
                 <span id="rail-time-left" class="font-medium tabular-nums text-[var(--text-secondary)]">
@@ -218,6 +250,25 @@ export function renderArticlePage(slug: string): string {
           </aside>
 
           <article id="article-body-container" class="order-3 min-w-0 lg:order-2">
+            ${post.coverLayout === 'column' ? renderCoverFigure(post, 'column') : ''}
+            ${
+              toc.length > 0
+                ? `
+            <details class="mobile-toc no-print lg:hidden mb-6" data-mobile-toc>
+              <summary class="mobile-toc-summary">
+                <span>সূচিপত্র</span>
+                <span class="mobile-toc-meta">${toBnDigits(toc.length)}টি শিরোনাম</span>
+              </summary>
+              <ul class="mobile-toc-list">
+                ${toc
+                  .map(
+                    (item) => `<li class="${item.level === 3 ? 'pl-3' : ''}"><a href="#${escapeHtml(item.id)}" data-toc-link>${escapeHtml(item.text)}</a></li>`,
+                  )
+                  .join('')}
+              </ul>
+            </details>`
+                : ''
+            }
             <div class="article-prose" lang="bn">
               ${bodyWithIds}
             </div>
@@ -252,7 +303,7 @@ export function renderArticlePage(slug: string): string {
           
 
           <!-- Right rail: listen card and article actions, sticky on desktop -->
-          <aside class="no-print order-2 space-y-4 lg:order-3 lg:sticky lg:top-24">
+          <aside class="no-print order-2 hidden space-y-4 lg:block lg:order-3 lg:sticky lg:top-24">
             <!-- Podcast-style vertical audio card (rail) -->
             <section
                 id="article-audio-card"
@@ -406,6 +457,32 @@ export function renderArticlePage(slug: string): string {
       </div>
     </div>
 
+    <!-- Mobile sticky mini player mirrors the rail audio card -->
+    <div id="article-audio-mini" class="no-print lg:hidden hidden" aria-label="অডিও মিনি প্লেয়ার">
+      <div class="mini-player">
+        <button type="button" id="mini-audio-toggle" class="mini-player-toggle" aria-label="শোনা শুরু করুন">
+          ${icons.play('w-4 h-4')}
+        </button>
+        <div class="mini-player-body">
+          <div class="mini-player-meta">
+            <span class="mini-player-title">শুনুন</span>
+            <span id="mini-audio-time" class="mini-player-time">০:০০ / ০:০০</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="1000"
+            step="1"
+            value="0"
+            id="mini-audio-seek"
+            aria-label="অডিও অগ্রগতি"
+            class="mini-player-seek"
+          />
+        </div>
+        <button type="button" id="mini-audio-close" class="mini-player-close" aria-label="মিনি প্লেয়ার বন্ধ করুন">×</button>
+      </div>
+    </div>
+
     <!-- Previous / Next article navigation -->
     <section class="no-print max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-8" aria-label="প্রবন্ধের আগের ও পরের লেখা">
       <nav class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -476,7 +553,7 @@ export function renderArticlePage(slug: string): string {
     }
 
     <!-- Mobile Floating Liquid Glass Progress & Action Dock -->
-    <div class="no-print lg:hidden fixed bottom-4 inset-x-4 z-30 flex justify-center pointer-events-none">
+    <div id="article-mobile-dock" class="no-print lg:hidden fixed bottom-4 inset-x-4 z-30 flex justify-center pointer-events-none">
       <div class="pointer-events-auto liquid-reader-badge rounded-full px-3 py-1.5 flex items-center gap-2.5 shadow-lg max-w-full">
         <div class="flex flex-col min-w-0 pr-1.5 border-r border-[var(--border-hairline)]">
           <span id="mobile-time-left" class="text-[11px] font-medium text-[var(--text-primary)] tabular-nums whitespace-nowrap">${toBnDigits(post.readingMinutes)} মিনিট বাকি</span>
@@ -484,6 +561,7 @@ export function renderArticlePage(slug: string): string {
             <div id="mobile-progress-fill" class="h-full rounded-full bg-[var(--accent)]" style="width: 0%;"></div>
           </div>
         </div>
+        <button type="button" id="mobile-audio-start" aria-label="প্রবন্ধটি শুনুন" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--accent-text)] cursor-pointer">${icons.play('w-4 h-4')}</button>
         <button type="button" data-rail-share aria-label="শেয়ার" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">${icons.share('w-4 h-4')}</button>
         <button type="button" data-rail-print aria-label="প্রিন্ট" class="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">${icons.printer('w-4 h-4')}</button>
         <button type="button" data-bookmark-toggle="${escapeHtml(post.id)}" aria-label="সংরক্ষণ" class="w-8 h-8 rounded-full inline-flex items-center justify-center ${saved ? 'text-[var(--accent-text)]' : 'text-[var(--text-secondary)]'} cursor-pointer">${saved ? icons.bookmarkFill('w-4 h-4 text-[var(--accent-text)]') : icons.bookmark('w-4 h-4')}</button>
@@ -569,6 +647,12 @@ export function bindArticlePageEvents(slug: string): void {
   const audioSeek = document.getElementById('article-audio-seek') as HTMLInputElement | null;
   const audioElapsed = document.getElementById('article-audio-elapsed');
   const audioDuration = document.getElementById('article-audio-duration');
+  const miniBar = document.getElementById('article-audio-mini');
+  const miniToggle = document.getElementById('mini-audio-toggle') as HTMLButtonElement | null;
+  const miniSeek = document.getElementById('mini-audio-seek') as HTMLInputElement | null;
+  const miniTime = document.getElementById('mini-audio-time');
+  const miniClose = document.getElementById('mini-audio-close');
+  const showMiniBar = () => miniBar?.classList.remove('hidden');
   const articleAudioText = () => (document.querySelector('#article-body-container .article-prose')?.textContent || post.summary).replace(/\s+/g, ' ').trim();
   const clock = (totalSeconds: number) => {
     const safe = Math.max(0, Math.round(totalSeconds));
@@ -601,6 +685,13 @@ export function bindArticlePageEvents(slug: string): void {
     if (audioSeek && document.activeElement !== audioSeek) audioSeek.value = String(Math.round(state.ratio * 1000));
     if (audioElapsed) audioElapsed.textContent = clock(state.elapsedSec);
     if (audioDuration) audioDuration.textContent = clock(state.durationSec);
+    if (miniSeek && document.activeElement !== miniSeek) miniSeek.value = String(Math.round(state.ratio * 1000));
+    if (miniTime) miniTime.textContent = `${clock(state.elapsedSec)} / ${clock(state.durationSec)}`;
+    if (miniToggle) {
+      miniToggle.innerHTML = state.playing && !state.paused ? icons.pause('w-4 h-4') : icons.play('w-4 h-4');
+      miniToggle.setAttribute('aria-label', state.playing && !state.paused ? 'বিরতি দিন' : 'শোনা শুরু করুন');
+    }
+    if (state.playing) miniBar?.classList.remove('hidden');
     setAudioUi(state.playing, state.paused, state.finished);
     if (state.notice) setStatus(state.notice);
     if (state.finished) {
@@ -625,7 +716,7 @@ export function bindArticlePageEvents(slug: string): void {
     });
   };
 
-  audioPlayBtn?.addEventListener('click', () => {
+  const toggleAudioPlayback = () => {
     if (isAudioReadingPlaying()) {
       if (isAudioReadingPaused()) {
         resumeAudioReading();
@@ -653,6 +744,23 @@ export function bindArticlePageEvents(slug: string): void {
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'অডিও চালু করা যায়নি।');
     }
+  };
+  audioPlayBtn?.addEventListener('click', toggleAudioPlayback);
+
+  document.getElementById('mobile-audio-start')?.addEventListener('click', () => {
+    showMiniBar();
+    toggleAudioPlayback();
+  });
+  miniToggle?.addEventListener('click', () => {
+    showMiniBar();
+    toggleAudioPlayback();
+  });
+  miniSeek?.addEventListener('input', () => {
+    seekAudioReading(Number(miniSeek.value) / 1000);
+  });
+  miniClose?.addEventListener('click', () => {
+    pauseAudioReading();
+    miniBar?.classList.add('hidden');
   });
 
   document.getElementById('article-audio-back15')?.addEventListener('click', () => {
@@ -666,6 +774,7 @@ export function bindArticlePageEvents(slug: string): void {
   audioSeek?.addEventListener('input', () => {
     seekAudioReading(Number(audioSeek.value) / 1000);
   });
+
 
   document.querySelectorAll<HTMLButtonElement>('[data-audio-rate]').forEach((btn) => {
     btn.addEventListener('click', () => {

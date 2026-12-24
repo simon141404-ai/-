@@ -54,6 +54,7 @@ let activeTab: AdminTab = 'overview';
 let editingPostId: string | null = null;
 let articleFilter: 'all' | 'published' | 'draft' | 'featured' = 'all';
 let articleSearch = '';
+let articlePillarFilter = 'all';
 let taxonomyPillarFilter = '';
 let taxonomySearch = '';
 let pendingDeletePostId: string | null = null;
@@ -541,6 +542,7 @@ function renderArticlesTab(): string {
       if (articleFilter === 'published' && p.status !== 'published') return false;
       if (articleFilter === 'draft' && p.status !== 'draft') return false;
       if (articleFilter === 'featured' && !p.isFeatured) return false;
+      if (articlePillarFilter !== 'all' && p.pillarId !== articlePillarFilter) return false;
       if (!norm) return true;
       return normalizeBn(p.title).includes(norm) || normalizeBn(p.summary).includes(norm);
     })
@@ -561,13 +563,22 @@ function renderArticlesTab(): string {
             })
             .join('')}
         </div>
-        <input
-          type="search"
-          id="admin-article-search"
-          value="${escapeHtml(articleSearch)}"
-          placeholder="প্রবন্ধ খুঁজুন..."
-          class="h-10 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm outline-none focus:border-[var(--accent)] sm:w-64"
-        />
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <select id="admin-article-pillar" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm">
+            <option value="all">সব বিভাগ</option>
+            ${[...db.pillars]
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map((p) => `<option value="${escapeHtml(p.id)}" ${articlePillarFilter === p.id ? 'selected' : ''}>${escapeHtml(p.nameBn)}</option>`)
+              .join('')}
+          </select>
+          <input
+            type="search"
+            id="admin-article-search"
+            value="${escapeHtml(articleSearch)}"
+            placeholder="প্রবন্ধ খুঁজুন..."
+            class="h-10 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm outline-none focus:border-[var(--accent)] sm:w-64"
+          />
+        </div>
       </div>
 
       ${
@@ -620,6 +631,7 @@ function renderArticlesTab(): string {
                             <button type="button" data-toggle-feat="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">${p.isFeatured ? 'আন-ফিচার' : 'নির্বাচিত'}</button>
                             <button type="button" data-edit-post="${escapeHtml(p.id)}" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer">সম্পাদনা</button>
                             ${p.status === 'published' ? `<a href="/post/${escapeHtml(p.slug)}" data-link class="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]">দেখুন</a>` : ''}
+                            <button type="button" data-dup-post="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">কপি</button>
                             <button type="button" data-del-post="${escapeHtml(p.id)}" class="text-xs text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
                           </td>
                         </tr>
@@ -770,7 +782,20 @@ function renderEditorTab(): string {
           <input id="ed-cover-alt" type="text" value="${escapeHtml(existing?.coverAlt || '')}" placeholder="ছবির অল্ট টেক্সট (প্রবেশগম্যতার জন্য জরুরি)" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
         </div>
         <input id="ed-cover-url" type="hidden" value="${escapeHtml(existing?.coverImageUrl || '')}" />
-        <input id="ed-cover-caption" type="text" value="${escapeHtml(existing?.coverCaption || '')}" placeholder="ছবির ক্যাপশন (ঐচ্ছিক)" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <input id="ed-cover-caption" type="text" value="${escapeHtml(existing?.coverCaption || '')}" placeholder="ছবির ক্যাপশন (ঐচ্ছিক)" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+          <input id="ed-cover-credit" type="text" value="${escapeHtml(existing?.coverCredit || '')}" placeholder="ছবির সূত্র / ফটো ক্রেডিট (ঐচ্ছিক)" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+        </div>
+        <div>
+          <label for="ed-cover-layout" class="block text-xs text-[var(--text-muted)] mb-1">প্রচ্ছদ ছবির অবস্থান</label>
+          <select id="ed-cover-layout" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm">
+            <option value="full" ${existing?.coverLayout !== 'column' ? 'selected' : ''}>পূর্ণ প্রস্থ (Full Grid Width)</option>
+            <option value="column" ${existing?.coverLayout === 'column' ? 'selected' : ''}>মূল কলাম প্রস্থ (Article Column Width)</option>
+          </select>
+        </div>
+        <div id="ed-cover-thumb" class="hidden">
+          <img id="ed-cover-thumb-img" src="" alt="" class="h-28 w-full max-w-sm rounded-lg border border-[var(--border-hairline)] object-cover" />
+        </div>
       </div>
 
 
@@ -779,6 +804,7 @@ function renderEditorTab(): string {
         <p class="text-xs text-[var(--text-muted)]">MP3 / M4A / AAC / OGG / WAV / WebM · সর্বোচ্চ ২০০ MB</p>
         <label class="inline-flex px-4 py-2 rounded-lg border text-sm cursor-pointer">অডিও ফাইল আপলোড<input type="file" id="ed-audio-file" accept="audio/*" class="hidden" /></label>
         <p id="ed-audio-status" class="text-xs text-[var(--text-muted)]">${existing?.audioUrl ? 'অডিও যুক্ত আছে।' : 'এখনো অডিও আপলোড করা হয়নি।'}</p>
+        <audio id="ed-audio-preview" controls preload="metadata" class="${existing?.audioUrl ? '' : 'hidden'} w-full h-11 rounded-lg" src="${escapeHtml(existing?.audioUrl || '')}"></audio>
         <input id="ed-audio-url" type="hidden" value="${escapeHtml(existing?.audioUrl || '')}" />
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <input id="ed-audio-title" value="${escapeHtml(existing?.audioTitle || existing?.title || '')}" placeholder="অডিওর শিরোনাম" class="h-10 px-3 rounded-lg border bg-[var(--bg-reading)] text-sm" />
@@ -806,11 +832,26 @@ function renderEditorTab(): string {
             <button type="button" data-fmt="callout" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">কলআউট</button>
             <button type="button" data-fmt="link" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">লিংক</button>
             <button type="button" data-fmt="table" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">টেবিল</button>
+            <button type="button" data-fmt="highlight" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">হাইলাইট</button>
+            <button type="button" data-fmt="br" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">লাইনব্রেক</button>
+            <button type="button" data-fmt="emoji" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">ইমোজি</button>
             <button type="button" data-fmt="footnote" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">টীকা</button>
             <button type="button" id="ed-clean-html" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer">পরিষ্কার</button>
           </div>
         </div>
+        <div id="ed-emoji-palette" class="hidden flex-wrap items-center gap-1 mt-2 p-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-reading)]">
+          ${['😀','😊','🙂','😍','🤔','😮','😢','👏','🙏','👍','🌿','🌱','🌊','🌅','📚','✍️','🖋️','📝','🔖','⭐','❤️','🔥','💡','🎧'].map((emoji) => `<button type="button" data-emoji="${emoji}" class="h-8 w-8 rounded-md text-base hover:bg-[var(--bg-surface)] cursor-pointer">${emoji}</button>`).join('')}
+        </div>
         <textarea id="ed-body" rows="12" required class="w-full p-4 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-mono leading-relaxed outline-none focus:border-[var(--accent)]">${escapeHtml(existing?.bodyHtml || '<p>আপনার প্রবন্ধ এখানে লিখুন...</p>')}</textarea>
+        <div class="mt-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)]">
+          <div class="flex items-center justify-between gap-2 px-4 py-2 border-b border-[var(--border-hairline)]">
+            <span class="text-xs font-semibold text-[var(--text-secondary)]">লাইভ প্রিভিউ</span>
+            <span class="text-[10.5px] text-[var(--text-muted)]">টাইপ করলেই এখানে দেখা যাবে</span>
+          </div>
+          <div id="ed-live-preview" class="p-5 article-prose" lang="bn" aria-live="polite">
+            <p class="text-sm text-[var(--text-muted)]">লেখা শুরু করুন — প্রিভিউ এখানে দেখা যাবে।</p>
+          </div>
+        </div>
         <div id="ed-preview-box" class="hidden mt-3 p-6 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] article-prose" lang="bn"></div>
         <div id="ed-checklist" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--text-muted)]"></div>
       </div>
@@ -1207,6 +1248,42 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     articleSearch = (e.target as HTMLInputElement).value;
     rerender();
   });
+  document.getElementById('admin-article-pillar')?.addEventListener('change', (e) => {
+    articlePillarFilter = (e.target as HTMLSelectElement).value;
+    rerender();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-dup-post]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const source = getDb().posts.find((p) => p.id === btn.dataset.dupPost);
+      if (!source) return;
+      const copy = upsertPost({
+        title: `${source.title} (কপি)`,
+        summary: source.summary,
+        bodyHtml: source.bodyHtml,
+        pillarId: source.pillarId,
+        topicId: source.topicId,
+        coverImageUrl: source.coverImageUrl,
+        coverAlt: source.coverAlt,
+        coverCaption: source.coverCaption,
+        coverCredit: source.coverCredit,
+        coverLayout: source.coverLayout,
+        audioUrl: source.audioUrl,
+        audioTitle: source.audioTitle,
+        audioDescription: source.audioDescription,
+        audioDurationSeconds: source.audioDurationSeconds,
+        audioFileSizeBytes: source.audioFileSizeBytes,
+        audioMimeType: source.audioMimeType,
+        authorName: source.authorName,
+        status: 'draft',
+        isFeatured: false,
+        featuredOrder: null,
+      });
+      showToast('প্রবন্ধটি খসড়া হিসেবে কপি হয়েছে।', 'success');
+      editingPostId = copy.id;
+      activeTab = 'editor';
+      rerender();
+    });
+  });
   document.querySelectorAll<HTMLButtonElement>('[data-toggle-pub]').forEach((btn) => {
     btn.addEventListener('click', () => {
       togglePostPublish(btn.dataset.togglePub || '');
@@ -1249,13 +1326,24 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
 
   const edCoverPick = document.getElementById('ed-cover-pick') as HTMLSelectElement | null;
   const edCoverAlt = document.getElementById('ed-cover-alt') as HTMLInputElement | null;
+  const updateCoverThumb = () => {
+    const wrap = document.getElementById('ed-cover-thumb');
+    const img = document.getElementById('ed-cover-thumb-img') as HTMLImageElement | null;
+    const src = (document.getElementById('ed-cover-url') as HTMLInputElement | null)?.value || '';
+    if (!wrap || !img) return;
+    wrap.classList.toggle('hidden', !src);
+    if (src) img.src = src;
+  };
+
   edCoverPick?.addEventListener('change', () => {
     if (edCoverUrl) edCoverUrl.value = edCoverPick.value;
     const opt = edCoverPick.selectedOptions[0];
     if (edCoverAlt && opt?.dataset.alt && !edCoverAlt.value.trim()) {
       edCoverAlt.value = opt.dataset.alt;
     }
+    updateCoverThumb();
   });
+  updateCoverThumb();
 
   document.getElementById('ed-cover-file')?.addEventListener('change', async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0];
@@ -1274,6 +1362,16 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       await flushRemoteWrites();
       if (edCoverUrl) edCoverUrl.value = saved.dataUrl;
       if (edCoverAlt && !edCoverAlt.value.trim()) edCoverAlt.value = saved.altText;
+      updateCoverThumb();
+      const pick = document.getElementById('ed-cover-pick') as HTMLSelectElement | null;
+      if (pick && ![...pick.options].some((option) => option.value === saved.dataUrl)) {
+        const option = document.createElement('option');
+        option.value = saved.dataUrl;
+        option.dataset.alt = saved.altText;
+        option.textContent = saved.altText.slice(0, 48);
+        pick.appendChild(option);
+        pick.value = saved.dataUrl;
+      }
       showToast('ছবি EXIF-মুক্ত WebP আকারে যুক্ত হয়েছে।', 'success');
     } catch (err) {
       showToast((err as Error).message, 'error');
@@ -1295,6 +1393,11 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '');
       const audio = document.createElement('audio'); audio.preload = 'metadata'; audio.src = URL.createObjectURL(file);
       audio.onloadedmetadata = () => { (document.getElementById('ed-audio-duration') as HTMLInputElement).value = String(Math.round(audio.duration)); URL.revokeObjectURL(audio.src); };
+      const audioPreview = document.getElementById('ed-audio-preview') as HTMLAudioElement | null;
+      if (audioPreview) {
+        audioPreview.src = uploaded.url;
+        audioPreview.classList.remove('hidden');
+      }
       if (status) status.textContent = 'অডিও আপলোড হয়েছে। এবার প্রবন্ধ সংরক্ষণ করুন।';
       showToast('অডিও আপলোড সম্পন্ন।', 'success');
     } catch (err) { if (status) status.textContent = err instanceof Error ? err.message : 'আপলোড ব্যর্থ'; showToast(err instanceof Error ? err.message : 'আপলোড ব্যর্থ', 'error'); }
@@ -1319,6 +1422,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   const edSeoOgTitle = document.getElementById('ed-seo-og-title');
   const edSeoOgDesc = document.getElementById('ed-seo-og-desc');
   const edPreviewBox = document.getElementById('ed-preview-box');
+  const edLivePreview = document.getElementById('ed-live-preview');
   const edHistoryList = document.getElementById('ed-history-list');
   const editorId = (document.getElementById('ed-id') as HTMLInputElement | null)?.value || 'new';
 
@@ -1333,7 +1437,18 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     savedAt: new Date().toISOString(),
   });
 
+  const renderLivePreview = () => {
+    if (!edLivePreview) return;
+    const html = sanitizeArticleHtml(edBody?.value || '').trim();
+    edLivePreview.innerHTML = html || '<p class="text-sm text-[var(--text-muted)]">লেখা শুরু করুন — প্রিভিউ এখানে দেখা যাবে।</p>';
+    edLivePreview.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+    });
+  };
+
   const renderStats = () => {
+    renderLivePreview();
     const body = edBody?.value || '';
     const { wordCount, readingMinutes } = calculateReadingStats(body);
     if (edWordCount) edWordCount.textContent = `${toBnDigits(wordCount)} শব্দ`;
@@ -1421,6 +1536,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
 
   [edTitle, edSummary, edSlug].forEach((field) => field?.addEventListener('input', scheduleAutosave));
   edBody?.addEventListener('input', scheduleAutosave);
+  edBody?.addEventListener('paste', () => window.setTimeout(scheduleAutosave, 0));
   renderStats();
 
   const showPanel = (mode: string) => {
@@ -1462,19 +1578,26 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   });
 
 
-  const wrapSelection = (before: string, after: string) => {
+  const insertAtCursor = (before: string, after: string, placeholder = 'লেখা লিখুন') => {
     if (!edBody) return;
     const start = edBody.selectionStart;
     const end = edBody.selectionEnd;
-    const sel = edBody.value.slice(start, end) || 'লেখা লিখুন';
-    edBody.value = edBody.value.slice(0, start) + before + sel + after + edBody.value.slice(end);
+    const sel = edBody.value.slice(start, end) || placeholder;
+    const next = edBody.value.slice(0, start) + before + sel + after + edBody.value.slice(end);
+    edBody.value = next;
     edBody.focus();
+    const caret = start + before.length + sel.length;
+    edBody.setSelectionRange(caret, caret);
+    // Toolbar edits are invisible to listeners unless the field announces them.
+    edBody.dispatchEvent(new Event('input', { bubbles: true }));
   };
+
+  const wrapSelection = (before: string, after: string) => insertAtCursor(before, after);
 
   document.querySelectorAll<HTMLButtonElement>('[data-fmt]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const fmt = btn.dataset.fmt;
-      if (fmt === 'h1') wrapSelection('\n<h2>', '</h2>\n');
+      if (fmt === 'h1') wrapSelection('\n<h1>', '</h1>\n');
       else if (fmt === 'h2') wrapSelection('\n<h2>', '</h2>\n');
       else if (fmt === 'h3') wrapSelection('\n<h3>', '</h3>\n');
       else if (fmt === 'h4') wrapSelection('\n<h4>', '</h4>\n');
@@ -1490,7 +1613,22 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       else if (fmt === 'link') wrapSelection('<a href="https://">', '</a>');
       else if (fmt === 'table') wrapSelection('\n<table>\n  <thead><tr><th>শিরোনাম</th><th>মান</th></tr></thead>\n  <tbody><tr><td>', '</td><td>—</td></tr></tbody>\n</table>\n');
       else if (fmt === 'footnote') wrapSelection('<sup id="fnref-1"><a href="#fn-1">[১]</a></sup>', '');
-      renderStats?.();
+      else if (fmt === 'highlight') wrapSelection('<mark>', '</mark>');
+      else if (fmt === 'br') insertAtCursor('<br />', '', '');
+      else if (fmt === 'emoji') {
+        document.getElementById('ed-emoji-palette')?.classList.toggle('hidden');
+        document.getElementById('ed-emoji-palette')?.classList.toggle('flex');
+        return;
+      }
+      renderStats();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-emoji]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      insertAtCursor(btn.dataset.emoji || '', '', btn.dataset.emoji || '');
+      document.getElementById('ed-emoji-palette')?.classList.add('hidden');
+      document.getElementById('ed-emoji-palette')?.classList.remove('flex');
     });
   });
 
@@ -1520,6 +1658,8 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       coverImageUrl: (document.getElementById('ed-cover-url') as HTMLInputElement).value,
       coverAlt: (document.getElementById('ed-cover-alt') as HTMLInputElement).value,
       coverCaption: (document.getElementById('ed-cover-caption') as HTMLInputElement).value,
+      coverCredit: (document.getElementById('ed-cover-credit') as HTMLInputElement).value,
+      coverLayout: ((document.getElementById('ed-cover-layout') as HTMLSelectElement).value === 'column' ? 'column' : 'full'),
       audioUrl: (document.getElementById('ed-audio-url') as HTMLInputElement).value,
       audioTitle: (document.getElementById('ed-audio-title') as HTMLInputElement).value,
       audioDescription: (document.getElementById('ed-audio-description') as HTMLTextAreaElement).value,

@@ -1088,7 +1088,74 @@ export function renderFooter(): string {
           <p class="text-xs text-[var(--text-muted)]">© ${year} ${escapeHtml(settings.siteName || 'পরিসর')}</p>
         </div>
       </div>
-    </footer>`;
+    </footer>
+    <div id="article-lightbox" class="lightbox-root" role="dialog" aria-modal="true" aria-label="ছবি বড় করে দেখুন" aria-hidden="true">
+      <button type="button" class="lightbox-close" aria-label="বন্ধ করুন">×</button>
+      <img class="lightbox-image" src="" alt="" referrerpolicy="no-referrer" />
+      <p class="lightbox-caption"></p>
+    </div>`;
+}
+
+let lightboxBound = false;
+
+/** One delegated handler serves the cover plate and every inline article image. */
+function initArticleLightbox(): void {
+  if (lightboxBound) return;
+  const root = document.getElementById('article-lightbox');
+  if (!root) return;
+  lightboxBound = true;
+
+  const image = root.querySelector<HTMLImageElement>('.lightbox-image');
+  const caption = root.querySelector<HTMLElement>('.lightbox-caption');
+  let lastFocus: HTMLElement | null = null;
+
+  const open = (src: string, alt: string) => {
+    if (!image || !src) return;
+    lastFocus = document.activeElement as HTMLElement | null;
+    image.src = src;
+    image.alt = alt;
+    if (caption) caption.textContent = alt;
+    root.classList.add('is-open');
+    root.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    root.querySelector<HTMLButtonElement>('.lightbox-close')?.focus();
+  };
+
+  const close = () => {
+    if (!root.classList.contains('is-open')) return;
+    root.classList.remove('is-open');
+    root.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    if (image) image.src = '';
+    lastFocus?.focus?.();
+  };
+
+  document.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+
+    if (root.contains(target)) {
+      if (target === root || target.closest('.lightbox-close')) close();
+      return;
+    }
+
+    const trigger = target.closest<HTMLElement>('[data-zoom-src]');
+    if (trigger?.dataset.zoomSrc) {
+      event.preventDefault();
+      open(trigger.dataset.zoomSrc, trigger.dataset.zoomAlt || '');
+      return;
+    }
+
+    const inline = target.closest<HTMLImageElement>('.article-prose img');
+    if (inline && !target.closest('a')) {
+      event.preventDefault();
+      open(inline.currentSrc || inline.src, inline.alt || '');
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  });
 }
 
 let docDropdownCleanup: (() => void) | null = null;
@@ -1517,6 +1584,7 @@ function renderAuthPopoverContent(errorMsg = ''): string {
 }
 
 export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: string) => void): void {
+  initArticleLightbox();
   if (docDropdownCleanup) {
     docDropdownCleanup();
     docDropdownCleanup = null;

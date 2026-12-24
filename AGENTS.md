@@ -37,3 +37,13 @@
 - Vercel transpiles each `api/**` file on its own and runs it as ESM: relative imports need the `.js` specifier (`../_lib/email.js`) or they fail with `ERR_MODULE_NOT_FOUND`.
 - Until the migration runs, `GET /api/comments` answers `ready:false` and the article shows "মন্তব্য সিস্টেম এখনো চালু হয়নি" instead of an error.
 - The reader settings popover is a 360px card: light swatches in one row of 6, dark in one row of 7, green `#1B5E43` active ring, size 85–140%.
+
+## Article cover, live preview and mobile reading (as of #58)
+
+- `posts` gained `cover_layout` (`full` | `column`) and `cover_credit` in migration `20261224120000_post_cover_layout_and_credit.sql`. `saveRemotePost()` retries without those two keys when PostgREST answers `PGRST204`, so a database that has not run the migration still saves articles; only the layout choice is lost.
+- `renderCoverFigure(post, variant)` in `src/pages/article.ts` draws both layouts: `full` sits above the three-column grid, `column` renders inside `#article-body-container` above the body. The plate is borderless, `border-radius: 12px`, `aspect-ratio: 21/9` capped at `450px` on desktop and `16/10` / `320px` below `1023px`.
+- Caption markup is `.article-cover-caption` (13.5px, `#52525b`, `margin-top: 10px`) with an optional right-aligned `.article-cover-credit` rendered as `ছবি: …`.
+- The lightbox lives in the shell (`#article-lightbox`, `initArticleLightbox()`), so one delegated click handler serves the cover button (`[data-zoom-src]`) and every `.article-prose img`; Escape, backdrop and the close button all dismiss it.
+- CMS editor preview is always on (`#ed-live-preview`) and re-renders from `renderStats()`, which runs on `input`, on `paste` and after every toolbar action. `insertAtCursor()` dispatches a synthetic `input` event, so toolbar output reaches the preview and the autosave timer.
+- The sanitizer allowlist now carries `h1`, `mark`, `sup`, `span`, `div` and `class`, which the toolbar's H1 / হাইলাইট / টীকা / কলআউট buttons emit.
+- Mobile article flow: the left and right rails are `hidden lg:block`; the TOC becomes the `<details class="mobile-toc">` accordion above the body, and the audio card becomes `#article-audio-mini`, a sticky bar that mirrors the same TTS controller and pushes `#article-mobile-dock` up while visible.
