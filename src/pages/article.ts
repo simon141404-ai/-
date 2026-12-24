@@ -175,138 +175,9 @@ export function renderArticlePage(slug: string): string {
           ${post.coverCaption ? `<figcaption class="mt-2.5 text-xs text-[var(--text-muted)]">${escapeHtml(post.coverCaption)}</figcaption>` : ''}
         </figure>
 
-<!-- Podcast-style vertical audio card -->
-        <section
-          id="article-audio-card"
-          class="no-print mb-8 w-full max-w-[360px] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 shadow-[0_16px_40px_-28px_rgba(15,23,42,0.45)]"
-          aria-label="প্রবন্ধটি শুনুন"
-        >
-          <div class="flex items-start gap-3">
-            <img
-              src="${escapeHtml(resolveCoverImageUrl(post))}"
-              alt=""
-              referrerpolicy="no-referrer"
-              class="h-11 w-11 shrink-0 rounded-xl object-cover border border-[var(--border-hairline)]"
-              onerror="this.style.display='none';"
-            />
-            <div class="min-w-0">
-              <div class="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[var(--accent-text)]">
-                <span class="pulse-dot" aria-hidden="true"></span>
-                <span id="article-audio-badge">শোনার জন্য প্রস্তুত</span>
-              </div>
-              <h2 class="mt-0.5 text-[12.5px] font-semibold leading-snug text-[var(--text-primary)] line-clamp-2">
-                ${escapeHtml(post.title)}
-              </h2>
-            </div>
-          </div>
-
-          <div class="mt-4">
-            <input
-              type="range"
-              min="0"
-              max="1000"
-              step="1"
-              value="0"
-              id="article-audio-seek"
-              aria-label="অডিও অগ্রগতি"
-              class="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border-strong)] accent-[var(--accent)]"
-            />
-            <div class="mt-1.5 flex items-center justify-between text-[10.5px] tabular-nums text-[var(--text-muted)]">
-              <span id="article-audio-elapsed">০:০০</span>
-              <span id="article-audio-duration">০:০০</span>
-            </div>
-          </div>
-
-          <div class="mt-3 flex items-center justify-center gap-6">
-            <button
-              type="button"
-              id="article-audio-back15"
-              aria-label="১৫ সেকেন্ড পেছনে"
-              title="১৫ সেকেন্ড পেছনে"
-              class="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              ${icons.rotateBack('w-4 h-4')}<span>১৫</span>
-            </button>
-            <button
-              type="button"
-              id="article-audio-play"
-              aria-label="শোনা শুরু করুন"
-              class="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-[0_8px_20px_-8px_rgba(27,94,58,0.7)] transition-transform hover:scale-[1.04] cursor-pointer"
-            >
-              ${icons.play('w-6 h-6')}
-            </button>
-            <button
-              type="button"
-              id="article-audio-forward15"
-              aria-label="১৫ সেকেন্ড সামনে"
-              title="১৫ সেকেন্ড সামনে"
-              class="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <span>১৫</span>${icons.rotateForward('w-4 h-4')}
-            </button>
-          </div>
-
-          <div class="mt-4">
-            <div class="mb-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">গতি</div>
-            <div class="grid grid-cols-4 gap-1 rounded-xl border border-[var(--border-hairline)] bg-black/[0.03] p-1 dark:bg-white/[0.04]">
-              ${[1, 1.25, 1.5, 2]
-                .map(
-                  (r) => `
-                <button
-                  type="button"
-                  data-audio-rate="${r}"
-                  aria-pressed="${r === 1 ? 'true' : 'false'}"
-                  class="rounded-[9px] py-1.5 text-[11px] transition-colors cursor-pointer ${
-                    r === 1
-                      ? 'bg-[var(--bg-canvas)] font-semibold text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--accent)]'
-                      : 'text-[var(--text-secondary)] hover:bg-black/[0.04] dark:hover:bg-white/10'
-                  }"
-                >
-                  ${r === 1 ? '১x' : r === 2 ? '২x' : toBnDigits(r) + 'x'}
-                </button>`,
-                )
-                .join('')}
-            </div>
-          </div>
-
-          <div class="mt-3">
-            <div class="mb-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">স্লিপ টাইমার</div>
-            <div class="grid grid-cols-3 gap-1">
-              ${[
-                { id: '15', label: '১৫ মিনিট' },
-                { id: '30', label: '৩০ মিনিট' },
-                { id: 'end', label: 'প্রবন্ধ শেষে' },
-              ]
-                .map(
-                  (opt) => `
-                <button
-                  type="button"
-                  data-audio-sleep="${opt.id}"
-                  aria-pressed="false"
-                  class="rounded-lg border border-[var(--border-hairline)] px-1 py-1.5 text-[10.5px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  ${opt.label}
-                </button>`,
-                )
-                .join('')}
-            </div>
-          </div>
-
-          <label class="mt-3 flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-muted)]">
-            <span>ভয়েস</span>
-            <select id="article-audio-voice" class="max-w-[190px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1.5 text-[10.5px] text-[var(--text-secondary)]">
-              <option value="">স্বয়ংক্রিয় বাংলা ভয়েস</option>
-            </select>
-          </label>
-
-          <p id="article-audio-status" class="mt-2 text-[10.5px] leading-relaxed text-[var(--text-muted)]" aria-live="polite">
-            শোনার জন্য Play চাপুন।
-          </p>
-        </section>
-
         <!-- Two-Column Asymmetric Reading Canvas (Body + Sticky Margin Rail) -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <article id="article-body-container" class="order-2 lg:order-2 lg:col-span-9">
+        <div class="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-10 lg:gap-14 items-start">
+          <article id="article-body-container" class="order-2 lg:order-2">
             <div class="article-prose" lang="bn">
               ${bodyWithIds}
             </div>
@@ -339,7 +210,7 @@ export function renderArticlePage(slug: string): string {
           </article>
 
           <!-- Left sticky rail: progress, contents and four round actions, no boxes -->
-          <aside class="no-print order-1 lg:order-1 lg:col-span-3 lg:sticky lg:top-24 space-y-6">
+          <aside class="no-print order-1 lg:order-1 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto subtle-scroll lg:pr-1 space-y-6">
             <div>
               <div class="flex items-center justify-between gap-2 text-[11px]">
                 <span id="rail-time-left" class="font-medium tabular-nums text-[var(--text-secondary)]">
@@ -355,6 +226,135 @@ export function renderArticlePage(slug: string): string {
                 <span data-live-readers-text>১ জন এখন এটি পড়ছেন</span>
               </p>
             </div>
+
+            <!-- Podcast-style vertical audio card (rail) -->
+            <section
+                id="article-audio-card"
+                class="no-print w-full max-w-[360px] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 sm:p-5 shadow-[0_16px_40px_-28px_rgba(15,23,42,0.45)]"
+                aria-label="প্রবন্ধটি শুনুন"
+            >
+                <div class="flex items-start gap-3">
+                  <img
+                    src="${escapeHtml(resolveCoverImageUrl(post))}"
+                    alt=""
+                    referrerpolicy="no-referrer"
+                    class="h-11 w-11 shrink-0 rounded-xl object-cover border border-[var(--border-hairline)]"
+                    onerror="this.style.display='none';"
+                  />
+                  <div class="min-w-0">
+                    <div class="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[var(--accent-text)]">
+                      <span class="pulse-dot" aria-hidden="true"></span>
+                      <span id="article-audio-badge">শোনার জন্য প্রস্তুত</span>
+                    </div>
+                    <h2 class="mt-0.5 text-[12.5px] font-semibold leading-snug text-[var(--text-primary)] line-clamp-2">
+                      ${escapeHtml(post.title)}
+                    </h2>
+                  </div>
+                </div>
+
+                <div class="mt-4">
+                  <input
+                    type="range"
+                    min="0"
+                    max="1000"
+                    step="1"
+                    value="0"
+                    id="article-audio-seek"
+                    aria-label="অডিও অগ্রগতি"
+                    class="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border-strong)] accent-[var(--accent)]"
+                  />
+                  <div class="mt-1.5 flex items-center justify-between text-[10.5px] tabular-nums text-[var(--text-muted)]">
+                    <span id="article-audio-elapsed">০:০০</span>
+                    <span id="article-audio-duration">০:০০</span>
+                  </div>
+                </div>
+
+                <div class="mt-3 flex items-center justify-center gap-6">
+                  <button
+                    type="button"
+                    id="article-audio-back15"
+                    aria-label="১৫ সেকেন্ড পেছনে"
+                    title="১৫ সেকেন্ড পেছনে"
+                    class="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    ${icons.rotateBack('w-4 h-4')}<span>১৫</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="article-audio-play"
+                    aria-label="শোনা শুরু করুন"
+                    class="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-[0_8px_20px_-8px_rgba(27,94,58,0.7)] transition-transform hover:scale-[1.04] cursor-pointer"
+                  >
+                    ${icons.play('w-6 h-6')}
+                  </button>
+                  <button
+                    type="button"
+                    id="article-audio-forward15"
+                    aria-label="১৫ সেকেন্ড সামনে"
+                    title="১৫ সেকেন্ড সামনে"
+                    class="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <span>১৫</span>${icons.rotateForward('w-4 h-4')}
+                  </button>
+                </div>
+
+                <div class="mt-4">
+                  <div class="mb-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">গতি</div>
+                  <div class="grid grid-cols-4 gap-1 rounded-xl border border-[var(--border-hairline)] bg-black/[0.03] p-1 dark:bg-white/[0.04]">
+                    ${[1, 1.25, 1.5, 2]
+                      .map(
+                        (r) => `
+                      <button
+                        type="button"
+                        data-audio-rate="${r}"
+                        aria-pressed="${r === 1 ? 'true' : 'false'}"
+                        class="rounded-[9px] py-1.5 text-[11px] transition-colors cursor-pointer ${
+                          r === 1
+                            ? 'bg-[var(--bg-canvas)] font-semibold text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--accent)]'
+                            : 'text-[var(--text-secondary)] hover:bg-black/[0.04] dark:hover:bg-white/10'
+                        }"
+                      >
+                        ${r === 1 ? '১x' : r === 2 ? '২x' : toBnDigits(r) + 'x'}
+                      </button>`,
+                      )
+                      .join('')}
+                  </div>
+                </div>
+
+                <div class="mt-3">
+                  <div class="mb-1.5 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">স্লিপ টাইমার</div>
+                  <div class="grid grid-cols-3 gap-1">
+                    ${[
+                      { id: '15', label: '১৫ মিনিট' },
+                      { id: '30', label: '৩০ মিনিট' },
+                      { id: 'end', label: 'প্রবন্ধ শেষে' },
+                    ]
+                      .map(
+                        (opt) => `
+                      <button
+                        type="button"
+                        data-audio-sleep="${opt.id}"
+                        aria-pressed="false"
+                        class="rounded-lg border border-[var(--border-hairline)] px-1 py-1.5 text-[10.5px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                      >
+                        ${opt.label}
+                      </button>`,
+                      )
+                      .join('')}
+                  </div>
+                </div>
+
+                <label class="mt-3 flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-muted)]">
+                  <span>ভয়েস</span>
+                  <select id="article-audio-voice" class="max-w-[190px] flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1.5 text-[10.5px] text-[var(--text-secondary)]">
+                    <option value="">স্বয়ংক্রিয় বাংলা ভয়েস</option>
+                  </select>
+                </label>
+
+                <p id="article-audio-status" class="mt-2 text-[10.5px] leading-relaxed text-[var(--text-muted)]" aria-live="polite">
+                  শোনার জন্য Play চাপুন।
+                </p>
+            </section>
 
             ${
               toc.length > 0
