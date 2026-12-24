@@ -46,12 +46,21 @@ export function getAdminSession(): AdminSession | null {
 /** Refreshes an existing Auth session and revalidates the server-side admin profile. */
 export async function restoreAdminSession(): Promise<void> {
   if (!isSupabaseConfigured()) return;
+
+  let remote;
   try {
-    const remote = await getValidSupabaseSession();
-    if (!remote) return;
+    remote = await getValidSupabaseSession();
+  } catch {
+    // Only a dead token ends the session; a reader account must stay signed in.
+    await signOutSupabase().catch(() => undefined);
+    return;
+  }
+  if (!remote) return;
+
+  try {
     const profile = await getAdminProfile(remote.user.id, remote.access_token);
     if (profile.email.toLowerCase() !== (remote.user.email || profile.email).toLowerCase()) {
-      throw new Error('অ্যাকাউন্টের ইমেইল যাচাই করা যায়নি।');
+      throw new Error('অ্যাকাউন্টের ইমেইল যাচাই করা যায়নি।');
     }
     saveSupabaseSession({
       ...remote,
@@ -62,7 +71,8 @@ export async function restoreAdminSession(): Promise<void> {
       },
     });
   } catch {
-    await signOutSupabase().catch(() => undefined);
+    // A reader account has no admin row: drop the admin badge, keep the session.
+    if (remote.admin_profile) saveSupabaseSession({ ...remote, admin_profile: undefined });
   }
 }
 
