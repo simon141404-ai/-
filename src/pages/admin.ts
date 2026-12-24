@@ -29,7 +29,9 @@ import {
 import {
   DEFAULT_DEMO_EMAIL,
   DEFAULT_DEMO_PASS,
+  OWNER_ADMIN_EMAIL,
   getAdminSession,
+  isOwnerAdminEmail,
   loginAdmin,
   logoutAdmin,
 } from '../services/authService';
@@ -120,7 +122,8 @@ export function renderAdminLoginPage(): string {
         <form id="admin-login-form" class="space-y-4">
           <div>
             <label for="login-email" class="block text-sm font-medium mb-1.5">ইমেইল ঠিকানা</label>
-            <input id="login-email" type="email" required autocomplete="username" placeholder="আপনার Admin ইমেইল" class="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
+            <input id="login-email" type="email" value="${escapeHtml(OWNER_ADMIN_EMAIL)}" required autocomplete="username" placeholder="আপনার Admin ইমেইল" class="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
+            <p class="mt-1.5 text-[11px] text-[var(--text-muted)]">শুধু মালিকের অ্যাকাউন্ট দিয়ে প্রবেশ করা যায় — অন্য কোনো ইমেইল গ্রহণ করা হয় না।</p>
           </div>
           <div>
             <label for="login-password" class="block text-sm font-medium mb-1.5">পাসওয়ার্ড</label>
@@ -148,13 +151,25 @@ export function bindAdminLoginEvents(navigate: (url: string) => void): void {
     if (passEl) passEl.value = DEFAULT_DEMO_PASS;
   });
 
+  if (emailEl && !emailEl.value) emailEl.value = OWNER_ADMIN_EMAIL;
+  window.setTimeout(() => passEl?.focus(), 60);
+
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!emailEl || !passEl || !errEl) return;
+    if (!isOwnerAdminEmail(emailEl.value)) {
+      errEl.textContent = `শুধু মালিকের অ্যাকাউন্ট (${OWNER_ADMIN_EMAIL}) দিয়ে প্রবেশ করা যায়।`;
+      errEl.classList.remove('hidden');
+      emailEl.focus();
+      return;
+    }
+    errEl.classList.add('hidden');
     const res = await loginAdmin(emailEl.value, passEl.value);
     if (!res.ok) {
       errEl.textContent = res.error || 'লগইন ব্যর্থ হয়েছে।';
       errEl.classList.remove('hidden');
+      passEl.value = '';
+      passEl.focus();
       return;
     }
     try {

@@ -5,8 +5,10 @@ import {
   getPostCountByPillar,
   getPostCountByTopic,
   getTheme,
+  initializeRemoteData,
 } from '../services/dataStore';
 import { NEWSLETTER_EMAIL_RE, subscribeNewsletter } from '../services/newsletter';
+import { attachOwnerAdminProfile } from '../services/authService';
 import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTypes';
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
@@ -2133,12 +2135,13 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
   };
 
   /** One sign-in path for both methods: storage, header, toast and the page behind. */
-  const completeReaderSignIn = (session: SupabaseSession, fallbackEmail: string) => {
+  const completeReaderSignIn = async (session: SupabaseSession, fallbackEmail: string) => {
     const meta = (session.user as { user_metadata?: Record<string, string> }).user_metadata || {};
     const reader = saveSignedInReader(
       session.user.email || fallbackEmail,
       meta.display_name || meta.full_name || meta.name,
     );
+    const isOwner = await attachOwnerAdminProfile(session).catch(() => false);
     authMode = 'otp';
     authPasswordSignup = false;
     authNotice = { kind: 'success', text: `স্বাগতম, ${reader.name}! আপনি এখন সাইন-ইন করা আছেন।` };
@@ -2146,6 +2149,13 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     refreshAuthUi();
     showToast(`স্বাগতম, ${reader.name}!`, 'success');
     notifyAuthChanged();
+    if (isOwner && onNavigate) {
+      showToast('মালিক অ্যাকাউন্ট — সম্পাদক প্যানেলে নিয়ে যাচ্ছি…', 'info');
+      // Drafts are RLS-hidden until the admin token is present, so reload first.
+      await initializeRemoteData().catch(() => undefined);
+      closePopovers();
+      onNavigate('/admin');
+    }
     return reader;
   };
 
@@ -2219,7 +2229,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       if (submit) { submit.disabled = true; submit.textContent = 'যাচাই হচ্ছে…'; }
       try {
         const session = await verifyReaderEmailOtp(pending.email, code);
-        completeReaderSignIn(session, pending.email);
+        await completeReaderSignIn(session, pending.email);
       } catch (error) {
         setAuthNotice('error', error instanceof Error ? error.message : 'কোড যাচাই করা যায়নি।');
         const next = authPopover?.querySelector<HTMLInputElement>('#nav-auth-otp-input');
@@ -2282,7 +2292,7 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
         const session = authPasswordSignup
           ? await signUpReaderWithPassword(email, password, displayName)
           : await signInReaderWithPassword(email, password);
-        completeReaderSignIn(session, email);
+        await completeReaderSignIn(session, email);
       } catch (error) {
         failPassword(error instanceof Error ? error.message : 'প্রবেশ করা যায়নি। আবার চেষ্টা করুন।');
       } finally {

@@ -1,4 +1,5 @@
 import type { AdminSession } from '../types';
+import type { SupabaseSession } from './supabaseClient';
 import {
   getAdminProfile,
   getValidSupabaseSession,
@@ -15,6 +16,13 @@ const LOCAL_SESSION_KEY = 'porishor_admin_session_v1';
 
 export const DEFAULT_DEMO_EMAIL = 'admin@porishor.example';
 export const DEFAULT_DEMO_PASS = 'Porishor#2026';
+
+/** The single account allowed to open the CMS. Every other login is refused here. */
+export const OWNER_ADMIN_EMAIL = 'simon141.404@gmail.com';
+
+export function isOwnerAdminEmail(email?: string | null): boolean {
+  return (email || '').trim().toLowerCase() === OWNER_ADMIN_EMAIL;
+}
 
 export function getAdminSession(): AdminSession | null {
   if (LOCAL_PREVIEW_AUTH_ENABLED && !isSupabaseConfigured()) {
@@ -34,6 +42,7 @@ export function getAdminSession(): AdminSession | null {
 
   const remote = readSupabaseSession();
   if (!remote?.admin_profile || remote.expires_at <= Date.now()) return null;
+  if (!isOwnerAdminEmail(remote.admin_profile.email)) return null;
   return {
     email: remote.admin_profile.email,
     displayName: remote.admin_profile.display_name,
@@ -59,6 +68,9 @@ export async function restoreAdminSession(): Promise<void> {
 
   try {
     const profile = await getAdminProfile(remote.user.id, remote.access_token);
+    if (!isOwnerAdminEmail(profile.email)) {
+      throw new Error('এই অ্যাকাউন্টের Admin access সক্রিয় নেই।');
+    }
     if (profile.email.toLowerCase() !== (remote.user.email || profile.email).toLowerCase()) {
       throw new Error('অ্যাকাউন্টের ইমেইল যাচাই করা যায়নি।');
     }
@@ -114,6 +126,9 @@ export async function loginAdmin(
   try {
     const remote = await signInWithPassword(normalizedEmail, password);
     const profile = await getAdminProfile(remote.user.id, remote.access_token);
+    if (!isOwnerAdminEmail(profile.email)) {
+      throw new Error(`শুধু মালিকের অ্যাকাউন্ট (${OWNER_ADMIN_EMAIL}) দিয়ে প্রবেশ করা যায়।`);
+    }
     if (profile.email.toLowerCase() !== normalizedEmail) {
       throw new Error('অ্যাকাউন্টের ইমেইল যাচাই করা যায়নি।');
     }
@@ -141,6 +156,29 @@ export async function loginAdmin(
       ok: false,
       error: error instanceof Error ? error.message : 'লগইন ব্যর্থ হয়েছে।',
     };
+  }
+}
+
+/**
+ * Adds the admin badge when the signed-in account is the allowlisted owner, so
+ * signing in from the reader popover also opens the CMS without a second login.
+ */
+export async function attachOwnerAdminProfile(session: SupabaseSession): Promise<boolean> {
+  if (!isOwnerAdminEmail(session.user.email)) return false;
+  try {
+    const profile = await getAdminProfile(session.user.id, session.access_token);
+    if (!isOwnerAdminEmail(profile.email)) return false;
+    saveSupabaseSession({
+      ...session,
+      admin_profile: {
+        email: profile.email,
+        display_name: profile.display_name,
+        role: profile.role,
+      },
+    });
+    return true;
+  } catch {
+    return false;
   }
 }
 

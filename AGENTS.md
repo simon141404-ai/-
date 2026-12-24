@@ -71,3 +71,11 @@
 - Below 480px `#nav-auth-popover` switches to `position: fixed` with 12px viewport insets (see `src/index.css`) — anchored to the right-hand header button it used to hang 16px off the left edge.
 - Email codes still need a working SMTP provider in Supabase; the built-in mailer allows only a few messages per hour, which surfaces as `rate-limit` in Bangla.
 - A dead refresh token now signs the reader out locally: `comments.ts` calls `clearExpiredSession()` (drops `porishor_reader_auth_v1`, fires `porishor:auth-changed`) on a failed refresh and on any 401 from `/api/comments` or `/api/profile`, so the header never claims a session that no longer exists.
+
+## Single-owner CMS (as of #61)
+
+- `OWNER_ADMIN_EMAIL` in `src/services/authService.ts` (`simon141.404@gmail.com`) is the only account that may open `/admin`. `loginAdmin` refuses every other address before it reaches Supabase, `getAdminSession()` and `restoreAdminSession()` drop the admin badge for anyone else, and `getAdminProfile()` still requires an active `admin_users` row.
+- `/admin/login` prefills the owner address, focuses the password box and clears it after a rejected attempt; a successful login calls `initializeRemoteData()` and lands on the dashboard in one step.
+- `attachOwnerAdminProfile(session)` adds the admin badge when the owner signs in from the reader popover, so `completeReaderSignIn()` reloads the CMS data and navigates to `/admin` without a second login.
+- The database already gates every CMS write through `private.is_admin()`; `20261227090000_owner_only_cms.sql` narrows that function to the owner email and deactivates any other admin row (run it in the SQL Editor).
+- Only one `admin_users` row exists in the live project, so a reader account can sign in but never sees CMS data or the dashboard.
