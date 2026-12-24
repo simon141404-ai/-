@@ -1,26 +1,15 @@
 /**
- * Square "প" badge that sits left of the wordmark in the header and footer.
- * Kept as plain Tailwind classes so both places share one definition.
+ * Porishor emblem: a horizon arc rising over an open book.
+ * Drawn as solid shapes on an emerald tile so it stays legible at 28px,
+ * where the earlier hairline line-art mark disappeared.
+ * The splash in index.html and public/porishor-mark.svg carry the same geometry.
  */
-export function renderBrandBadge(size: 'sm' | 'lg' = 'sm'): string {
-  const scale = size === 'lg' ? 'text-[22px] px-3 py-1.5' : 'text-[17px] px-2.5 py-1';
-  return `<span class="porishor-brand-badge inline-flex items-center justify-center rounded-md bg-emerald-800 ${scale} font-bold leading-none text-white">প</span>`;
-}
-
-/**
- * Inline Porishor mark: horizon arc, open book page, sound bars.
- * Strokes use currentColor and var(--accent) so one file works in light and dark themes.
- */
-export function renderBrandMark(className = ''): string {
-  return `<svg class="porishor-mark ${className}" viewBox="0 0 120 120" fill="none" aria-hidden="true" focusable="false">
-    <path d="M28 52C28 34.3269 42.3269 20 60 20C77.6731 20 92 34.3269 92 52" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
-    <path d="M38 52C38 39.8497 47.8497 30 60 30C72.1503 30 82 39.8497 82 52" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" />
-    <path d="M24 54C35 50 48 53 60 61V94C48 86 35 83 24 87V54Z" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" />
-    <path d="M32 66C39 64 46 66 53 70" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" />
-    <path d="M32 76C39 74 46 76 53 80" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-    <path d="M70 62V86" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
-    <path d="M80 54V94" stroke="var(--accent)" stroke-width="4.5" stroke-linecap="round" />
-    <path d="M90 60V88" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
-    <path d="M99 68V80" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+export function renderBrandEmblem(size: 'sm' | 'md' | 'lg' = 'sm'): string {
+  return `<svg class="porishor-emblem porishor-emblem--${size}" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+    <rect width="48" height="48" rx="12" fill="#065f46" />
+    <path d="M11.5 22.5a12.5 12.5 0 0 1 25 0" stroke="#ffffff" stroke-width="2.9" stroke-linecap="round" />
+    <path d="M17.5 22.5a6.5 6.5 0 0 1 13 0" stroke="#d9f0e4" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M9.6 28.8c4.7-1.7 9.7-.4 14.4 2.5v9.5c-4.7-2.9-9.7-4.2-14.4-2.5z" fill="#ffffff" />
+    <path d="M38.4 28.8c-4.7-1.7-9.7-.4-14.4 2.5v9.5c4.7-2.9 9.7-4.2 14.4-2.5z" fill="#ffffff" />
   </svg>`;
 }

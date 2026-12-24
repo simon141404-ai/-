@@ -1,14 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#fbfaf7"/>
-  <g transform="translate(6.4 7.2) scale(0.42)">
-    <path d="M28 52C28 34.3269 42.3269 20 60 20C77.6731 20 92 34.3269 92 52" stroke="#1E293B" stroke-width="9" stroke-linecap="round"/>
-    <path d="M38 52C38 39.8497 47.8497 30 60 30C72.1503 30 82 39.8497 82 52" stroke="#216e57" stroke-width="7" stroke-linecap="round"/>
-    <path d="M24 54C35 50 48 53 60 61V94C48 86 35 83 24 87V54Z" fill="#1E293B" fill-opacity="0.08" stroke="#1E293B" stroke-width="9" stroke-linejoin="round"/>
-    <path d="M32 66C39 64 46 66 53 70" stroke="#216e57" stroke-width="7" stroke-linecap="round"/>
-    <path d="M32 76C39 74 46 76 53 80" stroke="#1E293B" stroke-width="6" stroke-linecap="round"/>
-    <path d="M70 62V86" stroke="#1E293B" stroke-width="9" stroke-linecap="round"/>
-    <path d="M80 54V94" stroke="#216e57" stroke-width="9" stroke-linecap="round"/>
-    <path d="M90 60V88" stroke="#1E293B" stroke-width="9" stroke-linecap="round"/>
-    <path d="M99 68V80" stroke="#1E293B" stroke-width="8" stroke-linecap="round"/>
+  <title>পরিসর</title>
+  <rect width="64" height="64" rx="15" fill="#065f46" />
+  <g transform="translate(8 8) scale(1)">
+    <path d="M11.5 22.5a12.5 12.5 0 0 1 25 0" stroke="#ffffff" stroke-width="2.9" stroke-linecap="round" />
+    <path d="M17.5 22.5a6.5 6.5 0 0 1 13 0" stroke="#d9f0e4" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M9.6 28.8c4.7-1.7 9.7-.4 14.4 2.5v9.5c-4.7-2.9-9.7-4.2-14.4-2.5z" fill="#ffffff" />
+    <path d="M38.4 28.8c-4.7-1.7-9.7-.4-14.4 2.5v9.5c4.7-2.9 9.7-4.2 14.4-2.5z" fill="#ffffff" />
   </g>
 </svg>

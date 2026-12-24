@@ -27,7 +27,7 @@ import {
   SOCIAL_LABELS,
 } from '../services/siteChrome';
 import { getPillarIcon, icons } from './icons';
-import { renderBrandBadge } from './logo';
+import { renderBrandEmblem } from './logo';
 import {
   sendReaderEmailOtp,
   signInReaderWithPassword,
@@ -60,10 +60,10 @@ import {
 
 function renderBrandLogo(extraClass = '', logoUrl = '', logoAlt = ''): string {
   const name = escapeHtml(getDb().settings.siteName || 'পরিসর');
-  const badgeSize = extraClass.includes('footer') ? 'lg' : 'sm';
+  const badgeSize = extraClass.includes('footer') ? 'lg' : extraClass.includes('mobile') ? 'md' : 'sm';
   const mark = logoUrl
     ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(logoAlt)}" class="h-8 w-auto max-w-[160px] object-contain" decoding="async" />`
-    : renderBrandBadge(badgeSize);
+    : renderBrandEmblem(badgeSize);
   return `
     <span class="porishor-brand ${extraClass}">
       ${mark}
@@ -1175,7 +1175,7 @@ export function renderFooter(): string {
               ${
                 footer.logoUrl
                   ? `<img src="${escapeHtml(footer.logoUrl)}" alt="${escapeHtml(settings.siteName)}" class="h-9 w-auto max-w-[170px] object-contain" decoding="async" />`
-                  : renderBrandBadge('lg')
+                  : renderBrandEmblem('lg')
               }
               <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
             </span>

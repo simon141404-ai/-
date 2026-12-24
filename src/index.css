@@ -1223,33 +1223,30 @@ svg {
   color: var(--text-primary);
   line-height: 1;
 }
-.porishor-brand-mark,
-.porishor-brand .porishor-mark {
+/* Emblem tile: solid shapes, so it reads at any size. */
+.porishor-emblem {
   display: block;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  color: var(--text-primary);
-  overflow: visible;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
 }
-html.dark .porishor-brand-mark,
-html.dark .porishor-brand .porishor-mark { color: #e6efe8; }
+.porishor-emblem--sm { width: 30px; height: 30px; }
+.porishor-emblem--md { width: 28px; height: 28px; }
+.porishor-emblem--lg { width: 38px; height: 38px; }
 .porishor-brand-name {
   font-family: var(--font-serif);
   font-size: 25px;
   font-weight: 800;
   letter-spacing: 0;
 }
-.porishor-brand-header .porishor-mark { width: 36px; height: 36px; flex-basis: 36px; }
 .porishor-brand-header .porishor-brand-name {
   font-size: 23px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text-primary);
 }
-.porishor-brand-mobile .porishor-mark { width: 32px; height: 32px; flex-basis: 32px; }
 .porishor-brand-mobile .porishor-brand-name { font-size: 21px; }
-.porishor-brand-footer .porishor-mark { width: 42px; height: 42px; flex-basis: 42px; }
+.porishor-brand-footer .porishor-emblem { width: 40px; height: 40px; }
 .porishor-brand-footer .porishor-brand-name { font-size: 27px; }
 /* Brand green from the identity palette; lifted in dark mode for contrast on the canvas */
 .porishor-brand-footer .footer-brand-name { color: #1e6b47; }
