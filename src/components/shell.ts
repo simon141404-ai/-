@@ -983,58 +983,28 @@ function renderDropdownTopicsPane(
 
 export function renderFooter(): string {
   const { settings } = getDb();
-  const dark = getTheme() === 'dark';
+  const year = toBnDigits(new Date().getFullYear());
 
   return `
     <footer class="mt-20 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-        <!-- Newsletter: single slim card above the footer links -->
-        <div class="mx-auto mb-12 max-w-5xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] px-5 py-6 sm:px-8 sm:py-8">
-          <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-6">
-            <div class="min-w-0">
-              <h2 class="text-xl font-bold leading-snug text-[var(--text-primary)] sm:text-[22px]">ইমেইলে নতুন লেখা পান</h2>
-              <p class="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">পরিসর-এর নতুন লেখা সরাসরি আপনার ইনবক্সে পেতে যুক্ত হোন।</p>
-            </div>
-            <form id="footer-newsletter-form" class="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:w-auto" novalidate>
-              <label class="min-w-0 sm:w-[270px]">
-                <span class="sr-only">আপনার ইমেইল ঠিকানা</span>
-                <input
-                  type="email"
-                  id="footer-newsletter-email"
-                  required
-                  placeholder="আপনার ইমেইল ঠিকানা..."
-                  class="h-11 w-full rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors focus:border-[var(--accent)]"
-                />
-              </label>
-              <button
-                type="submit"
-                class="h-11 shrink-0 whitespace-nowrap rounded-full bg-[var(--accent)] px-6 text-sm font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
-              >
-                সাবস্ক্রাইব
-              </button>
-            </form>
-          </div>
-          <p id="footer-newsletter-status" class="mt-3 hidden text-xs font-medium"></p>
-        </div>
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <!-- Top row: brand on the left, links stacked on the right -->
+        <div class="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
+          <a href="/" data-link aria-label="${escapeHtml(settings.siteName)} — মূলপাতা" class="inline-flex shrink-0 items-center">
+            <span class="porishor-brand porishor-brand-footer">
+              ${renderBrandMark('porishor-brand-mark')}
+              <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
+            </span>
+          </a>
 
-        <!-- Identity and links -->
-        <div class="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
-          <div class="max-w-sm">
-            <a href="/" data-link aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-footer")}</a>
-            <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-              নিরপেক্ষ, বিজ্ঞাপনমুক্ত ও পাঠকবান্ধব বাংলা জ্ঞান প্ল্যাটফর্ম।
-            </p>
-          </div>
-
-          <div class="flex flex-col gap-4 text-sm lg:items-end">
-            <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[var(--text-secondary)] lg:justify-end" aria-label="সাইট তথ্য">
-              <a href="/about" data-link class="hover:text-[var(--accent-text)]">আমাদের সম্পর্কে</a>
+          <div class="flex flex-col gap-3 text-sm text-[var(--text-secondary)] sm:items-end">
+            <nav aria-label="সাইট তথ্য" class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:justify-end">
               <a href="/contact" data-link class="hover:text-[var(--accent-text)]">যোগাযোগ</a>
+              <a href="/terms" data-link class="hover:text-[var(--accent-text)]">শর্তাবলি</a>
               <a href="/privacy" data-link class="hover:text-[var(--accent-text)]">গোপনীয়তা নীতি</a>
-              <a href="/terms" data-link class="hover:text-[var(--accent-text)]">ব্যবহারের শর্তাবলি</a>
             </nav>
 
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[var(--text-secondary)] lg:justify-end">
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:justify-end">
               <button
                 type="button"
                 data-community-link="Facebook"
@@ -1043,28 +1013,32 @@ export function renderFooter(): string {
                 ${icons.facebook('w-4 h-4')}
                 <span>Facebook</span>
               </button>
+              <button
+                type="button"
+                data-community-link="YouTube"
+                class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)] cursor-pointer"
+              >
+                ${icons.youtube('w-4 h-4')}
+                <span>YouTube</span>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:justify-end">
               <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" title="প্রবন্ধের RSS XML ডাউনলোড" class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)]">
-                ${icons.rss('w-4 h-4')}
+                ${icons.rss('w-3.5 h-3.5')}
                 <span>Articles RSS</span>
               </a>
               <a href="/audio-rss.xml" download="porishor-audio-rss.xml" type="application/rss+xml" title="অডিও RSS XML ডাউনলোড" class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)]">
-                ${icons.headphones('w-4 h-4')}
+                ${icons.rss('w-3.5 h-3.5')}
                 <span>Audio RSS</span>
               </a>
-              <button type="button" data-theme-toggle aria-label="${dark ? 'হালকা থিম' : 'ডার্ক থিম'}" title="${dark ? 'হালকা থিম' : 'ডার্ক থিম'}" class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] hover:text-[var(--accent-text)] cursor-pointer">
-                ${dark ? icons.sun('w-4 h-4') : icons.moon('w-4 h-4')}
-              </button>
-              <button type="button" data-open-reader-settings aria-label="পাঠক সেটিংস" title="পাঠক সেটিংস" class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-hairline)] font-editorial text-[13px] font-bold hover:text-[var(--accent-text)] cursor-pointer">
-                Aa
-              </button>
             </div>
           </div>
         </div>
 
-        <!-- Copyright -->
-        <div class="mt-8 flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-5 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:justify-between">
-          <p>© ${toBnDigits(new Date().getFullYear())} ${escapeHtml(settings.siteName)}। সর্বস্বত্ব সংরক্ষিত।</p>
-          <p class="sm:whitespace-nowrap">বিজ্ঞাপনমুক্ত পাঠপরিবেশ</p>
+        <!-- Copyright bar -->
+        <div class="mt-8 border-t border-gray-200 pt-5 dark:border-[var(--border-hairline)]">
+          <p class="text-xs text-[var(--text-muted)]">© ${year} ${escapeHtml(settings.siteName || 'পরিসর')}</p>
         </div>
       </div>
     </footer>`;

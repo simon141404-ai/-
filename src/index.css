@@ -1251,6 +1251,9 @@ html.dark .porishor-brand .porishor-mark { color: #e6efe8; }
 .porishor-brand-mobile .porishor-brand-name { font-size: 21px; }
 .porishor-brand-footer .porishor-mark { width: 42px; height: 42px; flex-basis: 42px; }
 .porishor-brand-footer .porishor-brand-name { font-size: 27px; }
+/* Brand green from the identity palette; lifted in dark mode for contrast on the canvas */
+.porishor-brand-footer .footer-brand-name { color: #1e6b47; }
+html.dark .porishor-brand-footer .footer-brand-name { color: #58b892; }
 
 /* Splash styles live in index.html as critical CSS so the first paint is styled. */
 

@@ -52,29 +52,14 @@ const FONT_SIZE_KEY = 'porishor_font_size_v1';
 const SCHEMA_VERSION = 1;
 
 function createSeedDatabase(): AppDatabase {
-  const today = getDhakaDayKey();
   return {
     schemaVersion: SCHEMA_VERSION,
     pillars: INITIAL_PILLARS.map((p) => ({ ...p })),
     topics: INITIAL_TOPICS.map((t) => ({ ...t })),
     posts: INITIAL_POSTS.map((p) => ({ ...p })),
     media: INITIAL_MEDIA.map((m) => ({ ...m })),
-    dailyViews: INITIAL_POSTS.filter((p) => p.status === 'published').map((p) => ({
-      postId: p.id,
-      day: today,
-      count: Math.max(4, Math.round(p.totalViews * 0.08)),
-    })),
-    messages: [
-      {
-        id: 'msg-seed-1',
-        name: 'রিফাত চৌধুরী',
-        email: 'rifat.reader@example.com',
-        subject: 'প্রবন্ধের জন্য ধন্যবাদ',
-        message: 'নদীমাতৃক বাংলার বদ্বীপ বিষয়ক লেখাটি খুব তথ্যবহুল ছিল। ভবিষ্যতে সুন্দরবন সংরক্ষণ নিয়ে আরেকটি প্রবন্ধ পড়তে চাই।',
-        isRead: false,
-        createdAt: '2026-12-20T05:15:00Z',
-      },
-    ],
+    dailyViews: [],
+    messages: [],
     newsletterSubscribers: [],
     settings: { ...INITIAL_SETTINGS },
   };
