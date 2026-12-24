@@ -6,7 +6,7 @@
  */
 
 import { getValidSupabaseSession } from './supabaseClient';
-import { getSignedInReader } from './readerPrefs';
+import { getSignedInReader, signOutReader } from './readerPrefs';
 
 export interface ArticleComment {
   id: string;
@@ -20,11 +20,18 @@ export interface CommentsResult {
   ready: boolean;
 }
 
+/** An expired refresh token also has to drop the local card, or the header lies. */
+function clearExpiredSession(): void {
+  signOutReader();
+  document.dispatchEvent(new CustomEvent('porishor:auth-changed'));
+}
+
 async function accessToken(): Promise<string | null> {
   try {
     const session = await getValidSupabaseSession();
     return session?.access_token ?? null;
   } catch {
+    clearExpiredSession();
     return null;
   }
 }
@@ -62,7 +69,10 @@ export async function postComment(postId: string, body: string): Promise<PostCom
     code?: string;
   };
 
-  if (response.status === 401) throw new Error('আপনার সেশন শেষ হয়ে গেছে — আবার সাইন-ইন করুন।');
+  if (response.status === 401) {
+    clearExpiredSession();
+    throw new Error('আপনার সেশন শেষ হয়ে গেছে — আবার সাইন-ইন করুন।');
+  }
   if (!response.ok || !payload.ok) throw new Error(payload.message || 'মন্তব্য পাঠানো যায়নি। আবার চেষ্টা করুন।');
   return { pending: Boolean(payload.pending), comment: payload.comment || null };
 }
@@ -74,6 +84,10 @@ export async function deleteComment(id: string): Promise<void> {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (response.status === 401) {
+    clearExpiredSession();
+    throw new Error('আপনার সেশন শেষ হয়ে গেছে — আবার সাইন-ইন করুন।');
+  }
   if (!response.ok) throw new Error('মন্তব্য মুছে ফেলা যায়নি।');
 }
 
@@ -114,6 +128,10 @@ export async function saveReaderProfile(patch: { displayName?: string; avatarUrl
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(patch),
   });
+  if (response.status === 401) {
+    clearExpiredSession();
+    throw new Error('আপনার সেশন শেষ হয়ে গেছে — আবার সাইন-ইন করুন।');
+  }
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as { message?: string };
     throw new Error(payload.message || 'প্রোফাইল সংরক্ষণ করা যায়নি।');

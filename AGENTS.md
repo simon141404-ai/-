@@ -70,3 +70,4 @@
 - `ensureReaderProfile()` upserts `reader_profiles` after sign-in so comments show a display name; it is best effort and never blocks the session.
 - Below 480px `#nav-auth-popover` switches to `position: fixed` with 12px viewport insets (see `src/index.css`) — anchored to the right-hand header button it used to hang 16px off the left edge.
 - Email codes still need a working SMTP provider in Supabase; the built-in mailer allows only a few messages per hour, which surfaces as `rate-limit` in Bangla.
+- A dead refresh token now signs the reader out locally: `comments.ts` calls `clearExpiredSession()` (drops `porishor_reader_auth_v1`, fires `porishor:auth-changed`) on a failed refresh and on any 401 from `/api/comments` or `/api/profile`, so the header never claims a session that no longer exists.
