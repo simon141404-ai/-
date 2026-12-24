@@ -528,8 +528,7 @@ export function bindArticlePageEvents(slug: string): void {
   void recordRemotePostView(post.id).then((total) => {
     if (total === null) return;
     document.querySelectorAll<HTMLElement>(`[data-post-views="${post.id}"]`).forEach((el) => {
-      const date = el.textContent?.split(' · ')[0] || '';
-      el.textContent = `${date} · ${formatViewCount(total)}`;
+      el.textContent = formatViewCount(total);
     });
   });
 

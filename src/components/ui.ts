@@ -35,13 +35,13 @@ export function renderAuthorAvatar(name: string, sizeClass = 'w-10 h-10 text-sm'
 /** Author identity block: avatar, name, then date and view count on a muted second line. */
 export function renderAuthorBlock(post: Post, options: { showViews?: boolean; showUpdated?: boolean } = {}): string {
   const { showViews = true, showUpdated = false } = options;
+  const views = `<span data-post-views="${escapeHtml(post.id)}">${formatViewCount(post.totalViews)}</span>`;
   const meta = [
-    formatDhakaDate(post.publishedAt),
-    showViews ? formatViewCount(post.totalViews) : '',
-    showUpdated ? `হালনাগাদ: ${formatDhakaDate(post.updatedAt)}` : '',
+    escapeHtml(formatDhakaDate(post.publishedAt)),
+    showViews ? views : '',
+    showUpdated ? escapeHtml(`হালনাগাদ: ${formatDhakaDate(post.updatedAt)}`) : '',
   ]
     .filter(Boolean)
-    .map((part) => escapeHtml(part))
     .join(' · ');
 
   return `
@@ -49,7 +49,7 @@ export function renderAuthorBlock(post: Post, options: { showViews?: boolean; sh
       ${renderAuthorAvatar(post.authorName)}
       <div class="min-w-0">
         <a href="/writer/${encodeURIComponent(post.authorName)}" data-link class="block text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent-text)] truncate">${escapeHtml(post.authorName)}</a>
-        <div class="text-xs text-[var(--text-muted)] tabular-nums truncate"${showViews ? ` data-post-views="${escapeHtml(post.id)}"` : ''}>${meta}</div>
+        <div class="text-xs text-[var(--text-muted)] tabular-nums truncate">${meta}</div>
       </div>
     </div>`;
 }
