@@ -43,6 +43,30 @@ export function formatDhakaDate(isoString: string, includeTime = false): string 
   }
 }
 
+/** ISO instant -> `YYYY-MM-DDTHH:mm` in Asia/Dhaka, the value a datetime-local input expects. */
+export function toDhakaInputValue(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value || '';
+  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+}
+
+/** `datetime-local` value read as Asia/Dhaka (+06:00) -> UTC ISO instant. */
+export function fromDhakaInputValue(value: string): string {
+  if (!value) return '';
+  const date = new Date(`${value}:00+06:00`);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
 /** Compact international view-count label (e.g. 211K, 1.2M). */
 export function formatCompactCount(value: number): string {
   const safeValue = Number.isFinite(value) ? Math.max(0, value) : 0;

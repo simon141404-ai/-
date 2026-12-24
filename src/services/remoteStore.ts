@@ -1,4 +1,4 @@
-import type { AppDatabase, ContactMessage, MediaItem, NewsletterSubscriber, Pillar, Post, SiteSettings, Topic } from '../types';
+import type { AppDatabase, Author, ContactMessage, MediaItem, NewsletterSubscriber, Pillar, Post, SiteSettings, Topic } from '../types';
 import { INITIAL_PILLARS } from '../data/pillarsAndTopics';
 import {
   getSupabaseConfig,
@@ -119,7 +119,9 @@ function mapPost(row: Row, mediaById: Map<string, MediaItem>, viewsByPost: Map<s
     audioFileSizeBytes: Number(row.audio_file_size_bytes || 0),
     audioMimeType: row.audio_mime_type || '',
     authorName: row.author_name || 'সম্পাদনা পর্ষদ',
-    status: row.status === 'published' ? 'published' : 'draft',
+    status: mapPostStatus(row.status),
+    scheduledAt: row.scheduled_at || undefined,
+    tags: Array.isArray(row.tags) ? (row.tags as string[]) : undefined,
     isFeatured: Boolean(row.is_featured),
     featuredOrder: row.featured_order === null ? null : Number(row.featured_order),
     wordCount: stats.wordCount || Number(row.word_count || 0),
@@ -128,6 +130,10 @@ function mapPost(row: Row, mediaById: Map<string, MediaItem>, viewsByPost: Map<s
     updatedAt: row.updated_at || row.created_at,
     totalViews: Math.max(Number(row.views || 0), viewsByPost.get(row.id) || 0),
   };
+}
+
+function mapPostStatus(value: unknown): Post['status'] {
+  return value === 'published' || value === 'scheduled' || value === 'pending' ? value : 'draft';
 }
 
 function mapNewsletterSubscriber(row: Row): NewsletterSubscriber {
@@ -208,7 +214,7 @@ export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatab
   const token = session?.admin_profile ? session.access_token : undefined;
   const admin = Boolean(token);
 
-  const [pillarRows, topicRows, postRows, mediaRows, viewRows, settingsRows, messageRows, newsletterRows] = await Promise.all([
+  const [pillarRows, topicRows, postRows, mediaRows, viewRows, settingsRows, messageRows, newsletterRows, authorRows] = await Promise.all([
     fetchRows('pillars', 'select=id,slug,name_en,name_bn,description,sort_order,is_active&order=sort_order.asc', token),
     fetchRows('topics', 'select=id,pillar_id,slug,name_en,name_bn,description,is_active&order=slug.asc', token),
     fetchPostRows(token),
@@ -221,6 +227,9 @@ export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatab
     admin
       ? fetchRows('newsletter_subscribers', 'select=id,email,source,is_active,subscribed_at&order=subscribed_at.desc', token)
       : Promise.resolve([] as Row[]),
+    // The authors table ships in its own migration; a database without it still loads.
+    fetchRows('authors', 'select=id,name,role,bio,photo_url,twitter,facebook,website,is_active,created_at&order=created_at.asc', token)
+      .catch(() => [] as Row[]),
   ]);
 
   const pillars = pillarRows.map((row) => mapPillar(row, current));
@@ -252,6 +261,7 @@ export async function loadRemoteDatabase(current: AppDatabase): Promise<AppDatab
     dailyViews,
     messages: admin ? messageRows.map(mapContact) : [],
     newsletterSubscribers: admin ? newsletterRows.map(mapNewsletterSubscriber) : [],
+    authors: authorRows.length ? authorRows.map(mapAuthor) : current.authors,
     settings,
   };
 }
@@ -310,20 +320,31 @@ export async function saveRemotePost(post: Post, db: AppDatabase): Promise<void>
     featured_order: post.isFeatured ? post.featuredOrder : null,
     word_count: post.wordCount,
     reading_minutes: post.readingMinutes,
-    published_at: post.status === 'published' ? post.publishedAt : null,
+    published_at: post.status === 'published' || post.status === 'scheduled' ? post.publishedAt : null,
+    scheduled_at: post.status === 'scheduled' ? post.scheduledAt || post.publishedAt : null,
     updated_at: post.updatedAt,
   };
-  // The cover layout/credit columns ship in their own migration, so a database
-  // that has not run it yet must still save the article.
+  // The cover layout/credit/tags columns and the pending status ship in their own
+  // migration, so a database that has not run it yet must still save the article.
+  const withExtras = {
+    ...payload,
+    cover_layout: post.coverLayout === 'column' ? 'column' : 'full',
+    cover_credit: post.coverCredit || '',
+    tags: post.tags && post.tags.length ? post.tags : null,
+  };
   try {
-    await postJson(rowUrl('posts', 'on_conflict=id'), {
-      ...payload,
-      cover_layout: post.coverLayout === 'column' ? 'column' : 'full',
-      cover_credit: post.coverCredit || '',
-    }, session.access_token);
+    await postJson(rowUrl('posts', 'on_conflict=id'), withExtras, session.access_token);
   } catch (error) {
-    if (!/cover_layout|cover_credit|PGRST204|column .* does not exist/i.test(String(error))) throw error;
-    console.warn('[remoteStore] posts table is missing cover_layout/cover_credit; saving without them.');
+    const message = String(error);
+    if (/posts_status_check|invalid input value for enum|status_check/i.test(message)) {
+      console.warn('[remoteStore] posts_status_check rejects the pending status; run 20261226090000_authors_tags_and_pending_status.sql. Saving as draft.');
+      const status = post.status === 'pending' ? 'draft' : post.status;
+      await postJson(rowUrl('posts', 'on_conflict=id'), { ...withExtras, status }, session.access_token)
+        .catch(() => postJson(rowUrl('posts', 'on_conflict=id'), { ...payload, status }, session.access_token));
+      return;
+    }
+    if (!/cover_layout|cover_credit|tags|PGRST204|column .* does not exist/i.test(message)) throw error;
+    console.warn('[remoteStore] posts table is missing cover_layout/cover_credit/tags; saving without them.');
     await postJson(rowUrl('posts', 'on_conflict=id'), payload, session.access_token);
   }
 }
@@ -333,6 +354,45 @@ export async function deleteRemotePost(postId: string): Promise<void> {
   if (!isUuid(postId)) return;
   await deleteRows(rowUrl('post_views', `post_id=eq.${encodeFilter(postId)}`), session.access_token);
   await deleteRows(rowUrl('posts', `id=eq.${encodeFilter(postId)}`), session.access_token);
+}
+
+function mapAuthor(row: Row): Author {
+  const role = row.role === 'admin' || row.role === 'editor' ? row.role : 'writer';
+  return {
+    id: String(row.id),
+    name: String(row.name || ''),
+    role,
+    bio: String(row.bio || ''),
+    photoUrl: String(row.photo_url || ''),
+    twitter: String(row.twitter || ''),
+    facebook: String(row.facebook || ''),
+    website: String(row.website || ''),
+    isActive: row.is_active !== false,
+    createdAt: String(row.created_at || new Date().toISOString()),
+  };
+}
+
+export async function saveRemoteAuthor(author: Author): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(author.id)) return;
+  await postJson(rowUrl('authors', 'on_conflict=id'), {
+    id: author.id,
+    name: author.name,
+    role: author.role,
+    bio: author.bio,
+    photo_url: author.photoUrl || null,
+    twitter: author.twitter || null,
+    facebook: author.facebook || null,
+    website: author.website || null,
+    is_active: author.isActive,
+    created_at: author.createdAt,
+  }, session.access_token);
+}
+
+export async function deleteRemoteAuthor(authorId: string): Promise<void> {
+  if (!isUuid(authorId)) return;
+  const session = await adminSession();
+  await deleteRows(rowUrl('authors', `id=eq.${encodeFilter(authorId)}`), session.access_token);
 }
 
 export async function saveRemotePillar(pillar: Pillar): Promise<void> {
@@ -528,7 +588,11 @@ export async function saveRemoteNewsletterSubscriber(
 
 
 /** Upload a podcast audio file to the public bucket; only active admins may upload. */
-export async function uploadPodcastAudio(file: File, postId: string): Promise<{ url: string; path: string }> {
+export async function uploadPodcastAudio(
+  file: File,
+  postId: string,
+  onProgress?: (percent: number) => void,
+): Promise<{ url: string; path: string }> {
   const session = await adminSession();
   const allowed = ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/webm', 'audio/x-m4a'];
   if (!allowed.includes(file.type)) throw new Error('MP3, M4A, AAC, OGG, WAV বা WebM অডিও ফাইল দিন।');
@@ -536,19 +600,28 @@ export async function uploadPodcastAudio(file: File, postId: string): Promise<{ 
   const { url, key } = getSupabaseConfig();
   const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-90) || 'audio';
   const path = `${postId}/${crypto.randomUUID()}-${safeName}`;
-  const response = await fetch(`${url}/storage/v1/object/porishor-audio/${path.split('/').map(encodeURIComponent).join('/')}`, {
-    method: 'POST',
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${session.access_token}`,
-      'Content-Type': file.type,
-      'x-upsert': 'false',
-    },
-    body: file,
+  const endpoint = `${url}/storage/v1/object/porishor-audio/${path.split('/').map(encodeURIComponent).join('/')}`;
+  // XMLHttpRequest instead of fetch so the editor can show real upload progress.
+  const response = await new Promise<{ ok: boolean; body: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', endpoint);
+    xhr.setRequestHeader('apikey', key);
+    xhr.setRequestHeader('Authorization', `Bearer ${session.access_token}`);
+    xhr.setRequestHeader('Content-Type', file.type);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.upload.onprogress = (event) => {
+      if (onProgress && event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onload = () => resolve({ ok: xhr.status >= 200 && xhr.status < 300, body: xhr.responseText });
+    xhr.onerror = () => reject(new Error('নেটওয়ার্ক সমস্যা — অডিও আপলোড করা যায়নি।'));
+    xhr.send(file);
   });
   if (!response.ok) {
-    let message = 'অডিও আপলোড করা যায়নি।';
-    try { const body = await response.json(); message = body.message || body.error || message; } catch {}
+    let message = 'অডিও আপলোড করা যায়নি।';
+    try {
+      const body = JSON.parse(response.body);
+      message = body.message || body.error || message;
+    } catch {}
     throw new Error(message);
   }
   return { url: `${url}/storage/v1/object/public/porishor-audio/${path.split('/').map(encodeURIComponent).join('/')}`, path };

@@ -1,6 +1,6 @@
 export type AccentPreset = 'lapis' | 'forest' | 'bronze';
 export type ThemeMode = 'light' | 'dark';
-export type PostStatus = 'draft' | 'published';
+export type PostStatus = 'draft' | 'pending' | 'scheduled' | 'published';
 
 export interface Pillar {
   id: string;
@@ -57,6 +57,9 @@ export interface Post {
   audioMimeType?: string;
   authorName: string;
   status: PostStatus;
+  /** ISO UTC instant a `scheduled` post becomes public. */
+  scheduledAt?: string;
+  tags?: string[];
   isFeatured: boolean;
   featuredOrder: number | null;
   wordCount: number;
@@ -111,12 +114,28 @@ export interface NewsletterSubscriber {
   subscribedAt: string;
 }
 
+export type AuthorRole = 'admin' | 'editor' | 'writer';
+
+export interface Author {
+  id: string;
+  name: string;
+  role: AuthorRole;
+  bio: string;
+  photoUrl: string;
+  twitter: string;
+  facebook: string;
+  website: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface AppDatabase {
   schemaVersion: number;
   pillars: Pillar[];
   topics: Topic[];
   posts: Post[];
   media: MediaItem[];
+  authors: Author[];
   dailyViews: DailyViewRecord[];
   messages: ContactMessage[];
   newsletterSubscribers: NewsletterSubscriber[];

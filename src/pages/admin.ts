@@ -1,9 +1,10 @@
-import type { AccentPreset, Post } from '../types';
+import type { AccentPreset, Author, Post } from '../types';
 import {
   addMediaItem,
   addTopic,
   deleteMediaItem,
   deleteMessage,
+  deleteAuthor,
   deletePost,
   exportDatabaseJson,
   exportTaxonomySqlSeed,
@@ -20,6 +21,7 @@ import {
   updatePillar,
   updateSettings,
   updateTopic,
+  upsertAuthor,
   upsertPost,
   flushRemoteWrites,
   initializeRemoteData,
@@ -41,18 +43,34 @@ import {
   escapeHtml,
   formatDhakaDate,
   formatViewCount,
+  fromDhakaInputValue,
   normalizeBn,
   processImageUpload,
   sanitizeArticleHtml,
   toBnDigits,
+  toDhakaInputValue,
   updateDocumentMeta,
 } from '../utils/format';
 
-export type AdminTab = 'overview' | 'articles' | 'editor' | 'taxonomy' | 'media' | 'comments' | 'messages' | 'settings';
+export type AdminTab = 'overview' | 'articles' | 'editor' | 'taxonomy' | 'media' | 'authors' | 'comments' | 'messages' | 'settings';
 
 let activeTab: AdminTab = 'overview';
+let editingAuthorId: string | null = null;
+const AUTHOR_ROLES: Author['role'][] = ['writer', 'editor', 'admin'];
+const POST_STATUS_LABEL: Record<Post['status'], string> = {
+  published: 'প্রকাশিত',
+  draft: 'খসড়া',
+  pending: 'পর্যালোচনাধীন',
+  scheduled: 'নির্ধারিত',
+};
+const POST_STATUS_STYLE: Record<Post['status'], string> = {
+  published: 'text-[var(--status-success)]',
+  draft: 'text-[var(--status-warn)]',
+  pending: 'text-[var(--accent-text)]',
+  scheduled: 'text-[var(--text-secondary)]',
+};
 let editingPostId: string | null = null;
-let articleFilter: 'all' | 'published' | 'draft' | 'featured' = 'all';
+let articleFilter: 'all' | Post['status'] | 'featured' = 'all';
 let articleSearch = '';
 let articlePillarFilter = 'all';
 let taxonomyPillarFilter = '';
@@ -167,6 +185,7 @@ export function renderAdminDashboard(): string {
     { id: 'editor', label: editingPostId ? 'সম্পাদনা' : 'নতুন প্রবন্ধ' },
     { id: 'taxonomy', label: 'স্তম্ভ ও বিষয়' },
     { id: 'media', label: 'মিডিয়া' },
+    { id: 'authors', label: 'লেখক ও ব্যবহারকারী' },
     { id: 'comments', label: 'মন্তব্যসমূহ' },
     { id: 'messages', label: `বার্তা${unreadCount > 0 ? ` (${toBnDigits(unreadCount)})` : ''}` },
     { id: 'settings', label: 'সেটিংস' },
@@ -178,6 +197,7 @@ export function renderAdminDashboard(): string {
   else if (activeTab === 'editor') bodyHtml = renderEditorTab();
   else if (activeTab === 'taxonomy') bodyHtml = renderTaxonomyTab();
   else if (activeTab === 'media') bodyHtml = renderMediaTab();
+  else if (activeTab === 'authors') bodyHtml = renderAuthorsTab();
   else if (activeTab === 'comments') bodyHtml = renderCommentsTab();
   else if (activeTab === 'messages') bodyHtml = renderMessagesTab();
   else if (activeTab === 'settings') bodyHtml = renderSettingsTab();
@@ -332,7 +352,10 @@ function renderOverviewTab(): string {
   const drafts = db.posts.filter((p) => p.status === 'draft');
   const totalViews = db.posts.reduce((acc, p) => acc + p.totalViews, 0);
   const withAudio = published.filter((p) => Boolean(p.audioUrl));
-  const authors = new Set(db.posts.map((p) => p.authorName).filter(Boolean));
+  const authors = new Set([
+    ...(db.authors || []).map((a) => a.name),
+    ...db.posts.map((p) => p.authorName),
+  ].filter(Boolean));
   const ideas = readQuickIdeas();
   const trend = buildViewSeries(overviewTrendDays);
   const unreadMessages = db.messages.filter((m) => !m.isRead).length;
@@ -541,8 +564,7 @@ function renderArticlesTab(): string {
   const norm = normalizeBn(articleSearch);
   const filtered = db.posts
     .filter((p) => {
-      if (articleFilter === 'published' && p.status !== 'published') return false;
-      if (articleFilter === 'draft' && p.status !== 'draft') return false;
+      if (articleFilter !== 'all' && articleFilter !== 'featured' && p.status !== articleFilter) return false;
       if (articleFilter === 'featured' && !p.isFeatured) return false;
       if (articlePillarFilter !== 'all' && p.pillarId !== articlePillarFilter) return false;
       if (!norm) return true;
@@ -554,9 +576,16 @@ function renderArticlesTab(): string {
     <div class="space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)] w-fit">
-          ${(['all', 'published', 'draft', 'featured'] as const)
+          ${(['all', 'published', 'draft', 'pending', 'scheduled', 'featured'] as const)
             .map((key) => {
-              const labels = { all: 'সব', published: 'প্রকাশিত', draft: 'খসড়া', featured: 'নির্বাচিত' };
+              const labels = {
+                all: 'সব',
+                published: 'প্রকাশিত',
+                draft: 'খসড়া',
+                pending: 'পর্যালোচনাধীন',
+                scheduled: 'নির্ধারিত',
+                featured: 'নির্বাচিত',
+              };
               return `<button type="button" data-art-filter="${key}" class="px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
                 articleFilter === key
                   ? 'bg-[var(--bg-reading)] text-[var(--text-primary)] shadow-xs'
@@ -730,7 +759,13 @@ function renderEditorTab(): string {
 
         <div>
           <label for="ed-author" class="block text-sm font-medium mb-1">লেখক</label>
-          <input id="ed-author" type="text" value="${escapeHtml(existing?.authorName || 'সম্পাদনা পর্ষদ')}" class="w-full h-10 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
+          <input id="ed-author" type="text" list="ed-author-list" value="${escapeHtml(existing?.authorName || 'সম্পাদনা পর্ষদ')}" class="w-full h-10 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
+          <datalist id="ed-author-list">
+            ${[...new Set([...(db.authors || []).map((a) => a.name), ...db.posts.map((p) => p.authorName)])]
+              .filter(Boolean)
+              .map((name) => `<option value="${escapeHtml(name)}"></option>`)
+              .join('')}
+          </datalist>
         </div>
 
         <div>
@@ -760,6 +795,11 @@ function renderEditorTab(): string {
       <div>
         <label for="ed-summary" class="block text-sm font-medium mb-1">সারসংক্ষেপ *</label>
         <textarea id="ed-summary" rows="2" required placeholder="২–৩ বাক্যে প্রবন্ধের মূল বক্তব্য..." class="w-full p-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]">${escapeHtml(existing?.summary || '')}</textarea>
+      </div>
+
+      <div>
+        <label for="ed-tags" class="block text-sm font-medium mb-1">ট্যাগ (কমা দিয়ে আলাদা করুন)</label>
+        <input id="ed-tags" type="text" value="${escapeHtml((existing?.tags || []).join(', '))}" placeholder="যেমন: পাঠাভ্যাস, নোট নেওয়া, স্মৃতি" class="w-full h-10 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
       </div>
 
       <!-- Cover Image & Alt Text -->
@@ -805,6 +845,12 @@ function renderEditorTab(): string {
         <h3 class="text-sm font-semibold">পডকাস্ট অডিও (ঐচ্ছিক)</h3>
         <p class="text-xs text-[var(--text-muted)]">MP3 / M4A / AAC / OGG / WAV / WebM · সর্বোচ্চ ২০০ MB</p>
         <label class="inline-flex px-4 py-2 rounded-lg border text-sm cursor-pointer">অডিও ফাইল আপলোড<input type="file" id="ed-audio-file" accept="audio/*" class="hidden" /></label>
+        <div id="ed-audio-progress-wrap" class="hidden">
+          <div class="h-1.5 w-full rounded-full bg-[var(--bg-surface)] overflow-hidden">
+            <div id="ed-audio-progress-bar" class="h-full bg-[var(--accent)] transition-[width] duration-150" style="width:0%"></div>
+          </div>
+          <p id="ed-audio-progress-text" class="text-[11px] text-[var(--text-muted)] mt-1 tabular-nums">০%</p>
+        </div>
         <p id="ed-audio-status" class="text-xs text-[var(--text-muted)]">${existing?.audioUrl ? 'অডিও যুক্ত আছে।' : 'এখনো অডিও আপলোড করা হয়নি।'}</p>
         <audio id="ed-audio-preview" controls preload="metadata" class="${existing?.audioUrl ? '' : 'hidden'} w-full h-11 rounded-lg" src="${escapeHtml(existing?.audioUrl || '')}"></audio>
         <input id="ed-audio-url" type="hidden" value="${escapeHtml(existing?.audioUrl || '')}" />
@@ -862,8 +908,10 @@ function renderEditorTab(): string {
         <div>
           <label for="ed-status" class="block text-xs text-[var(--text-muted)] mb-1">প্রকাশ অবস্থা</label>
           <select id="ed-status" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm">
-            <option value="published" ${existing?.status !== 'draft' ? 'selected' : ''}>প্রকাশিত</option>
+            <option value="published" ${!existing || existing.status === 'published' ? 'selected' : ''}>প্রকাশিত</option>
             <option value="draft" ${existing?.status === 'draft' ? 'selected' : ''}>খসড়া</option>
+            <option value="pending" ${existing?.status === 'pending' ? 'selected' : ''}>পর্যালোচনাধীন</option>
+            <option value="scheduled" ${existing?.status === 'scheduled' ? 'selected' : ''}>নির্ধারিত</option>
           </select>
         </div>
 
@@ -876,6 +924,12 @@ function renderEditorTab(): string {
           <label for="ed-featured-order" class="block text-xs text-[var(--text-muted)] mb-1">নির্বাচিত ক্রম</label>
           <input id="ed-featured-order" type="number" min="1" max="10" value="${existing?.featuredOrder ?? 1}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm tabular-nums" />
         </div>
+      </div>
+
+      <div id="ed-schedule-row" class="${existing?.status === 'scheduled' ? '' : 'hidden'} pt-3">
+        <label for="ed-scheduled-at" class="block text-xs text-[var(--text-muted)] mb-1">প্রকাশের নির্ধারিত সময় (ঢাকা)</label>
+        <input id="ed-scheduled-at" type="datetime-local" value="${existing?.scheduledAt ? toDhakaInputValue(existing.scheduledAt) : ''}" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+        <p class="text-[11px] text-[var(--text-muted)] mt-1">এই সময় পার হলে প্রবন্ধটি নিজে থেকেই প্রকাশিত হিসেবে দেখা যাবে।</p>
       </div>
 
       <div class="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border-hairline)]">
@@ -1004,14 +1058,103 @@ function renderMediaTab(): string {
               <div class="text-[11px] tabular-nums text-[var(--text-muted)]">
                 ${toBnDigits(m.width)}×${toBnDigits(m.height)} · ${toBnDigits(Math.round(m.sizeBytes / 1024))} KB
               </div>
-              <div class="mt-auto pt-2 flex items-center justify-between gap-2 text-xs">
+              <div class="mt-auto pt-2 flex flex-wrap items-center gap-3 text-xs">
                 <button type="button" data-save-media="${escapeHtml(m.id)}" class="text-[var(--accent-text)] font-medium hover:underline cursor-pointer">অল্ট সংরক্ষণ</button>
+                <button type="button" data-copy-media="${escapeHtml(m.id)}" class="text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer">URL কপি</button>
                 <button type="button" data-del-media="${escapeHtml(m.id)}" class="text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
               </div>
             </div>
           </div>`,
           )
           .join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderAuthorsTab(): string {
+  const db = getDb();
+  const authors = [...db.authors].sort((a, b) => a.name.localeCompare(b.name, 'bn'));
+  const postCount = new Map<string, number>();
+  db.posts.forEach((post) => postCount.set(post.authorName, (postCount.get(post.authorName) || 0) + 1));
+  const roleLabels: Record<Author['role'], string> = {
+    admin: 'অ্যাডমিন',
+    editor: 'সম্পাদক',
+    writer: 'লেখক',
+  };
+  const editing = editingAuthorId ? authors.find((author) => author.id === editingAuthorId) : undefined;
+
+  return `
+    <div class="space-y-6">
+      <form id="author-form" class="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-editorial text-xl font-semibold">${editing ? 'লেখক প্রোফাইল সম্পাদনা' : 'নতুন লেখক যোগ করুন'}</h2>
+          ${editing ? `<button type="button" id="author-cancel" class="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">বাতিল</button>` : ''}
+        </div>
+        <input type="hidden" id="author-id" value="${escapeHtml(editing?.id || '')}" />
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label for="author-name" class="block text-xs text-[var(--text-muted)] mb-1">নাম *</label>
+            <input id="author-name" required type="text" value="${escapeHtml(editing?.name || '')}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          </div>
+          <div>
+            <label for="author-role" class="block text-xs text-[var(--text-muted)] mb-1">ভূমিকা</label>
+            <select id="author-role" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm">
+              ${AUTHOR_ROLES
+                .map((role) => `<option value="${role}" ${(editing?.role || 'writer') === role ? 'selected' : ''}>${roleLabels[role]}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div>
+            <label for="author-photo" class="block text-xs text-[var(--text-muted)] mb-1">ছবির URL</label>
+            <input id="author-photo" type="url" value="${escapeHtml(editing?.photoUrl || '')}" placeholder="https://…" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          </div>
+        </div>
+        <div>
+          <label for="author-bio" class="block text-xs text-[var(--text-muted)] mb-1">সংক্ষিপ্ত পরিচয়</label>
+          <textarea id="author-bio" rows="2" class="w-full p-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm">${escapeHtml(editing?.bio || '')}</textarea>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input id="author-twitter" type="text" value="${escapeHtml(editing?.twitter || '')}" placeholder="X / Twitter হ্যান্ডেল" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          <input id="author-facebook" type="text" value="${escapeHtml(editing?.facebook || '')}" placeholder="ফেসবুক প্রোফাইল" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          <input id="author-website" type="text" value="${escapeHtml(editing?.website || '')}" placeholder="ওয়েবসাইট" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+            <input id="author-active" type="checkbox" ${editing?.isActive === false ? '' : 'checked'} class="w-4 h-4 accent-[var(--accent)]" />
+            <span>সক্রিয় লেখক</span>
+          </label>
+          <button type="submit" class="h-10 px-5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium cursor-pointer">${editing ? 'পরিবর্তন সংরক্ষণ' : 'লেখক যোগ করুন'}</button>
+        </div>
+      </form>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+        <div class="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+          <h2 class="font-editorial text-xl font-semibold">লেখক ও ব্যবহারকারী (${toBnDigits(authors.length)})</h2>
+          <span class="text-xs text-[var(--text-muted)]">Admin · Editor · Writer</span>
+        </div>
+        <div class="divide-y divide-[var(--border-hairline)]">
+          ${authors.length > 0
+            ? authors.map((author) => `
+              <div class="p-4 flex flex-wrap items-center gap-3">
+                ${author.photoUrl
+                  ? `<img src="${escapeHtml(author.photoUrl)}" alt="${escapeHtml(author.name)}" class="w-11 h-11 rounded-full object-cover" />`
+                  : `<span class="w-11 h-11 rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center text-sm font-semibold">${escapeHtml(author.name.slice(0, 1))}</span>`}
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-semibold text-[var(--text-primary)]">
+                    ${escapeHtml(author.name)}
+                    <span class="ml-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">${roleLabels[author.role]}</span>
+                    ${author.isActive ? '' : '<span class="ml-1 text-[11px] text-[var(--status-warn)]">নিষ্ক্রিয়</span>'}
+                  </p>
+                  <p class="text-xs text-[var(--text-muted)] truncate">${escapeHtml(author.bio || 'পরিচিতি যোগ করা হয়নি')} · ${toBnDigits(postCount.get(author.name) || 0)}টি প্রবন্ধ</p>
+                </div>
+                <div class="flex items-center gap-3 text-xs">
+                  <button type="button" data-edit-author="${escapeHtml(author.id)}" class="text-[var(--accent-text)] font-medium hover:underline cursor-pointer">সম্পাদনা</button>
+                  <button type="button" data-del-author="${escapeHtml(author.id)}" class="text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
+                </div>
+              </div>`).join('')
+            : `<p class="p-8 text-center text-sm text-[var(--text-muted)]">এখনো কোনো লেখক যোগ করা হয়নি।</p>`}
+        </div>
       </div>
     </div>
   `;
@@ -1267,6 +1410,12 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     articleSearch = (e.target as HTMLInputElement).value;
     rerender();
   });
+  const statusSelect = document.getElementById('ed-status') as HTMLSelectElement | null;
+  const scheduleRow = document.getElementById('ed-schedule-row');
+  statusSelect?.addEventListener('change', () => {
+    scheduleRow?.classList.toggle('hidden', statusSelect.value !== 'scheduled');
+  });
+
   const commentsList = document.getElementById('admin-comments-list');
   if (commentsList) {
     const token = getAdminSession()?.token || '';
@@ -1502,7 +1651,15 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     try {
       if (status) status.textContent = 'অডিও আপলোড হচ্ছে…';
       if (!idInput.value) idInput.value = crypto.randomUUID();
-      const uploaded = await uploadPodcastAudio(file, idInput.value);
+      const progressWrap = document.getElementById('ed-audio-progress-wrap');
+      const progressBar = document.getElementById('ed-audio-progress-bar');
+      const progressText = document.getElementById('ed-audio-progress-text');
+      progressWrap?.classList.remove('hidden');
+      const uploaded = await uploadPodcastAudio(file, idInput.value, (percent) => {
+        if (progressBar) progressBar.style.width = `${percent}%`;
+        if (progressText) progressText.textContent = `${toBnDigits(percent)}%`;
+      });
+      progressWrap?.classList.add('hidden');
       (document.getElementById('ed-audio-url') as HTMLInputElement).value = uploaded.url;
       const title = document.getElementById('ed-audio-title') as HTMLInputElement;
       if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '');
@@ -1642,17 +1799,42 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     autosaveTimer = window.setTimeout(() => {
       try {
         localStorage.setItem(draftKey, JSON.stringify(collectDraft()));
-        if (edAutosave) edAutosave.textContent = 'খসড়া স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে';
+        if (edAutosave) edAutosave.textContent = `সর্বশেষ সংরক্ষণ: ${new Intl.DateTimeFormat('bn-BD', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
       } catch {
         if (edAutosave) edAutosave.textContent = 'স্বয়ংক্রিয় সংরক্ষণ ব্যর্থ';
       }
     }, 900);
   };
 
+  const restoreDraft = () => {
+    let draft: { title?: string; summary?: string; slug?: string; bodyHtml?: string; savedAt?: string } | null = null;
+    try {
+      draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
+    } catch {
+      draft = null;
+    }
+    if (!draft?.savedAt) return;
+    const existingUpdatedAt = (document.getElementById('ed-id') as HTMLInputElement | null)?.value
+      ? getDb().posts.find((post) => post.id === (document.getElementById('ed-id') as HTMLInputElement).value)?.updatedAt
+      : undefined;
+    // An older draft must never overwrite what the database already holds.
+    if (existingUpdatedAt && new Date(draft.savedAt).getTime() <= new Date(existingUpdatedAt).getTime()) return;
+    const hasContent = Boolean(draft.bodyHtml?.trim() && draft.bodyHtml !== '<p>আপনার প্রবন্ধ এখানে লিখুন...</p>');
+    if (!hasContent) return;
+    if (edTitle) edTitle.value = draft.title || edTitle.value;
+    if (edSummary) edSummary.value = draft.summary || edSummary.value;
+    if (edSlug && draft.slug) edSlug.value = draft.slug;
+    if (edBody && draft.bodyHtml) edBody.value = draft.bodyHtml;
+    renderStats();
+    if (edAutosave) edAutosave.textContent = 'সংরক্ষিত খসড়া পুনরুদ্ধার করা হয়েছে';
+    showToast('অসম্পূর্ণ খসড়াটি পুনরুদ্ধার করা হয়েছে।', 'success');
+  };
+
   [edTitle, edSummary, edSlug].forEach((field) => field?.addEventListener('input', scheduleAutosave));
   edBody?.addEventListener('input', scheduleAutosave);
   edBody?.addEventListener('paste', () => window.setTimeout(scheduleAutosave, 0));
   renderStats();
+  restoreDraft();
 
   const showPanel = (mode: string) => {
     document.querySelectorAll<HTMLButtonElement>('[data-ed-mode]').forEach((btn) => {
@@ -1762,6 +1944,12 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       showToast('শিরোনাম, সারসংক্ষেপ এবং মূল লেখা আবশ্যক।', 'error');
       return;
     }
+    const status = (document.getElementById('ed-status') as HTMLSelectElement).value as Post['status'];
+    const scheduledAt = fromDhakaInputValue((document.getElementById('ed-scheduled-at') as HTMLInputElement | null)?.value || '');
+    if (status === 'scheduled' && !scheduledAt) {
+      showToast('নির্ধারিত প্রকাশের জন্য তারিখ ও সময় দিন।', 'error');
+      return;
+    }
     const saved = upsertPost({
       id: (document.getElementById('ed-id') as HTMLInputElement).value || undefined,
       title,
@@ -1782,11 +1970,22 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       audioFileSizeBytes: (document.getElementById('ed-audio-file') as HTMLInputElement).files?.[0]?.size,
       audioMimeType: (document.getElementById('ed-audio-file') as HTMLInputElement).files?.[0]?.type,
       authorName: (document.getElementById('ed-author') as HTMLInputElement).value,
-      status: (document.getElementById('ed-status') as HTMLSelectElement).value as 'draft' | 'published',
+      tags: ((document.getElementById('ed-tags') as HTMLInputElement | null)?.value || '')
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+      status,
+      scheduledAt: status === 'scheduled' ? scheduledAt : null,
       isFeatured: (document.getElementById('ed-featured') as HTMLInputElement).checked,
       featuredOrder: Number((document.getElementById('ed-featured-order') as HTMLInputElement).value) || 1,
     });
-    const message = saved.status === 'published' ? 'প্রবন্ধ প্রকাশিত ও সংরক্ষিত হয়েছে।' : 'খসড়া সংরক্ষিত হয়েছে।';
+    const statusMessage: Record<Post['status'], string> = {
+      published: 'প্রবন্ধ প্রকাশিত ও সংরক্ষিত হয়েছে।',
+      draft: 'খসড়া সংরক্ষিত হয়েছে।',
+      pending: 'প্রবন্ধ পর্যালোচনার জন্য জমা হয়েছে।',
+      scheduled: 'নির্ধারিত সময়ে প্রকাশের জন্য সংরক্ষিত হয়েছে।',
+    };
+    const message = statusMessage[saved.status];
     void finishRemoteSave(message, () => {
       editingPostId = null;
       activeTab = 'articles';
@@ -1897,10 +2096,65 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     });
   });
 
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-media]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const item = getDb().media.find((media) => media.id === btn.dataset.copyMedia);
+      if (!item) return;
+      try {
+        await navigator.clipboard.writeText(item.dataUrl);
+        showToast('ছবির URL কপি হয়েছে।', 'success');
+      } catch {
+        showToast('কপি করা যায়নি — ব্রাউজার অনুমতি দেয়নি।', 'error');
+      }
+    });
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-del-media]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       deleteMediaItem(btn.dataset.delMedia || '');
       await finishRemoteSave('মিডিয়া মুছে ফেলা হয়েছে।', rerender);
+    });
+  });
+
+  // Authors events
+  document.getElementById('author-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = (document.getElementById('author-name') as HTMLInputElement).value.trim();
+    if (!name) {
+      showToast('লেখকের নাম আবশ্যক।', 'error');
+      return;
+    }
+    upsertAuthor({
+      id: (document.getElementById('author-id') as HTMLInputElement).value || undefined,
+      name,
+      role: (document.getElementById('author-role') as HTMLSelectElement).value as Author['role'],
+      bio: (document.getElementById('author-bio') as HTMLTextAreaElement).value,
+      photoUrl: (document.getElementById('author-photo') as HTMLInputElement).value,
+      twitter: (document.getElementById('author-twitter') as HTMLInputElement).value,
+      facebook: (document.getElementById('author-facebook') as HTMLInputElement).value,
+      website: (document.getElementById('author-website') as HTMLInputElement).value,
+      isActive: (document.getElementById('author-active') as HTMLInputElement).checked,
+    });
+    editingAuthorId = null;
+    await finishRemoteSave('লেখকের তথ্য সংরক্ষিত হয়েছে।', rerender);
+  });
+  document.getElementById('author-cancel')?.addEventListener('click', () => {
+    editingAuthorId = null;
+    rerender();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-edit-author]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editingAuthorId = btn.dataset.editAuthor || null;
+      rerender();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-del-author]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const author = getDb().authors.find((item) => item.id === btn.dataset.delAuthor);
+      if (!author) return;
+      if (!window.confirm(`"${author.name}" কে মুছে ফেলবেন?`)) return;
+      deleteAuthor(author.id);
+      await finishRemoteSave('লেখক মুছে ফেলা হয়েছে।', rerender);
     });
   });
 

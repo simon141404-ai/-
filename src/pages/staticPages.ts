@@ -1,10 +1,10 @@
-import { flushRemoteWrites, getDb, initializeRemoteData, submitContactMessage } from '../services/dataStore';
+import { flushRemoteWrites, getDb, initializeRemoteData, isPostPublic, submitContactMessage } from '../services/dataStore';
 import { escapeHtml, toBnDigits, updateDocumentMeta } from '../utils/format';
 import { icons } from '../components/icons';
 
 export function renderAboutPage(): string {
   const { settings, pillars, topics, posts } = getDb();
-  const publishedCount = posts.filter((p) => p.status === 'published').length;
+  const publishedCount = posts.filter(isPostPublic).length;
 
   updateDocumentMeta({
     title: `আমাদের সম্পর্কে • ${settings.siteName}`,

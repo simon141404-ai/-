@@ -1,10 +1,12 @@
 import type {
   AccentPreset,
   AppDatabase,
+  Author,
   ContactMessage,
   MediaItem,
   Pillar,
   Post,
+  PostStatus,
   SiteSettings,
   ThemeMode,
   Topic,
@@ -24,10 +26,12 @@ import {
 import { isSupabaseConfigured } from './supabaseClient';
 import {
   createRemoteTopic,
+  deleteRemoteAuthor,
   deleteRemoteMedia,
   deleteRemoteMessage,
   deleteRemotePost,
   loadRemoteDatabase,
+  saveRemoteAuthor,
   saveRemoteContactMessage,
   saveRemotePillar,
   saveRemotePost,
@@ -58,11 +62,28 @@ function createSeedDatabase(): AppDatabase {
     topics: INITIAL_TOPICS.map((t) => ({ ...t })),
     posts: INITIAL_POSTS.map((p) => ({ ...p })),
     media: INITIAL_MEDIA.map((m) => ({ ...m })),
+    authors: seedAuthorsFromPosts(),
     dailyViews: [],
     messages: [],
     newsletterSubscribers: [],
     settings: { ...INITIAL_SETTINGS },
   };
+}
+
+function seedAuthorsFromPosts(): Author[] {
+  const names = [...new Set(INITIAL_POSTS.map((post) => post.authorName).filter(Boolean))];
+  return names.map((name, index) => ({
+    id: `author-seed-${index + 1}`,
+    name,
+    role: 'writer',
+    bio: '',
+    photoUrl: '',
+    twitter: '',
+    facebook: '',
+    website: '',
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  }));
 }
 
 let memoryDb: AppDatabase | null = null;
@@ -125,6 +146,7 @@ export function getDb(): AppDatabase {
             localStorage.setItem(DB_KEY, JSON.stringify(parsed));
           } catch {}
         }
+        if (!Array.isArray(parsed.authors)) parsed.authors = seedAuthorsFromPosts();
         memoryDb = parsed;
         return memoryDb;
       }
@@ -360,9 +382,20 @@ export function getTopicById(id: string): Topic | undefined {
   return getDb().topics.find((t) => t.id === id);
 }
 
+export function normalizeTags(tags: string[] | undefined): string[] {
+  if (!tags) return [];
+  return [...new Set(tags.map((tag) => tag.normalize('NFC').trim()).filter(Boolean))].slice(0, 8);
+}
+
+export function isPostPublic(post: Post): boolean {
+  if (post.status === 'published') return true;
+  if (post.status !== 'scheduled' || !post.scheduledAt) return false;
+  return new Date(post.scheduledAt).getTime() <= Date.now();
+}
+
 export function getPublishedPosts(): Post[] {
   return getDb()
-    .posts.filter((p) => p.status === 'published')
+    .posts.filter(isPostPublic)
     .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 }
 
@@ -381,7 +414,7 @@ export function getPopularPosts(limit = 5): Post[] {
 }
 
 export function getPostBySlug(slug: string, includeDrafts = false): Post | undefined {
-  return getDb().posts.find((p) => p.slug === slug && (includeDrafts || p.status === 'published'));
+  return getDb().posts.find((p) => p.slug === slug && (includeDrafts || isPostPublic(p)));
 }
 
 export function getPostCountByPillar(pillarId: string): number {
@@ -628,7 +661,9 @@ export function upsertPost(payload: {
   audioFileSizeBytes?: number;
   audioMimeType?: string;
   authorName: string;
-  status: 'draft' | 'published';
+  status: PostStatus;
+  scheduledAt?: string | null;
+  tags?: string[];
   isFeatured: boolean;
   featuredOrder: number | null;
 }): Post {
@@ -666,10 +701,15 @@ export function upsertPost(payload: {
       existing.audioFileSizeBytes = payload.audioFileSizeBytes ?? existing.audioFileSizeBytes ?? 0;
       existing.audioMimeType = payload.audioMimeType ?? existing.audioMimeType ?? '';
       existing.authorName = payload.authorName.trim() || 'সম্পাদনা পর্ষদ';
+      existing.tags = normalizeTags(payload.tags ?? existing.tags);
       const wasPublished = existing.status === 'published';
       existing.status = payload.status;
-      if (!wasPublished && payload.status === 'published') {
-        existing.publishedAt = now;
+      if (payload.status === 'scheduled' && payload.scheduledAt) {
+        existing.scheduledAt = payload.scheduledAt;
+        existing.publishedAt = payload.scheduledAt;
+      } else {
+        existing.scheduledAt = undefined;
+        if (!wasPublished && payload.status === 'published') existing.publishedAt = now;
       }
       existing.isFeatured = payload.isFeatured;
       existing.featuredOrder = payload.isFeatured ? (payload.featuredOrder ?? 1) : null;
@@ -706,11 +746,13 @@ export function upsertPost(payload: {
     audioMimeType: payload.audioMimeType || '',
     authorName: payload.authorName.trim() || 'সম্পাদনা পর্ষদ',
     status: payload.status,
+    scheduledAt: payload.status === 'scheduled' ? payload.scheduledAt || now : undefined,
+    tags: normalizeTags(payload.tags),
     isFeatured: payload.isFeatured,
     featuredOrder: payload.isFeatured ? (payload.featuredOrder ?? 1) : null,
     wordCount,
     readingMinutes,
-    publishedAt: now,
+    publishedAt: payload.status === 'scheduled' && payload.scheduledAt ? payload.scheduledAt : now,
     updatedAt: now,
     totalViews: 0,
   };
@@ -721,6 +763,61 @@ export function upsertPost(payload: {
     saveDb();
   });
   return created;
+}
+
+export function upsertAuthor(payload: {
+  id?: string;
+  name: string;
+  role: Author['role'];
+  bio?: string;
+  photoUrl?: string;
+  twitter?: string;
+  facebook?: string;
+  website?: string;
+  isActive?: boolean;
+}): Author {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const name = payload.name.normalize('NFC').trim();
+  if (payload.id) {
+    const existing = db.authors.find((author) => author.id === payload.id);
+    if (existing) {
+      existing.name = name;
+      existing.role = payload.role;
+      existing.bio = (payload.bio || '').trim();
+      existing.photoUrl = (payload.photoUrl || '').trim();
+      existing.twitter = (payload.twitter || '').trim();
+      existing.facebook = (payload.facebook || '').trim();
+      existing.website = (payload.website || '').trim();
+      existing.isActive = payload.isActive !== false;
+      saveDb();
+      queueRemoteWrite(() => saveRemoteAuthor(existing));
+      return existing;
+    }
+  }
+  const created: Author = {
+    id: `author-${Date.now().toString(36)}`,
+    name,
+    role: payload.role,
+    bio: (payload.bio || '').trim(),
+    photoUrl: (payload.photoUrl || '').trim(),
+    twitter: (payload.twitter || '').trim(),
+    facebook: (payload.facebook || '').trim(),
+    website: (payload.website || '').trim(),
+    isActive: payload.isActive !== false,
+    createdAt: now,
+  };
+  db.authors.push(created);
+  saveDb();
+  queueRemoteWrite(() => saveRemoteAuthor(created));
+  return created;
+}
+
+export function deleteAuthor(authorId: string): void {
+  const db = getDb();
+  db.authors = db.authors.filter((author) => author.id !== authorId);
+  saveDb();
+  queueRemoteWrite(() => deleteRemoteAuthor(authorId));
 }
 
 export function deletePost(postId: string): void {
@@ -736,6 +833,7 @@ export function togglePostPublish(postId: string): void {
   const post = db.posts.find((p) => p.id === postId);
   if (!post) return;
   post.status = post.status === 'published' ? 'draft' : 'published';
+  post.scheduledAt = undefined;
   if (post.status === 'published') post.publishedAt = new Date().toISOString();
   post.updatedAt = new Date().toISOString();
   saveDb();

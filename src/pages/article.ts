@@ -273,6 +273,15 @@ export function renderArticlePage(slug: string): string {
               ${bodyWithIds}
             </div>
 
+            ${
+              (post.tags || []).length > 0
+                ? `<div class="article-tags no-print mt-8">
+                    <span class="article-tags-label">ট্যাগ</span>
+                    ${(post.tags || []).map((tag) => `<a href="/search?q=${encodeURIComponent(tag)}" data-link class="article-tag">${escapeHtml(tag)}</a>`).join('')}
+                  </div>`
+                : ''
+            }
+
             <!-- End-of-article IntersectionObserver sentinel -->
             <div id="article-end-marker" class="h-1 w-full"></div>
 

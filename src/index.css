@@ -1989,6 +1989,40 @@ body::before {
   transform: scale(1.012);
 }
 
+.article-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.article-tags-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.article-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.article-tag:hover {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .article-cover-zoom {
   position: absolute;
   right: 12px;
@@ -2065,6 +2099,22 @@ html.dark .article-cover-credit {
 }
 
 /* ---------- Mobile table of contents accordion ---------- */
+/* Header icon buttons stay 36px on desktop but grow to a 44px touch target on phones. */
+@media (max-width: 767px) {
+  #nav-search-toggle,
+  #nav-auth-btn,
+  #mobile-menu-open,
+  #nav-reader-btn {
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+  }
+
+  #nav-reader-btn {
+    padding-inline: 10px;
+  }
+}
+
 .mobile-toc {
   border: 1px solid var(--border-hairline);
   border-radius: 12px;

@@ -1,4 +1,4 @@
-import { getDb } from '../services/dataStore';
+import { getDb, isPostPublic } from '../services/dataStore';
 import {
   startAudioReading,
   pauseAudioReading,
@@ -20,7 +20,7 @@ type AudioProgressMap = Record<string, number>;
 function getAudioQueue(params: URLSearchParams): { queue: ReturnType<typeof getDb>['posts']; series: ReturnType<typeof getReadingListBySlug> } {
   const db = getDb();
   const series = getReadingListBySlug(params.get('series') || '');
-  const published = db.posts.filter((post) => post.status === 'published');
+  const published = db.posts.filter(isPostPublic);
   const bySlug = new Map(published.map((post) => [post.slug, post]));
   const queue = series
     ? series.postSlugs.map((slug) => bySlug.get(slug)).filter((post): post is NonNullable<typeof post> => Boolean(post))
@@ -50,7 +50,7 @@ function formatAudioTime(seconds: number): string {
 }
 
 function renderSeriesCards(): string {
-  const publishedSlugs = new Set(getDb().posts.filter((post) => post.status === 'published').map((post) => post.slug));
+  const publishedSlugs = new Set(getDb().posts.filter(isPostPublic).map((post) => post.slug));
   return READING_LISTS.map((series) => {
     const episodes = series.postSlugs.filter((slug) => publishedSlugs.has(slug));
     const minutes = getDb().posts

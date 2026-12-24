@@ -47,3 +47,14 @@
 - CMS editor preview is always on (`#ed-live-preview`) and re-renders from `renderStats()`, which runs on `input`, on `paste` and after every toolbar action. `insertAtCursor()` dispatches a synthetic `input` event, so toolbar output reaches the preview and the autosave timer.
 - The sanitizer allowlist now carries `h1`, `mark`, `sup`, `span`, `div` and `class`, which the toolbar's H1 / হাইলাইট / টীকা / কলআউট buttons emit.
 - Mobile article flow: the left and right rails are `hidden lg:block`; the TOC becomes the `<details class="mobile-toc">` accordion above the body, and the audio card becomes `#article-audio-mini`, a sticky bar that mirrors the same TTS controller and pushes `#article-mobile-dock` up while visible.
+
+## Workflow status, tags, authors and comment moderation (as of #59)
+
+- `PostStatus` is now `draft | pending | scheduled | published`. `posts.status` has a CHECK constraint; migration `20261226090000_authors_tags_and_pending_status.sql` adds `pending`, `scheduled_at` and `tags text[]`. `saveRemotePost()` retries with `pending → draft` when PostgREST rejects the status, so a database without the migration still saves articles.
+- `isPostPublic(post)` in `src/services/dataStore.ts` is the single gate for public reads: `published` is always visible, `scheduled` becomes visible once `scheduledAt` has passed, `draft` and `pending` never are. Use it instead of comparing `status === 'published'` in new pages.
+- The editor stores the schedule in `scheduledAt` (ISO, UTC) but the `<input type="datetime-local">` shows Asia/Dhaka; convert with `toDhakaInputValue` / `fromDhakaInputValue` from `src/utils/format.ts`. The schedule row (`#ed-schedule-row`) only shows for `scheduled`.
+- Tags are a comma-separated `#ed-tags` field, stored as `string[]`, and rendered under the article body as `.article-tags` chips linking to `/search?q=<tag>`.
+- `authors` is a new table (`Author` in `src/types.ts`) with role `admin | editor | writer`. The admin tab `authors` lists, creates, edits and deletes profiles; `seedAuthorsFromPosts()` seeds it from existing `posts.authorName` on first load, and older saved databases get the empty array through a migration.
+- Editor autosave writes to `localStorage` (`porishor_editor_draft_<id>`) 900 ms after typing and shows the time of the last save. `restoreDraft()` puts the draft back only when it is newer than the saved post, so a stale draft never overwrites the database.
+- Audio upload (`uploadPodcastAudio`) uses XMLHttpRequest, not `fetch`, because it reports real progress to `#ed-audio-progress-bar`.
+- Header icon buttons are 36 px on desktop and 44 px below 768 px so the phone header keeps a usable touch target without overflowing at 375 px.
