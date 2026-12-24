@@ -10,7 +10,8 @@ import {
   markPostCompleted,
   recordPostView,
 } from '../services/dataStore';
-import { getReaderPrefs, saveReaderPrefs } from '../services/readerPrefs';
+import { getReaderPrefs, getSignedInReader, saveReaderPrefs } from '../services/readerPrefs';
+import { loadComments, postComment, type ArticleComment } from '../services/comments';
 import { recordRemotePostView } from '../services/remoteStore';
 import { trackActiveReaders } from '../services/presenceTracker';
 import { AUDIO_CHARS_PER_SECOND, startAudioReading, stopAudioReading, pauseAudioReading, resumeAudioReading, isAudioReadingPaused, isAudioReadingPlaying, onAudioReadingProgress, seekAudioReading, skipAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice, ensureAudioVoices, hasBanglaVoice } from '../services/audioReader';
@@ -433,6 +434,31 @@ export function renderArticlePage(slug: string): string {
       </nav>
     </section>
 
+    <!-- Reader comments -->
+    <section class="no-print max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-10" aria-labelledby="comments-title">
+      <div class="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5 sm:p-6">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 id="comments-title" class="font-editorial text-lg font-semibold text-[var(--text-primary)]">মন্তব্য</h2>
+          <span data-comments-count class="text-[11.5px] text-[var(--text-muted)]"></span>
+        </div>
+        <div id="comments-list" data-comments-post="${escapeHtml(post.id)}" class="mt-4 space-y-3" aria-live="polite">
+          <p class="text-[12.5px] text-[var(--text-muted)]">মন্তব্য লোড হচ্ছে…</p>
+        </div>
+        <form id="comment-form" class="mt-5 border-t border-[var(--border-hairline)] pt-4" novalidate>
+          <label for="comment-body" class="block text-[11.5px] font-medium text-[var(--text-muted)]">আপনার মন্তব্য</label>
+          <textarea id="comment-body" name="body" rows="3" maxlength="2000"
+            placeholder="লেখাটি নিয়ে আপনার মত লিখুন…"
+            class="mt-1.5 w-full resize-y rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2.5 text-[13.5px] leading-relaxed text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"></textarea>
+          <div class="mt-2.5 flex items-center justify-between gap-3">
+            <p id="comment-status" role="status" aria-live="polite" class="text-[11.5px] font-medium text-[var(--text-muted)]"></p>
+            <button type="submit" class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] px-5 text-[12.5px] font-semibold text-[var(--bg-canvas)] cursor-pointer disabled:opacity-70">
+              মন্তব্য পাঠান
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <!-- Related Articles -->
     ${
       related.length > 0
@@ -534,6 +560,8 @@ export function bindArticlePageEvents(slug: string): void {
       el.textContent = formatViewCount(total);
     });
   });
+
+  bindCommentSection(post.id);
 
   const audioStatus = document.getElementById('article-audio-status');
   const audioBadge = document.getElementById('article-audio-badge');
@@ -977,4 +1005,125 @@ export function bindArticlePageEvents(slug: string): void {
     document.removeEventListener('keydown', onPrintModalKey);
     observer?.disconnect();
   };
+}
+
+
+function renderCommentRow(comment: ArticleComment, canDelete: boolean): string {
+  return `
+    <article class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-3">
+      <div class="flex items-center gap-2">
+        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[10px] font-bold text-[var(--accent-text)]">${escapeHtml(comment.authorName.slice(0, 1))}</span>
+        <span class="text-[12px] font-semibold text-[var(--text-primary)]">${escapeHtml(comment.authorName)}</span>
+        <time class="text-[10.5px] text-[var(--text-muted)]" datetime="${escapeHtml(comment.createdAt)}">${escapeHtml(formatDhakaDate(comment.createdAt))}</time>
+        ${
+          canDelete
+            ? `<button type="button" data-delete-comment="${escapeHtml(comment.id)}" class="ml-auto text-[10.5px] font-medium text-[var(--text-muted)] hover:text-[var(--status-error)] cursor-pointer">মুছুন</button>`
+            : ''
+        }
+      </div>
+      <p class="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-[var(--text-primary)]">${escapeHtml(comment.body)}</p>
+    </article>`;
+}
+
+function bindCommentSection(postId: string): void {
+  const host = document.getElementById('comments-list');
+  const form = document.getElementById('comment-form') as HTMLFormElement | null;
+  const textarea = document.getElementById('comment-body') as HTMLTextAreaElement | null;
+  const statusEl = document.getElementById('comment-status');
+  const counter = document.querySelector<HTMLElement>('[data-comments-count]');
+  const reader = getSignedInReader();
+
+  const paint = (comments: ArticleComment[], ready: boolean) => {
+    if (!host) return;
+    if (!ready) {
+      host.innerHTML = `<p class="text-[12.5px] text-[var(--text-muted)]">মন্তব্য সিস্টেম এখনো চালু হয়নি।</p>`;
+      if (counter) counter.textContent = '';
+      if (form) form.classList.add('hidden');
+      return;
+    }
+    if (!comments.length) {
+      host.innerHTML = `<p class="text-[12.5px] text-[var(--text-muted)]">এখনো কোনো মন্তব্য নেই — প্রথম মন্তব্যটি আপনিই করুন।</p>`;
+    } else {
+      host.innerHTML = comments.map((comment) => renderCommentRow(comment, Boolean(reader))).join('');
+      host.querySelectorAll<HTMLElement>('[data-delete-comment]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const id = button.dataset.deleteComment;
+          if (!id) return;
+          button.setAttribute('disabled', 'true');
+          try {
+            const { deleteComment } = await import('../services/comments');
+            await deleteComment(id);
+            button.closest('article')?.remove();
+            showToast('মন্তব্য মুছে ফেলা হয়েছে।', 'success');
+          } catch (error) {
+            button.removeAttribute('disabled');
+            showToast(error instanceof Error ? error.message : 'মুছে ফেলা যায়নি।', 'error');
+          }
+        });
+      });
+    }
+    if (counter) {
+      counter.textContent = comments.length ? `${toBnDigits(comments.length)}টি মন্তব্য` : '';
+    }
+  };
+
+  void loadComments(postId)
+    .then((result) => paint(result.comments, result.ready))
+    .catch(() => {
+      if (host) host.innerHTML = `<p class="text-[12.5px] text-[var(--text-muted)]">মন্তব্য লোড করা যায়নি।</p>`;
+    });
+
+  if (!reader) {
+    if (statusEl) statusEl.textContent = 'মন্তব্য লিখতে সাইন-ইন করুন।';
+    textarea?.setAttribute('placeholder', 'মন্তব্য লিখতে আগে সাইন-ইন করুন…');
+  }
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!reader) {
+      if (statusEl) {
+        statusEl.className = 'text-[11.5px] font-medium text-[var(--status-error)]';
+        statusEl.textContent = 'মন্তব্য করতে আগে সাইন-ইন করুন।';
+      }
+      return;
+    }
+    const body = (textarea?.value || '').trim();
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (body.length < 2) {
+      if (statusEl) {
+        statusEl.className = 'text-[11.5px] font-medium text-[var(--status-error)]';
+        statusEl.textContent = 'অন্তত ২ অক্ষরের মন্তব্য লিখুন।';
+      }
+      textarea?.focus();
+      return;
+    }
+    if (submit) { submit.disabled = true; submit.textContent = 'পাঠানো হচ্ছে…'; }
+    if (statusEl) {
+      statusEl.className = 'text-[11.5px] font-medium text-[var(--text-muted)]';
+      statusEl.textContent = '';
+    }
+    try {
+      const result = await postComment(postId, body);
+      if (textarea) textarea.value = '';
+      if (result.comment) {
+        const current = Array.from(host?.querySelectorAll('article') || []);
+        const empty = host?.querySelector('p');
+        if (empty) empty.remove();
+        host?.insertAdjacentHTML('beforeend', renderCommentRow(result.comment, true));
+        void current;
+      }
+      if (statusEl) {
+        statusEl.className = 'text-[11.5px] font-medium text-[var(--status-success)]';
+        statusEl.textContent = result.pending ? 'মন্তব্য পর্যালোচনার অপেক্ষায় আছে।' : 'মন্তব্য প্রকাশিত হয়েছে।';
+      }
+      showToast(result.pending ? 'মন্তব্য অনুমোদনের অপেক্ষায় আছে।' : 'মন্তব্য যোগ হয়েছে।', 'success');
+    } catch (error) {
+      if (statusEl) {
+        statusEl.className = 'text-[11.5px] font-medium text-[var(--status-error)]';
+        statusEl.textContent = error instanceof Error ? error.message : 'মন্তব্য পাঠানো যায়নি।';
+      }
+    } finally {
+      if (submit) { submit.disabled = false; submit.textContent = 'মন্তব্য পাঠান'; }
+    }
+  });
 }

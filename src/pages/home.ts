@@ -11,7 +11,6 @@ import {
   getTopicById,
   isBookmarked,
   searchPublishedPosts,
-  subscribeToNewsletter,
 } from '../services/dataStore';
 import {
   renderArticleCard,

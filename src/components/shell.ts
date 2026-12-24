@@ -5,14 +5,14 @@ import {
   getPostCountByPillar,
   getPostCountByTopic,
   getTheme,
-  subscribeToNewsletter,
 } from '../services/dataStore';
+import { NEWSLETTER_EMAIL_RE, subscribeNewsletter } from '../services/newsletter';
 import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTypes';
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
 import { renderBrandMark } from './logo';
-import { getGoogleProviderStatus, startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
+import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
 import { sendReaderEmailOtp, verifyReaderEmailOtp, signOutSupabase } from '../services/supabaseClient';
 import { showToast } from './ui';
 import {
@@ -986,7 +986,48 @@ export function renderFooter(): string {
   const year = toBnDigits(new Date().getFullYear());
 
   return `
-    <footer class="mt-20 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+    <!-- Newsletter: pill card sitting directly above the footer -->
+    <section class="no-print mt-20 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]" aria-labelledby="newsletter-title">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-col gap-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 md:flex-row md:items-center md:justify-between md:gap-8">
+          <div class="min-w-0">
+            <h2 id="newsletter-title" class="text-[15px] font-bold tracking-tight text-[var(--text-primary)]">নিউজলেটার</h2>
+            <p class="mt-1 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">নতুন লেখা, সরাসরি আপনার ইনবক্সে।</p>
+          </div>
+
+          <form id="footer-newsletter-form" class="w-full md:w-[420px] md:shrink-0" novalidate>
+            <div class="flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-1.5 pl-4 transition-colors focus-within:border-[#1B5E43]">
+              <label for="footer-newsletter-email" class="sr-only">আপনার ইমেইল</label>
+              <input
+                id="footer-newsletter-email"
+                name="email"
+                type="email"
+                inputmode="email"
+                autocomplete="email"
+                placeholder="আপনার ইমেইল"
+                aria-describedby="footer-newsletter-status"
+                class="h-9 min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+              />
+              <button
+                type="submit"
+                class="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-[#1B5E43] px-5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+              >
+                <span data-newsletter-spinner class="hidden">
+                  <svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"></circle>
+                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+                  </svg>
+                </span>
+                <span data-newsletter-label>সাবস্ক্রাইব</span>
+              </button>
+            </div>
+            <p id="footer-newsletter-status" role="status" aria-live="polite" class="mt-2 hidden items-start gap-1.5 text-[11.5px] font-medium leading-snug"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <footer class="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <!-- Top row: brand on the left, links stacked on the right -->
         <div class="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
@@ -1053,26 +1094,32 @@ function renderAuthButtonInner(): string {
   return `<span class="w-7 h-7 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-bold inline-flex items-center justify-center leading-none">${escapeHtml(initial)}</span>`;
 }
 
-function renderThemeChip(opt: (typeof LIGHT_THEME_OPTIONS)[number], activeTheme: ReaderTheme): string {
+function renderThemeChip(
+  opt: (typeof LIGHT_THEME_OPTIONS)[number],
+  activeTheme: ReaderTheme,
+  compact = false,
+): string {
   const active = activeTheme === opt.id;
   return `
     <button
       type="button"
       data-reader-theme="${escapeHtml(opt.id)}"
       aria-pressed="${active ? 'true' : 'false'}"
-      class="group flex flex-col items-center gap-1 rounded-lg px-1 py-1.5 transition-colors cursor-pointer ${
+      class="group flex min-w-0 flex-col items-center gap-1 rounded-lg ${compact ? 'px-0.5' : 'px-1'} py-1.5 transition-colors cursor-pointer ${
         active ? '' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.06]'
       }"
     >
       <span
-        class="relative inline-flex h-8 w-8 items-center justify-center rounded-full font-editorial text-[12.5px] font-bold transition-all ${
-          active ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-canvas)]' : 'ring-1 ring-black/10 dark:ring-white/15'
+        class="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-editorial text-[12.5px] font-bold transition-all ${
+          active
+            ? 'ring-2 ring-[#1B5E43] ring-offset-2 ring-offset-[var(--bg-surface)]'
+            : 'ring-1 ring-black/10 dark:ring-white/15'
         }"
         style="background:${opt.swatchBg}; color:${opt.swatchText};"
       >
         অ
       </span>
-      <span class="text-center text-[9.5px] leading-[1.15] ${active ? 'font-semibold text-[var(--accent-text)]' : 'text-[var(--text-secondary)]'}">${escapeHtml(opt.label)}</span>
+      <span class="w-full text-center text-[9px] leading-[1.15] break-words ${active ? 'font-semibold text-[var(--accent-text)]' : 'text-[var(--text-secondary)]'}">${escapeHtml(opt.label)}</span>
     </button>
   `;
 }
@@ -1088,7 +1135,7 @@ function renderReaderPopoverContent(): string {
       <div class="flex items-start justify-between gap-3 pb-3">
         <div>
           <span class="block text-[15px] font-bold text-[var(--text-primary)]">পঠন সেটিংস</span>
-          <span class="mt-0.5 block text-[10.5px] text-[var(--text-muted)]">এই ডিভাইসেই সংরক্ষিত থাকবে</span>
+          <span class="mt-0.5 block text-[10.5px] text-[var(--text-muted)]">এই ডিভাইসে সংরক্ষিত থাকবে</span>
         </div>
         <button
           type="button"
@@ -1103,14 +1150,14 @@ function renderReaderPopoverContent(): string {
       <div class="border-t border-[var(--border-hairline)] pt-3">
         <!-- Theme: Light -->
         <div class="mb-1 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">থিম · হালকা</div>
-        <div class="grid grid-cols-6 gap-0.5">
+        <div class="grid grid-cols-6 gap-2">
           ${LIGHT_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme)).join('')}
         </div>
 
         <!-- Theme: Dark -->
         <div class="mb-1 mt-2 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">থিম · ডার্ক</div>
-        <div class="grid grid-cols-4 gap-0.5">
-          ${DARK_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme)).join('')}
+        <div class="grid grid-cols-7 gap-1.5">
+          ${DARK_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme, true)).join('')}
         </div>
 
         <!-- Auto match device -->
@@ -1173,7 +1220,7 @@ function renderReaderPopoverContent(): string {
           <input
             type="range"
             min="85"
-            max="130"
+            max="140"
             step="5"
             value="${prefs.sizePct}"
             data-reader-size-slider
@@ -1268,9 +1315,35 @@ function renderAuthPopoverContent(errorMsg = ''): string {
 
         <div class="flex flex-col gap-2">
           <a
-            href="/saved"
+            href="/profile"
             data-link
             class="w-full h-9 rounded-xl bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity"
+          >
+            ${icons.user('w-3.5 h-3.5')}
+            <span>আমার প্রোফাইল</span>
+          </a>
+          <div class="grid grid-cols-2 gap-2">
+            <a
+              href="/profile?tab=comments"
+              data-link
+              class="h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
+            >
+              ${icons.newspaper('w-3.5 h-3.5')}
+              <span>আমার মন্তব্য</span>
+            </a>
+            <a
+              href="/profile?tab=preferences"
+              data-link
+              class="h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
+            >
+              <span class="font-editorial font-bold text-[11px]">Aa</span>
+              <span>পড়ার সেটিংস</span>
+            </a>
+          </div>
+          <a
+            href="/saved"
+            data-link
+            class="w-full h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
           >
             ${icons.bookmark('w-3.5 h-3.5')}
             <span>সংরক্ষিত তালিকা দেখুন</span>
@@ -1297,7 +1370,7 @@ function renderAuthPopoverContent(errorMsg = ''): string {
           <p class="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">${escapeHtml(pending.email)}</p>
         </div>
 
-        <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন। কোডের মেয়াদ ১০ মিনিট।</p>
+        <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন। কোডের মেয়াদ ১০ মিনিট। ইমেইলে লগইন লিংক এলে সেটিতেও ক্লিক করতে পারেন।</p>
 
         <div>
           <label for="nav-auth-otp-input" class="block text-[11px] font-medium text-[var(--text-muted)] mb-1">৬ সংখ্যার কোড</label>
@@ -1854,21 +1927,10 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       } catch (error) {
         googleBtn.disabled = false;
         showToast(error instanceof Error ? error.message : 'Google লগইন চালু করা যায়নি।', 'error');
+        // Never leave the visitor on a dead button: hand them the email path.
+        authPopover?.querySelector<HTMLInputElement>('#nav-auth-email-input')?.focus();
       }
     });
-    if (googleBtn) {
-      void getGoogleProviderStatus().then((status) => {
-        if (status !== 'disabled' || !googleBtn.isConnected) return;
-        googleBtn.disabled = true;
-        googleBtn.setAttribute('aria-disabled', 'true');
-        googleBtn.title = 'Google প্রোভাইডার এখনো চালু করা হয়নি';
-        googleBtn.classList.add('cursor-not-allowed', 'opacity-60');
-        const note = document.createElement('p');
-        note.className = 'mb-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-2.5 py-2 text-[10px] leading-relaxed text-[var(--accent-text)]';
-        note.textContent = 'Google লগইন এখনো চালু করা হয়নি। আপাতত নিচের ইমেইল কোড দিয়ে প্রবেশ করুন — প্রোভাইডার চালু হলেই এই বাটন কাজ করবে।';
-        googleBtn.after(note);
-      });
-    }
 
     const emailForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-email-form');
     emailForm?.addEventListener('submit', async (e) => {
@@ -2091,41 +2153,64 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
     });
   });
 
-  // Footer Weekly Digest subscription form (shared localStorage key with homepage newsletter)
-  const footerNewsletterForm = document.getElementById('footer-newsletter-form') as HTMLFormElement | null;
-  const footerNewsletterEmail = document.getElementById('footer-newsletter-email') as HTMLInputElement | null;
-  const footerNewsletterStatus = document.getElementById('footer-newsletter-status');
-  footerNewsletterForm?.addEventListener('submit', async (e) => {
+  // Newsletter pill card above the footer
+  const newsletterForm = document.getElementById('footer-newsletter-form') as HTMLFormElement | null;
+  const newsletterEmail = document.getElementById('footer-newsletter-email') as HTMLInputElement | null;
+  const newsletterStatus = document.getElementById('footer-newsletter-status');
+  const newsletterButton = newsletterForm?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
+  const newsletterSpinner = newsletterForm?.querySelector<HTMLElement>('[data-newsletter-spinner]') ?? null;
+  const newsletterLabel = newsletterForm?.querySelector<HTMLElement>('[data-newsletter-label]') ?? null;
+
+  const setNewsletterBusy = (busy: boolean) => {
+    if (newsletterButton) newsletterButton.disabled = busy;
+    if (newsletterEmail) newsletterEmail.disabled = busy;
+    newsletterSpinner?.classList.toggle('hidden', !busy);
+    if (newsletterLabel) newsletterLabel.textContent = busy ? 'পাঠানো হচ্ছে…' : 'সাবস্ক্রাইব';
+  };
+
+  const showNewsletterStatus = (tone: 'success' | 'info' | 'error', message: string) => {
+    if (!newsletterStatus) return;
+    const palette = {
+      success: 'text-[var(--status-success)]',
+      info: 'text-[var(--accent-text)]',
+      error: 'text-[var(--status-error)]',
+    } as const;
+    newsletterStatus.className = `mt-2 flex items-start gap-1.5 text-[11.5px] font-medium leading-snug ${palette[tone]}`;
+    newsletterStatus.innerHTML = `<span class="mt-[1px] shrink-0">${tone === 'success' ? icons.check('w-3.5 h-3.5') : icons.info('w-3.5 h-3.5')}</span><span>${escapeHtml(message)}</span>`;
+  };
+
+  newsletterEmail?.addEventListener('input', () => {
+    if (!newsletterStatus || newsletterStatus.classList.contains('hidden')) return;
+    newsletterStatus.classList.add('hidden');
+    newsletterStatus.innerHTML = '';
+  });
+
+  newsletterForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const raw = (footerNewsletterEmail?.value || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
-      if (footerNewsletterStatus) {
-        footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
-        footerNewsletterStatus.textContent = 'সঠিক ইমেইল ঠিকানা লিখুন।';
-      }
-      footerNewsletterEmail?.focus();
+    const raw = (newsletterEmail?.value || '').trim();
+    if (!raw || !NEWSLETTER_EMAIL_RE.test(raw)) {
+      showNewsletterStatus('error', 'সঠিক ইমেইল ঠিকানা লিখুন।');
+      newsletterEmail?.focus();
       return;
     }
 
-    const button = footerNewsletterForm?.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (button) { button.disabled = true; button.textContent = 'যোগ হচ্ছে…'; }
+    setNewsletterBusy(true);
     try {
-      const result = await subscribeToNewsletter(raw, 'footer');
-      if (footerNewsletterStatus) {
-        footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-success)]';
-        footerNewsletterStatus.textContent = result.alreadySubscribed
-          ? 'এই ইমেইলটি আগে থেকেই তালিকায় আছে।'
-          : 'ধন্যবাদ! সাপ্তাহিক জ্ঞানপত্রে যুক্ত হয়েছেন।';
+      const result = await subscribeNewsletter(raw, 'footer');
+      if (result.code === 'already-subscribed') {
+        showNewsletterStatus('info', 'আপনি ইতিমধ্যেই সাবস্ক্রাইব করেছেন।');
+        showToast('আপনি ইতিমধ্যেই সাবস্ক্রাইব করেছেন।', 'info');
+      } else if (result.code === 'subscribed' || result.code === 'reactivated') {
+        showNewsletterStatus('success', result.message);
+        if (newsletterEmail) newsletterEmail.value = '';
+        showToast(result.message, 'success');
+      } else {
+        showNewsletterStatus('error', result.message);
       }
-      if (footerNewsletterEmail) footerNewsletterEmail.value = '';
-      showToast(result.alreadySubscribed ? 'আপনি আগে থেকেই সাবস্ক্রাইব করেছেন।' : 'সাপ্তাহিক জ্ঞানপত্রে যুক্ত হওয়ার জন্য ধন্যবাদ।', 'success');
     } catch (error) {
-      if (footerNewsletterStatus) {
-        footerNewsletterStatus.className = 'mt-2 text-[11px] font-medium leading-snug text-[var(--status-error)]';
-        footerNewsletterStatus.textContent = error instanceof Error ? error.message : 'সাবস্ক্রিপশন যোগ করা যায়নি। আবার চেষ্টা করুন।';
-      }
+      showNewsletterStatus('error', error instanceof Error ? error.message : 'সাবস্ক্রিপশন যোগ করা যায়নি। আবার চেষ্টা করুন।');
     } finally {
-      if (button) { button.disabled = false; button.textContent = 'যুক্ত হন'; }
+      setNewsletterBusy(false);
     }
   });
 
