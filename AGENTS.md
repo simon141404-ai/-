@@ -18,3 +18,19 @@
 - `src/pages/article.ts` renders a three-column canvas from `lg`: `lg:grid-cols-[200px_minmax(0,1fr)_240px]`, widening at `xl` to `[260px_minmax(0,1fr)_320px]`. Left rail = progress + live readers + TOC. Right rail = audio card + the four round actions, sticky at `top-24`. Mobile order is left rail → audio card → article.
 - `src/services/audioReader.ts` is the only TTS engine. `ensureAudioVoices()` waits for `voiceschanged`; voice order is saved choice → `bn-BD` → `bn-IN` → any `bn` → first available voice, with a Bangla-missing notice surfaced through `AudioReadingProgress.notice`.
 - Progress comes from `onboundary` plus a 250 ms ticker that estimates position at `AUDIO_CHARS_PER_SECOND × rate`; a 9 s pause/resume keepalive stops Chrome from hanging on long reads.
+
+## Newsletter (as of #57)
+
+- The card above the footer (`renderFooter()` in `src/components/shell.ts`) posts to `/api/newsletter/subscribe`. Any provider is accepted; the route stores with the service role, reactivates an unsubscribed address, and answers `409 already-subscribed` for a live duplicate.
+- Unsubscribe links are HMAC-signed (`NEWSLETTER_SECRET`, falling back to the service role key) — no token column is needed, so links keep working across migrations. `GET /api/newsletter/unsubscribe?e=…&t=…` renders a branded page, never JSON.
+- Mail goes out through Resend → Brevo → SMTP, first configured wins (`api/_lib/email.ts`). With no credentials the API still stores the subscriber, logs the exact missing variables, and returns `welcomeEmail: "skipped"` — never a silent success.
+- `POST /api/newsletter/digest` mails a new post to every active subscriber. It needs an admin session or `x-admin-token: $NEWSLETTER_ADMIN_TOKEN`. `GET /api/newsletter/status` reports which provider and whether the table answers.
+- Local `vite dev` has no serverless runtime; the client falls back to `localStorage` and says so in the status line.
+
+## Readers, profile and comments (as of #57)
+
+- `/profile` (`src/pages/profile.ts`) has three tabs: profile details (name, avatar URL), reading preferences (writes the same `readerPrefs` as the Aa popover), and own comments.
+- Comments live in `public.post_comments` (migration `20261224000000_reader_comments_and_profile_prefs.sql`). Reads and writes go through `/api/comments*` with the service role, so RLS can keep the table closed to anonymous clients.
+- `COMMENTS_REQUIRE_APPROVAL=1` makes new comments `pending`; otherwise they publish immediately. `PATCH /api/comments/moderate` is admin-only.
+- Until the migration runs, `GET /api/comments` answers `ready:false` and the article shows "মন্তব্য সিস্টেম এখনো চালু হয়নি" instead of an error.
+- The reader settings popover is a 360px card: light swatches in one row of 6, dark in one row of 7, green `#1B5E43` active ring, size 85–140%.
