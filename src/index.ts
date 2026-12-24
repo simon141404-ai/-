@@ -26,6 +26,7 @@ import { renderWriterPage, renderWritersPage } from './pages/writers';
 import {
   bindContactFormEvents,
   renderAboutPage,
+  renderCustomPage,
   renderContactPage,
   renderContributePage,
   renderEditorialPolicyPage,
@@ -239,6 +240,9 @@ function renderRoute(): void {
     contentHtml = renderPrivacyPage();
   } else if (pathname === '/terms') {
     contentHtml = renderTermsPage();
+  } else if (pathname.startsWith('/p/')) {
+    const slug = decodeURIComponent(pathname.slice('/p/'.length));
+    contentHtml = renderCustomPage(slug);
   } else if (pathname === '/admin/login') {
     if (isAdminAuthenticated()) {
       navigate('/admin', true);

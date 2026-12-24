@@ -126,6 +126,16 @@ export interface FooterColumn {
   links: NavLink[];
 }
 
+export interface CustomPage {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  bodyHtml: string;
+  isPublished: boolean;
+  updatedAt: string;
+}
+
 export type HeroBackgroundMode = 'none' | 'image' | 'gradient' | 'solid';
 
 export type HomeSectionId =
@@ -193,6 +203,11 @@ export interface SiteSettings {
   footerAddress?: string;
   footerColumns?: FooterColumn[];
   socialLinks?: SocialLink[];
+
+  // Extra pages and search metadata
+  customPages?: CustomPage[];
+  seoKeywords?: string;
+  ogImageUrl?: string;
 }
 
 export interface AdminSession {

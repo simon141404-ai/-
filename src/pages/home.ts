@@ -15,6 +15,7 @@ import {
 import {
   getHeroBanner,
   getHeroChrome,
+  getSeoConfig,
   sectionAttrs,
   sectionSubtitle,
   sectionTitle,
@@ -71,11 +72,14 @@ export function renderHomePage(): string {
     (t) => t.isActive && getPostCountByTopic(t.id) > 0,
   );
 
+  const seo = getSeoConfig();
   updateDocumentMeta({
     title: settings.siteName,
     description: settings.heroSubtitle,
     robots: 'index, follow',
     ogType: 'website',
+    keywords: seo.keywords,
+    image: seo.ogImage,
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'WebSite',

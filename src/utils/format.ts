@@ -284,6 +284,8 @@ export function updateDocumentMeta(opts: {
   description: string;
   robots?: string;
   ogType?: string;
+  keywords?: string;
+  image?: string;
   jsonLd?: Record<string, unknown>;
 }): void {
   document.title = opts.title;
@@ -311,6 +313,11 @@ export function updateDocumentMeta(opts: {
   setMeta('meta[property="og:description"]', 'content', opts.description);
   setMeta('meta[property="og:type"]', 'content', opts.ogType ?? 'website');
   setMeta('meta[name="robots"]', 'content', opts.robots ?? 'index, follow');
+  if (opts.keywords) setMeta('meta[name="keywords"]', 'content', opts.keywords);
+  if (opts.image) {
+    setMeta('meta[property="og:image"]', 'content', opts.image);
+    setMeta('meta[name="twitter:image"]', 'content', opts.image);
+  }
   const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
   let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
   if (!canonical) {

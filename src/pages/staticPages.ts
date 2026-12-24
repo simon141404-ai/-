@@ -1,5 +1,6 @@
 import { flushRemoteWrites, getDb, initializeRemoteData, isPostPublic, submitContactMessage } from '../services/dataStore';
-import { escapeHtml, toBnDigits, updateDocumentMeta } from '../utils/format';
+import { getCustomPageBySlug, getSeoConfig } from '../services/siteChrome';
+import { escapeHtml, sanitizeArticleHtml, toBnDigits, updateDocumentMeta } from '../utils/format';
 import { icons } from '../components/icons';
 
 export function renderAboutPage(): string {
@@ -324,4 +325,43 @@ export function renderNotFoundPage(): string {
       </div>
     </div>
   `;
+}
+
+/** Admin-authored page served at /p/:slug. */
+export function renderCustomPage(slug: string): string {
+  const { settings } = getDb();
+  const page = getCustomPageBySlug(slug);
+  const seo = getSeoConfig();
+
+  if (!page || !page.isPublished) {
+    updateDocumentMeta({
+      title: `পাতা পাওয়া যায়নি • ${settings.siteName}`,
+      description: 'অনুরোধ করা পাতা পাওয়া যায়নি।',
+      robots: 'noindex, follow',
+    });
+    return `
+    <div class="page-enter max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
+      <p class="text-xs font-medium text-[var(--accent-text)] mb-2">৪০৪</p>
+      <h1 class="font-editorial text-3xl font-bold text-[var(--text-primary)] mb-3">পাতাটি পাওয়া যায়নি</h1>
+      <p class="text-sm text-[var(--text-secondary)] mb-6">লিংকটি ভুল হতে পারে, অথবা পাতাটি এখনো প্রকাশ করা হয়নি।</p>
+      <a href="/" data-link class="inline-flex items-center rounded-full bg-[var(--accent)] px-5 py-2.5 text-[13px] font-semibold text-[var(--bg-canvas)] hover:opacity-90">মূলপাতায় ফিরুন</a>
+    </div>`;
+  }
+
+  updateDocumentMeta({
+    title: `${page.title} • ${settings.siteName}`,
+    description: page.subtitle || settings.heroSubtitle,
+    robots: 'index, follow',
+    keywords: seo.keywords,
+    image: seo.ogImage,
+  });
+
+  return `
+    <div class="page-enter max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+      <header class="pb-6 mb-8 border-b border-[var(--border-hairline)]">
+        <h1 class="font-editorial text-3xl sm:text-4xl font-bold text-[var(--text-primary)] mb-3">${escapeHtml(page.title)}</h1>
+        ${page.subtitle ? `<p class="text-base text-[var(--text-secondary)] leading-relaxed">${escapeHtml(page.subtitle)}</p>` : ''}
+      </header>
+      <div class="article-prose space-y-4" lang="bn">${sanitizeArticleHtml(page.bodyHtml)}</div>
+    </div>`;
 }

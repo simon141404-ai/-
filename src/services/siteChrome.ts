@@ -6,6 +6,7 @@
  */
 import type {
   Announcement,
+  CustomPage,
   FooterColumn,
   HomeSectionConfig,
   HomeSectionId,
@@ -338,4 +339,33 @@ export function dismissAnnouncement(): void {
   try {
     sessionStorage.setItem(ANNOUNCEMENT_DISMISS_KEY, '1');
   } catch {}
+}
+
+// ---------------------------------------------------------------- custom pages
+
+export function getCustomPages(): CustomPage[] {
+  const stored = settings().customPages;
+  if (!Array.isArray(stored)) return [];
+  return stored
+    .filter((page) => page && typeof page.slug === 'string' && typeof page.title === 'string')
+    .map((page) => ({
+      id: page.id || `page-${page.slug}`,
+      slug: page.slug.trim(),
+      title: page.title.trim(),
+      subtitle: (page.subtitle || '').trim(),
+      bodyHtml: page.bodyHtml || '',
+      isPublished: page.isPublished !== false,
+      updatedAt: page.updatedAt || '',
+    }))
+    .filter((page) => page.slug && page.title);
+}
+
+export function getCustomPageBySlug(slug: string): CustomPage | undefined {
+  const wanted = (slug || '').trim().toLowerCase();
+  return getCustomPages().find((page) => page.slug.toLowerCase() === wanted);
+}
+
+export function getSeoConfig(): { keywords: string; ogImage: string } {
+  const site = settings();
+  return { keywords: (site.seoKeywords || '').trim(), ogImage: (site.ogImageUrl || '').trim() };
 }

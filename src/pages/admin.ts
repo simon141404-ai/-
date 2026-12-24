@@ -52,12 +52,14 @@ import {
   DEFAULT_HOME_SECTIONS,
   DEFAULT_NAV_LINKS,
   getAnnouncement,
+  getCustomPages,
   getFooterChrome,
   getFooterLinks,
   getHeaderChrome,
   getHeroChrome,
   getHomeSections,
   getNavLinks,
+  getSeoConfig,
   isPillarsMenuVisible,
   isWorldMenuVisible,
   SECTION_LABELS,
@@ -82,10 +84,22 @@ import {
   updateDocumentMeta,
 } from '../utils/format';
 
-export type AdminTab = 'overview' | 'articles' | 'editor' | 'taxonomy' | 'media' | 'authors' | 'comments' | 'messages' | 'site' | 'settings';
+export type AdminTab =
+  | 'overview'
+  | 'articles'
+  | 'editor'
+  | 'taxonomy'
+  | 'media'
+  | 'authors'
+  | 'comments'
+  | 'messages'
+  | 'pages'
+  | 'site'
+  | 'settings';
 
 let activeTab: AdminTab = 'overview';
 let editingAuthorId: string | null = null;
+let editingPageId: string | null = null;
 const AUTHOR_ROLES: Author['role'][] = ['writer', 'editor', 'admin'];
 const POST_STATUS_LABEL: Record<Post['status'], string> = {
   published: 'প্রকাশিত',
@@ -231,6 +245,7 @@ export function renderAdminDashboard(): string {
     { id: 'authors', label: 'লেখক ও ব্যবহারকারী' },
     { id: 'comments', label: 'মন্তব্যসমূহ' },
     { id: 'messages', label: `বার্তা${unreadCount > 0 ? ` (${toBnDigits(unreadCount)})` : ''}` },
+    { id: 'pages', label: 'পাতা' },
     { id: 'site', label: 'সাইট ও নেভিগেশন' },
     { id: 'settings', label: 'সেটিংস' },
   ];
@@ -244,6 +259,7 @@ export function renderAdminDashboard(): string {
   else if (activeTab === 'authors') bodyHtml = renderAuthorsTab();
   else if (activeTab === 'comments') bodyHtml = renderCommentsTab();
   else if (activeTab === 'messages') bodyHtml = renderMessagesTab();
+  else if (activeTab === 'pages') bodyHtml = renderPagesTab();
   else if (activeTab === 'site') bodyHtml = renderSiteTab();
   else if (activeTab === 'settings') bodyHtml = renderSettingsTab();
 
@@ -1294,6 +1310,7 @@ let siteSectionDraft: HomeSectionConfig[] | null = null;
 let siteLogoDraft: string | null = null;
 let siteHeroImageDraft: string | null = null;
 let siteFooterLogoDraft: string | null = null;
+let siteOgImageDraft: string | null = null;
 
 function renderLinkRows(draft: NavLink[], kind: 'nav' | 'footer'): string {
   if (draft.length === 0) {
@@ -1659,6 +1676,18 @@ function renderSiteTab(): string {
       </div>
 
       <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">সার্চ ও সোশ্যাল (SEO)</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">সাইটের ডিফল্ট কীওয়ার্ড ও শেয়ার ছবি। পাতার বিবরণ হিসেবে হিরো বর্ণনা ব্যবহৃত হয়।</p>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label for="site-seo-keywords" class="block text-xs font-medium mb-1">কীওয়ার্ড (কমা দিয়ে আলাদা)</label>
+            <input id="site-seo-keywords" type="text" value="${escapeHtml(getSeoConfig().keywords)}" placeholder="বাংলা প্রবন্ধ, বিজ্ঞান, ইতিহাস" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          </div>
+          ${renderImagePicker('site-og-image', 'শেয়ার ছবি (og:image)', '১২০০×৬৩০ অনুপাত ভালো', getSeoConfig().ogImage, siteOgImageDraft)}
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
         <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">ঘোষণা বার</h2>
         <p class="text-xs text-[var(--text-muted)] mb-4">হেডারের নিচে সব পাতায় দেখানো হবে। দর্শক বন্ধ করতে পারবে।</p>
         <label class="inline-flex items-center gap-2 text-sm mb-3">
@@ -1685,6 +1714,89 @@ function renderSiteTab(): string {
       </div>
     </form>`;
 }
+function renderPagesTab(): string {
+  const pages = getCustomPages();
+  const editing = editingPageId ? pages.find((page) => page.id === editingPageId) : undefined;
+
+  return `
+    <div class="space-y-6">
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">পাতা</h2>
+            <p class="text-xs text-[var(--text-muted)]">অতিরিক্ত পাতা তৈরি করুন — <code>/p/ঠিকানা</code> লিংকে প্রকাশ পাবে। নেভিগেশন বা ফুটারে লিংক যোগ করতে "সাইট ও নেভিগেশন" ট্যাব ব্যবহার করুন।</p>
+          </div>
+          <button type="button" data-new-page class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">
+            ${icons.plus('w-3.5 h-3.5')}<span>নতুন পাতা</span>
+          </button>
+        </div>
+
+        ${
+          pages.length === 0
+            ? `<p class="text-sm text-[var(--text-muted)] py-6 text-center">এখনো কোনো অতিরিক্ত পাতা নেই।</p>`
+            : `<div class="space-y-2">
+                ${pages
+                  .map(
+                    (page) => `
+                  <div class="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-semibold text-[var(--text-primary)] truncate">${escapeHtml(page.title)}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-full ${page.isPublished ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]' : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'}">${page.isPublished ? 'প্রকাশিত' : 'খসড়া'}</span>
+                      </div>
+                      <p class="text-[11px] text-[var(--text-muted)] font-mono mt-0.5">/p/${escapeHtml(page.slug)}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <a href="/p/${escapeHtml(page.slug)}" target="_blank" rel="noopener" class="h-8 px-2.5 inline-flex items-center rounded-md border border-[var(--border-strong)] text-[11px] hover:bg-[var(--bg-surface)]">দেখুন</a>
+                      <button type="button" data-edit-page="${escapeHtml(page.id)}" class="h-8 px-2.5 rounded-md border border-[var(--border-strong)] text-[11px] hover:bg-[var(--bg-surface)] cursor-pointer">সম্পাদনা</button>
+                      <button type="button" data-del-page="${escapeHtml(page.id)}" class="h-8 w-8 rounded-md border border-[var(--status-error,#dc2626)]/40 text-xs text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer" aria-label="মুছুন">✕</button>
+                    </div>
+                  </div>`,
+                  )
+                  .join('')}
+              </div>`
+        }
+      </div>
+
+      <form id="page-form" class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5 space-y-3">
+        <h2 class="text-sm font-bold text-[var(--text-primary)]">${editing ? 'পাতা সম্পাদনা' : 'নতুন পাতা'}</h2>
+        <input id="page-id" type="hidden" value="${escapeHtml(editing?.id || '')}" />
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="page-title" class="block text-xs font-medium mb-1">শিরোনাম</label>
+            <input id="page-title" type="text" value="${escapeHtml(editing?.title || '')}" required class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          </div>
+          <div>
+            <label for="page-slug" class="block text-xs font-medium mb-1">ঠিকানা (slug)</label>
+            <div class="flex items-center gap-2">
+              <input id="page-slug" type="text" value="${escapeHtml(editing?.slug || '')}" placeholder="about-us" required class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-mono" />
+              <button type="button" id="page-slug-from-title" class="h-10 px-2.5 shrink-0 rounded-lg border border-[var(--border-strong)] text-[11px] hover:bg-[var(--bg-surface)] cursor-pointer whitespace-nowrap">শিরোনাম থেকে</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label for="page-subtitle" class="block text-xs font-medium mb-1">সংক্ষিপ্ত বর্ণনা (SEO description)</label>
+          <input id="page-subtitle" type="text" value="${escapeHtml(editing?.subtitle || '')}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+        </div>
+        <div>
+          <label for="page-body" class="block text-xs font-medium mb-1">বিষয়বস্তু (HTML)</label>
+          <textarea id="page-body" rows="14" class="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-mono">${escapeHtml(editing?.bodyHtml || '')}</textarea>
+          <p class="mt-1 text-[11px] text-[var(--text-muted)]">&lt;h2&gt;, &lt;p&gt;, &lt;ul&gt;, &lt;a&gt;, &lt;strong&gt; — এই ট্যাগগুলো ব্যবহার করা যাবে। অনিরাপদ স্ক্রিপ্ট স্বয়ংক্রিয়ভাবে বাদ যাবে।</p>
+        </div>
+        <label class="inline-flex items-center gap-2 text-sm">
+          <input id="page-published" type="checkbox" ${editing ? (editing.isPublished ? 'checked' : '') : 'checked'} class="h-4 w-4" />
+          <span>প্রকাশিত</span>
+        </label>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-semibold hover:opacity-90 cursor-pointer">
+            ${icons.check('w-4 h-4')}<span>${editing ? 'হালনাগাদ করুন' : 'পাতা তৈরি করুন'}</span>
+          </button>
+          ${editing ? `<button type="button" id="page-cancel" class="px-4 py-2 rounded-lg border border-[var(--border-strong)] text-sm hover:bg-[var(--bg-surface)] cursor-pointer">বাতিল</button>` : ''}
+        </div>
+      </form>
+    </div>`;
+}
+
 function renderSettingsTab(): string {
   const { settings } = getDb();
   const accents: { id: AccentPreset; label: string; swatch: string }[] = [
@@ -2856,6 +2968,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   bindImagePicker('site-logo', (value) => { siteLogoDraft = value; });
   bindImagePicker('site-hero-image', (value) => { siteHeroImageDraft = value; });
   bindImagePicker('site-footer-logo', (value) => { siteFooterLogoDraft = value; });
+  bindImagePicker('site-og-image', (value) => { siteOgImageDraft = value; });
 
   document.getElementById('site-reset')?.addEventListener('click', () => {
     siteNavDraft = DEFAULT_NAV_LINKS.map((link) => ({ ...link }));
@@ -2866,7 +2979,11 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     siteLogoDraft = '';
     siteHeroImageDraft = '';
     siteFooterLogoDraft = '';
+    siteOgImageDraft = '';
     updateSettings({
+      customPages: undefined,
+      seoKeywords: undefined,
+      ogImageUrl: undefined,
       navLinks: undefined,
       footerLinks: undefined,
       footerCopyright: undefined,
@@ -2949,6 +3066,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       footerCopyright: byId<HTMLInputElement>('site-copyright')?.value.trim() || undefined,
       footerColumns: cleanColumns,
       socialLinks: cleanSocial,
+      seoKeywords: byId<HTMLInputElement>('site-seo-keywords')?.value.trim() || undefined,
       announcement: {
         enabled: Boolean(byId<HTMLInputElement>('site-ann-enabled')?.checked),
         text: byId<HTMLInputElement>('site-ann-text')?.value.trim() || '',
@@ -2958,11 +3076,13 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     if (siteLogoDraft !== null) patch.logoUrl = siteLogoDraft || undefined;
     if (siteHeroImageDraft !== null) patch.heroImageUrl = siteHeroImageDraft || undefined;
     if (siteFooterLogoDraft !== null) patch.footerLogoUrl = siteFooterLogoDraft || undefined;
+    if (siteOgImageDraft !== null) patch.ogImageUrl = siteOgImageDraft || undefined;
 
     updateSettings(patch);
     siteLogoDraft = null;
     siteHeroImageDraft = null;
     siteFooterLogoDraft = null;
+    siteOgImageDraft = null;
     siteNavDraft = cleanNav;
     siteFooterDraft = cleanFooter;
     siteColumnDraft = cleanColumns;
@@ -2970,6 +3090,83 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     siteSectionDraft = sections;
     await finishRemoteSave('সাইটের সব সেটিংস সংরক্ষিত হয়েছে।', rerender);
   });
+  // Pages CMS: create, edit, publish and delete admin-authored pages
+  document.querySelectorAll<HTMLButtonElement>('[data-edit-page]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editingPageId = btn.dataset.editPage || null;
+      rerender();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-del-page]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const page = getCustomPages().find((item) => item.id === btn.dataset.delPage);
+      if (!page) return;
+      if (!window.confirm(`"${page.title}" পাতা মুছে ফেলবেন?`)) return;
+      const remaining = getCustomPages().filter((item) => item.id !== page.id);
+      if (editingPageId === page.id) editingPageId = null;
+      updateSettings({ customPages: remaining });
+      await finishRemoteSave('পাতা মুছে ফেলা হয়েছে।', rerender);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-new-page]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editingPageId = null;
+      rerender();
+    });
+  });
+  document.getElementById('page-cancel')?.addEventListener('click', () => {
+    editingPageId = null;
+    rerender();
+  });
+  document.getElementById('page-slug-from-title')?.addEventListener('click', () => {
+    const title = (document.getElementById('page-title') as HTMLInputElement | null)?.value.trim() || '';
+    const slug = title.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '-').replace(/^-+|-+$/g, '');
+    const slugInput = document.getElementById('page-slug') as HTMLInputElement | null;
+    if (slugInput) slugInput.value = slug;
+  });
+  document.getElementById('page-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = (document.getElementById('page-id') as HTMLInputElement | null)?.value || '';
+    const title = (document.getElementById('page-title') as HTMLInputElement | null)?.value.trim() || '';
+    const rawSlug = (document.getElementById('page-slug') as HTMLInputElement | null)?.value.trim() || '';
+    const subtitle = (document.getElementById('page-subtitle') as HTMLInputElement | null)?.value.trim() || '';
+    const bodyHtml = (document.getElementById('page-body') as HTMLTextAreaElement | null)?.value || '';
+    const isPublished = Boolean((document.getElementById('page-published') as HTMLInputElement | null)?.checked);
+    const slug = rawSlug
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{M}-]+/gu, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!title || !slug) {
+      showToast('পাতার শিরোনাম ও ঠিকানা দুটোই দিন।', 'error');
+      return;
+    }
+    const pages = getCustomPages();
+    if (pages.some((page) => page.slug.toLowerCase() === slug && page.id !== id)) {
+      showToast('এই ঠিকানায় আগেই একটি পাতা আছে।', 'error');
+      return;
+    }
+    const existing = pages.find((page) => page.id === id);
+    const next = existing
+      ? pages.map((page) =>
+          page.id === id ? { ...page, title, slug, subtitle, bodyHtml, isPublished, updatedAt: new Date().toISOString() } : page,
+        )
+      : [
+          ...pages,
+          {
+            id: `page-${Date.now()}`,
+            slug,
+            title,
+            subtitle,
+            bodyHtml,
+            isPublished,
+            updatedAt: new Date().toISOString(),
+          },
+        ];
+    updateSettings({ customPages: next });
+    editingPageId = null;
+    await finishRemoteSave(existing ? 'পাতা হালনাগাদ হয়েছে।' : 'নতুন পাতা তৈরি হয়েছে।', rerender);
+  });
+
   // Settings events
   document.getElementById('admin-settings-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
