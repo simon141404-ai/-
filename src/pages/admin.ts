@@ -48,7 +48,7 @@ import {
   updateDocumentMeta,
 } from '../utils/format';
 
-export type AdminTab = 'overview' | 'articles' | 'editor' | 'taxonomy' | 'media' | 'messages' | 'settings';
+export type AdminTab = 'overview' | 'articles' | 'editor' | 'taxonomy' | 'media' | 'comments' | 'messages' | 'settings';
 
 let activeTab: AdminTab = 'overview';
 let editingPostId: string | null = null;
@@ -167,6 +167,7 @@ export function renderAdminDashboard(): string {
     { id: 'editor', label: editingPostId ? 'সম্পাদনা' : 'নতুন প্রবন্ধ' },
     { id: 'taxonomy', label: 'স্তম্ভ ও বিষয়' },
     { id: 'media', label: 'মিডিয়া' },
+    { id: 'comments', label: 'মন্তব্যসমূহ' },
     { id: 'messages', label: `বার্তা${unreadCount > 0 ? ` (${toBnDigits(unreadCount)})` : ''}` },
     { id: 'settings', label: 'সেটিংস' },
   ];
@@ -177,6 +178,7 @@ export function renderAdminDashboard(): string {
   else if (activeTab === 'editor') bodyHtml = renderEditorTab();
   else if (activeTab === 'taxonomy') bodyHtml = renderTaxonomyTab();
   else if (activeTab === 'media') bodyHtml = renderMediaTab();
+  else if (activeTab === 'comments') bodyHtml = renderCommentsTab();
   else if (activeTab === 'messages') bodyHtml = renderMessagesTab();
   else if (activeTab === 'settings') bodyHtml = renderSettingsTab();
 
@@ -1015,6 +1017,23 @@ function renderMediaTab(): string {
   `;
 }
 
+function renderCommentsTab(): string {
+  return `
+    <div class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-editorial text-xl font-semibold">মন্তব্য ব্যবস্থাপনা</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-1">পাঠকের মন্তব্য অনুমোদন করুন, স্প্যাম হিসেবে চিহ্নিত করুন বা মুছে ফেলুন।</p>
+        </div>
+        <button type="button" id="admin-comments-refresh" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">রিফ্রেশ</button>
+      </div>
+      <div id="admin-comments-list" class="space-y-3">
+        <p class="text-sm text-[var(--text-muted)]">লোড হচ্ছে…</p>
+      </div>
+    </div>
+  `;
+}
+
 function renderMessagesTab(): string {
   const { messages, newsletterSubscribers = [] } = getDb();
   return `
@@ -1248,6 +1267,102 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     articleSearch = (e.target as HTMLInputElement).value;
     rerender();
   });
+  const commentsList = document.getElementById('admin-comments-list');
+  if (commentsList) {
+    const token = getAdminSession()?.token || '';
+    const postTitle = (postId: string) => getDb().posts.find((p) => p.id === postId)?.title || 'অজানা প্রবন্ধ';
+    const statusChip = (status: string) => {
+      if (status === 'approved') return '<span class="text-[11px] font-medium text-[var(--status-success)]">অনুমোদিত</span>';
+      if (status === 'rejected') return '<span class="text-[11px] font-medium text-[var(--status-error)]">স্প্যাম</span>';
+      return '<span class="text-[11px] font-medium text-[var(--status-warn)]">অপেক্ষমাণ</span>';
+    };
+    const load = async () => {
+      commentsList.innerHTML = '<p class="text-sm text-[var(--text-muted)]">লোড হচ্ছে…</p>';
+      try {
+        const response = await fetch('/api/comments?all=1', { headers: { Authorization: `Bearer ${token}` } });
+        if (!(response.headers.get('content-type') || '').includes('application/json')) {
+          commentsList.innerHTML = '<p class="text-sm text-[var(--text-secondary)]">সার্ভার রুট এখনো চালু হয়নি — লোকাল প্রিভিউতে মন্তব্য তালিকা দেখা যায় না।</p>';
+          return;
+        }
+        const payload = (await response.json()) as {
+          ok?: boolean;
+          ready?: boolean;
+          code?: string;
+          comments?: { id: string; postId: string; authorName: string; body: string; status: string; createdAt: string }[];
+        };
+        if (!response.ok || !payload.ok) {
+          const message =
+            payload.code === 'server-not-configured'
+              ? 'সার্ভার কনফিগার করা নেই — লোকাল প্রিভিউতে মন্তব্য দেখা যায় না।'
+              : payload.code === 'forbidden'
+                ? 'এই তালিকা দেখতে অ্যাডমিন সেশন দরকার।'
+                : 'মন্তব্য লোড করা যায়নি।';
+          commentsList.innerHTML = `<p class="text-sm text-[var(--text-secondary)]">${escapeHtml(message)}</p>`;
+          return;
+        }
+        if (payload.ready === false) {
+          commentsList.innerHTML = '<p class="text-sm text-[var(--text-secondary)]">মন্তব্য টেবিল এখনো তৈরি হয়নি।</p>';
+          return;
+        }
+        const rows = payload.comments || [];
+        if (!rows.length) {
+          commentsList.innerHTML = '<p class="text-sm text-[var(--text-muted)]">এখনো কোনো মন্তব্য আসেনি।</p>';
+          return;
+        }
+        commentsList.innerHTML = rows
+          .map(
+            (c) => `
+            <article class="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] space-y-2">
+              <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                <span class="font-medium text-[var(--text-primary)]">${escapeHtml(c.authorName)}</span>
+                <span>·</span>
+                <span>${escapeHtml(formatDhakaDate(c.createdAt))}</span>
+                <span>·</span>
+                <span class="truncate max-w-[22rem]">${escapeHtml(postTitle(c.postId))}</span>
+                <span class="ms-auto">${statusChip(c.status)}</span>
+              </div>
+              <p class="text-sm leading-relaxed text-[var(--text-primary)] whitespace-pre-line">${escapeHtml(c.body)}</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" data-comment-status="approved" data-comment-id="${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--accent-soft)] text-[var(--accent-text)] cursor-pointer">অনুমোদন</button>
+                <button type="button" data-comment-status="rejected" data-comment-id="${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-strong)] cursor-pointer">স্প্যাম</button>
+                <button type="button" data-comment-delete="${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--status-error)] cursor-pointer">মুছুন</button>
+              </div>
+            </article>`,
+          )
+          .join('');
+      } catch {
+        commentsList.innerHTML = '<p class="text-sm text-[var(--text-secondary)]">নেটওয়ার্ক সমস্যা — আবার চেষ্টা করুন।</p>';
+      }
+    };
+    commentsList.addEventListener('click', async (event) => {
+      const target = event.target as HTMLElement;
+      const statusBtn = target.closest<HTMLButtonElement>('[data-comment-status]');
+      const deleteBtn = target.closest<HTMLButtonElement>('[data-comment-delete]');
+      try {
+        if (statusBtn) {
+          await fetch('/api/comments', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ id: statusBtn.dataset.commentId, status: statusBtn.dataset.commentStatus }),
+          });
+          showToast('মন্তব্যের অবস্থা বদলানো হয়েছে।', 'success');
+          await load();
+        } else if (deleteBtn) {
+          await fetch(`/api/comments?id=${encodeURIComponent(deleteBtn.dataset.commentDelete || '')}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          showToast('মন্তব্য মুছে ফেলা হয়েছে।', 'success');
+          await load();
+        }
+      } catch {
+        showToast('কাজটি সম্পন্ন হয়নি।', 'error');
+      }
+    });
+    document.getElementById('admin-comments-refresh')?.addEventListener('click', () => void load());
+    void load();
+  }
+
   document.getElementById('admin-article-pillar')?.addEventListener('change', (e) => {
     articlePillarFilter = (e.target as HTMLSelectElement).value;
     rerender();

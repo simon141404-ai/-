@@ -3,6 +3,7 @@
  *
  * GET    ?postId=<uuid>          public list of visible comments
  * GET    ?mine=1                 the signed-in reader's own comments
+ * GET    ?all=1                  admin moderation feed (every status)
  * POST   { postId, body }        signed-in reader creates a comment
  * PATCH  { id, status }          admin approves or rejects one
  * DELETE ?id=<uuid>              the author (or an admin) removes one
@@ -116,6 +117,42 @@ export async function GET(req: Request): Promise<Response> {
 
   const params = new URL(req.url).searchParams;
   if (params.get('mine') === '1') return listMine(config, req);
+
+  if (params.get('all') === '1') {
+    if (!(await isAdminRequest(config, req.headers.get('authorization')))) {
+      return json({ ok: false, code: 'forbidden' }, 403);
+    }
+    try {
+      const response = await fetch(
+        `${config.url}/rest/v1/post_comments?select=id,post_id,author_name,body,status,created_at&order=created_at.desc&limit=200`,
+        { headers: headers(config), signal: AbortSignal.timeout(8_000) },
+      );
+      if (!response.ok) {
+        const detail = (await response.text()).slice(0, 200);
+        if (detail.includes('42P01') || detail.includes('PGRST205')) {
+          return json({ ok: true, comments: [], ready: false }, 200);
+        }
+        console.error(`[comments] admin feed failed: ${detail}`);
+        return json({ ok: false, code: 'list-failed' }, 502);
+      }
+      const rows = (await response.json()) as CommentRow[];
+      return json({
+        ok: true,
+        ready: true,
+        comments: rows.map((row) => ({
+          id: row.id,
+          postId: row.post_id,
+          authorName: row.author_name,
+          body: row.body,
+          status: row.status,
+          createdAt: row.created_at,
+        })),
+      });
+    } catch (error) {
+      console.error(`[comments] admin feed threw: ${error instanceof Error ? error.message : error}`);
+      return json({ ok: false, code: 'list-failed' }, 502);
+    }
+  }
 
   const postId = params.get('postId') || '';
   if (!UUID_RE.test(postId)) return json({ ok: false, code: 'invalid-post-id' }, 400);
