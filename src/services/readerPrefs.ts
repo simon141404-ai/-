@@ -70,13 +70,13 @@ export const LIGHT_THEME_OPTIONS: ReaderThemeOption[] = [
 ];
 
 export const DARK_THEME_OPTIONS: ReaderThemeOption[] = [
-  { id: 'dark-blue', label: 'ডার্ক ব্লু', swatchBg: '#0F172A', swatchBorder: 'rgba(148,163,184,0.34)', swatchText: '#E2E8F0', isDark: true },
+  { id: 'dark-blue', label: 'ব্লু', swatchBg: '#0F172A', swatchBorder: 'rgba(148,163,184,0.34)', swatchText: '#E2E8F0', isDark: true },
   { id: 'ink', label: 'ইঙ্ক', swatchBg: '#12151C', swatchBorder: 'rgba(136,146,164,0.32)', swatchText: '#DCE1EB', isDark: true },
   { id: 'charcoal', label: 'চারকোল', swatchBg: '#1C1C1E', swatchBorder: 'rgba(142,142,147,0.34)', swatchText: '#E5E5EA', isDark: true },
   { id: 'forest', label: 'ফরেস্ট', swatchBg: '#111D18', swatchBorder: 'rgba(131,161,146,0.32)', swatchText: '#DCEAE3', isDark: true },
   { id: 'jamun', label: 'জামুন', swatchBg: '#1A1221', swatchBorder: 'rgba(156,137,173,0.34)', swatchText: '#EAE0F2', isDark: true },
   { id: 'river', label: 'রিভার', swatchBg: '#101D24', swatchBorder: 'rgba(130,159,173,0.34)', swatchText: '#DCEBF2', isDark: true },
-  { id: 'black', label: 'ব্ল্যাক', swatchBg: '#000000', swatchBorder: 'rgba(228,228,231,0.3)', swatchText: '#E4E4E7', isDark: true },
+  { id: 'black', label: 'কালো', swatchBg: '#000000', swatchBorder: 'rgba(228,228,231,0.3)', swatchText: '#E4E4E7', isDark: true },
 ];
 
 export const ALL_THEME_OPTIONS: ReaderThemeOption[] = [

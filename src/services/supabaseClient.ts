@@ -111,11 +111,25 @@ export async function supabaseRequest<T>(
 }
 
 /** Send a real Supabase email OTP for a reader account. */
+const OTP_ERROR_HINTS: Array<[RegExp, string]> = [
+  [/email_address_not_authorized|email address not authorized/i, 'এই ঠিকানায় এখনো মেইল পাঠানোর অনুমতি নেই। সাইটের অ্যাডমিনকে SMTP সেটআপ করতে বলুন।'],
+  [/over_email_send_rate_limit|rate limit|too many/i, 'একটু আগেই কোড পাঠানো হয়েছে। ৬০ সেকেন্ড অপেক্ষা করে আবার চেষ্টা করুন।'],
+  [/signups? not allowed|signup is disabled/i, 'নতুন অ্যাকাউন্ট তৈরি এখন বন্ধ আছে। পরে আবার চেষ্টা করুন।'],
+  [/invalid.*email|email.*invalid/i, 'ইমেইল ঠিকানাটি সঠিক নয়।'],
+  [/failed to fetch|network/i, 'নেটওয়ার্ক সমস্যা — ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।'],
+];
+
 export async function sendReaderEmailOtp(email: string): Promise<void> {
-  await supabaseRequest('/auth/v1/otp', {
-    method: 'POST',
-    body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: true }),
-  });
+  try {
+    await supabaseRequest('/auth/v1/otp', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase(), create_user: true }),
+    });
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : String(error);
+    const hint = OTP_ERROR_HINTS.find(([pattern]) => pattern.test(raw));
+    throw new Error(hint ? hint[1] : `কোড পাঠানো যায়নি: ${raw}`);
+  }
 }
 
 /** Verify a Supabase email OTP and persist the authenticated reader session. */

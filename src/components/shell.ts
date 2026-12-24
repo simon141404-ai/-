@@ -12,7 +12,7 @@ import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worl
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import { getPillarIcon, icons } from './icons';
 import { renderBrandMark } from './logo';
-import { getGoogleProviderStatus, startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
+import { startGoogleReaderSignIn, signOutGoogleReader } from '../services/googleReaderAuth';
 import { sendReaderEmailOtp, verifyReaderEmailOtp, signOutSupabase } from '../services/supabaseClient';
 import { showToast } from './ui';
 import {
@@ -1094,26 +1094,32 @@ function renderAuthButtonInner(): string {
   return `<span class="w-7 h-7 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-bold inline-flex items-center justify-center leading-none">${escapeHtml(initial)}</span>`;
 }
 
-function renderThemeChip(opt: (typeof LIGHT_THEME_OPTIONS)[number], activeTheme: ReaderTheme): string {
+function renderThemeChip(
+  opt: (typeof LIGHT_THEME_OPTIONS)[number],
+  activeTheme: ReaderTheme,
+  compact = false,
+): string {
   const active = activeTheme === opt.id;
   return `
     <button
       type="button"
       data-reader-theme="${escapeHtml(opt.id)}"
       aria-pressed="${active ? 'true' : 'false'}"
-      class="group flex flex-col items-center gap-1 rounded-lg px-1 py-1.5 transition-colors cursor-pointer ${
+      class="group flex min-w-0 flex-col items-center gap-1 rounded-lg ${compact ? 'px-0.5' : 'px-1'} py-1.5 transition-colors cursor-pointer ${
         active ? '' : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.06]'
       }"
     >
       <span
-        class="relative inline-flex h-8 w-8 items-center justify-center rounded-full font-editorial text-[12.5px] font-bold transition-all ${
-          active ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-canvas)]' : 'ring-1 ring-black/10 dark:ring-white/15'
+        class="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-editorial text-[12.5px] font-bold transition-all ${
+          active
+            ? 'ring-2 ring-[#1B5E43] ring-offset-2 ring-offset-[var(--bg-surface)]'
+            : 'ring-1 ring-black/10 dark:ring-white/15'
         }"
         style="background:${opt.swatchBg}; color:${opt.swatchText};"
       >
         অ
       </span>
-      <span class="text-center text-[9.5px] leading-[1.15] ${active ? 'font-semibold text-[var(--accent-text)]' : 'text-[var(--text-secondary)]'}">${escapeHtml(opt.label)}</span>
+      <span class="w-full text-center text-[9px] leading-[1.15] break-words ${active ? 'font-semibold text-[var(--accent-text)]' : 'text-[var(--text-secondary)]'}">${escapeHtml(opt.label)}</span>
     </button>
   `;
 }
@@ -1129,7 +1135,7 @@ function renderReaderPopoverContent(): string {
       <div class="flex items-start justify-between gap-3 pb-3">
         <div>
           <span class="block text-[15px] font-bold text-[var(--text-primary)]">পঠন সেটিংস</span>
-          <span class="mt-0.5 block text-[10.5px] text-[var(--text-muted)]">এই ডিভাইসেই সংরক্ষিত থাকবে</span>
+          <span class="mt-0.5 block text-[10.5px] text-[var(--text-muted)]">এই ডিভাইসে সংরক্ষিত থাকবে</span>
         </div>
         <button
           type="button"
@@ -1144,14 +1150,14 @@ function renderReaderPopoverContent(): string {
       <div class="border-t border-[var(--border-hairline)] pt-3">
         <!-- Theme: Light -->
         <div class="mb-1 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">থিম · হালকা</div>
-        <div class="grid grid-cols-6 gap-0.5">
+        <div class="grid grid-cols-6 gap-2">
           ${LIGHT_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme)).join('')}
         </div>
 
         <!-- Theme: Dark -->
         <div class="mb-1 mt-2 text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">থিম · ডার্ক</div>
-        <div class="grid grid-cols-4 gap-0.5">
-          ${DARK_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme)).join('')}
+        <div class="grid grid-cols-7 gap-1.5">
+          ${DARK_THEME_OPTIONS.map((opt) => renderThemeChip(opt, prefs.theme, true)).join('')}
         </div>
 
         <!-- Auto match device -->
@@ -1214,7 +1220,7 @@ function renderReaderPopoverContent(): string {
           <input
             type="range"
             min="85"
-            max="130"
+            max="140"
             step="5"
             value="${prefs.sizePct}"
             data-reader-size-slider
@@ -1309,9 +1315,35 @@ function renderAuthPopoverContent(errorMsg = ''): string {
 
         <div class="flex flex-col gap-2">
           <a
-            href="/saved"
+            href="/profile"
             data-link
             class="w-full h-9 rounded-xl bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity"
+          >
+            ${icons.user('w-3.5 h-3.5')}
+            <span>আমার প্রোফাইল</span>
+          </a>
+          <div class="grid grid-cols-2 gap-2">
+            <a
+              href="/profile?tab=comments"
+              data-link
+              class="h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
+            >
+              ${icons.newspaper('w-3.5 h-3.5')}
+              <span>আমার মন্তব্য</span>
+            </a>
+            <a
+              href="/profile?tab=preferences"
+              data-link
+              class="h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
+            >
+              <span class="font-editorial font-bold text-[11px]">Aa</span>
+              <span>পড়ার সেটিংস</span>
+            </a>
+          </div>
+          <a
+            href="/saved"
+            data-link
+            class="w-full h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
           >
             ${icons.bookmark('w-3.5 h-3.5')}
             <span>সংরক্ষিত তালিকা দেখুন</span>
@@ -1338,7 +1370,7 @@ function renderAuthPopoverContent(errorMsg = ''): string {
           <p class="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">${escapeHtml(pending.email)}</p>
         </div>
 
-        <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন। কোডের মেয়াদ ১০ মিনিট।</p>
+        <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন। কোডের মেয়াদ ১০ মিনিট। ইমেইলে লগইন লিংক এলে সেটিতেও ক্লিক করতে পারেন।</p>
 
         <div>
           <label for="nav-auth-otp-input" class="block text-[11px] font-medium text-[var(--text-muted)] mb-1">৬ সংখ্যার কোড</label>
@@ -1895,21 +1927,10 @@ export function bindShellEvents(onThemeChanged: () => void, onNavigate?: (url: s
       } catch (error) {
         googleBtn.disabled = false;
         showToast(error instanceof Error ? error.message : 'Google লগইন চালু করা যায়নি।', 'error');
+        // Never leave the visitor on a dead button: hand them the email path.
+        authPopover?.querySelector<HTMLInputElement>('#nav-auth-email-input')?.focus();
       }
     });
-    if (googleBtn) {
-      void getGoogleProviderStatus().then((status) => {
-        if (status !== 'disabled' || !googleBtn.isConnected) return;
-        googleBtn.disabled = true;
-        googleBtn.setAttribute('aria-disabled', 'true');
-        googleBtn.title = 'Google প্রোভাইডার এখনো চালু করা হয়নি';
-        googleBtn.classList.add('cursor-not-allowed', 'opacity-60');
-        const note = document.createElement('p');
-        note.className = 'mb-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-2.5 py-2 text-[10px] leading-relaxed text-[var(--accent-text)]';
-        note.textContent = 'Google লগইন এখনো চালু করা হয়নি। আপাতত নিচের ইমেইল কোড দিয়ে প্রবেশ করুন — প্রোভাইডার চালু হলেই এই বাটন কাজ করবে।';
-        googleBtn.after(note);
-      });
-    }
 
     const emailForm = authPopover.querySelector<HTMLFormElement>('#nav-auth-email-form');
     emailForm?.addEventListener('submit', async (e) => {

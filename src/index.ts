@@ -20,6 +20,7 @@ import {
   renderArticlePage,
 } from './pages/article';
 import { bindSavedPageEvents, renderSavedPage } from './pages/saved';
+import { bindProfilePageEvents, renderProfilePage } from './pages/profile';
 import { renderArchivesPage } from './pages/archives';
 import { renderListDetailPage, renderListsIndexPage } from './pages/lists';
 import { renderWriterPage, renderWritersPage } from './pages/writers';
@@ -220,6 +221,9 @@ function renderRoute(): void {
     contentHtml = renderWriterPage(name, params);
   } else if (pathname === '/archives') {
     contentHtml = renderArchivesPage(params);
+  } else if (pathname === '/profile') {
+    contentHtml = renderProfilePage(params);
+    afterMount = () => bindProfilePageEvents();
   } else if (pathname === '/saved') {
     contentHtml = renderSavedPage();
     afterMount = () => bindSavedPageEvents(renderRoute);

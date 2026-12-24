@@ -80,8 +80,9 @@ export async function POST(req: Request): Promise<Response> {
   let emailStatus: 'sent' | 'skipped' | 'failed' = 'failed';
   let emailDetail: string | undefined;
   try {
-    const unsubscribeLink = await unsubscribeUrl(email);
-    const message = welcomeEmail(email, unsubscribeLink);
+    const origin = new URL(req.url).origin;
+    const unsubscribeLink = await unsubscribeUrl(email, origin);
+    const message = welcomeEmail(email, unsubscribeLink, origin);
     const result = await sendEmail({ to: email, ...message });
     emailStatus = result.status;
     if (result.status === 'failed') emailDetail = result.error;

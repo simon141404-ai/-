@@ -30,11 +30,11 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function toDigestArticle(post: PostRow): DigestArticle {
+function toDigestArticle(post: PostRow, origin: string): DigestArticle {
   return {
     title: escapeHtml(post.title),
     excerpt: escapeHtml((post.excerpt || '').slice(0, 240)),
-    url: `${siteOrigin()}/post/${encodeURIComponent(post.slug)}`,
+    url: `${siteOrigin(origin)}/post/${encodeURIComponent(post.slug)}`,
     cover: post.cover_image_url,
   };
 }
@@ -87,7 +87,8 @@ export async function POST(req: Request): Promise<Response> {
 
   if (!posts.length) return json({ ok: false, code: 'no-published-post' }, 404);
 
-  const articles = posts.map(toDigestArticle);
+  const requestOrigin = new URL(req.url).origin;
+  const articles = posts.map((post) => toDigestArticle(post, requestOrigin));
   const subscribers = await listActiveSubscribers(config);
 
   if (body.dryRun === true) {
@@ -101,8 +102,8 @@ export async function POST(req: Request): Promise<Response> {
 
   for (const subscriber of subscribers) {
     try {
-      const unsubscribeLink = await unsubscribeUrl(subscriber.email);
-      const message = digestEmail(articles, unsubscribeLink);
+      const unsubscribeLink = await unsubscribeUrl(subscriber.email, requestOrigin);
+      const message = digestEmail(articles, unsubscribeLink, requestOrigin);
       const result = await sendEmail({ to: subscriber.email, ...message });
       if (result.status === 'sent') {
         sent += 1;

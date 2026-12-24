@@ -56,13 +56,16 @@ export async function verifyUnsubscribeToken(email: string, token: string): Prom
   return mismatch === 0;
 }
 
-export function siteOrigin(): string {
+/** Request origin wins over env so links always point at the host that sent the mail. */
+export function siteOrigin(requestOrigin?: string): string {
+  const fromRequest = (requestOrigin || '').replace(/\/+$/, '');
+  if (fromRequest && /^https?:\/\//.test(fromRequest)) return fromRequest;
   return (process.env.VITE_SITE_URL || 'https://porishor.vercel.app').replace(/\/+$/, '');
 }
 
-export async function unsubscribeUrl(email: string): Promise<string> {
+export async function unsubscribeUrl(email: string, requestOrigin?: string): Promise<string> {
   const token = await unsubscribeToken(email);
-  return `${siteOrigin()}/api/newsletter/unsubscribe?e=${encodeURIComponent(encodeEmail(email))}&t=${encodeURIComponent(token)}`;
+  return `${siteOrigin(requestOrigin)}/api/newsletter/unsubscribe?e=${encodeURIComponent(encodeEmail(email))}&t=${encodeURIComponent(token)}`;
 }
 
 const GREEN = '#1B5E43';
@@ -81,7 +84,7 @@ function layout(title: string, bodyHtml: string, footerNote: string): string {
 </body></html>`;
 }
 
-export function welcomeEmail(email: string, unsubscribeLink: string): { subject: string; html: string; text: string } {
+export function welcomeEmail(email: string, unsubscribeLink: string, origin?: string): { subject: string; html: string; text: string } {
   const subject = 'পরিসরে স্বাগতম — নতুন লেখা পৌঁছে যাবে আপনার ইনবক্সে';
   const html = layout(
     subject,
@@ -93,7 +96,7 @@ export function welcomeEmail(email: string, unsubscribeLink: string): { subject:
     <p style="margin:0 0 20px;font-size:14px;line-height:1.75;color:#3A3A3C;">
       এর মধ্যে সাইটে গিয়ে আজকের লেখাগুলো পড়ে দেখতে পারেন।
     </p>
-    <a href="${siteOrigin()}" style="display:inline-block;background:${GREEN};color:#FFFFFF;text-decoration:none;font-size:13.5px;font-weight:600;padding:11px 22px;border-radius:999px;">পরিসর পড়ুন</a>
+    <a href="${siteOrigin(origin)}" style="display:inline-block;background:${GREEN};color:#FFFFFF;text-decoration:none;font-size:13.5px;font-weight:600;padding:11px 22px;border-radius:999px;">পরিসর পড়ুন</a>
     <p style="margin:22px 0 0;font-size:11.5px;line-height:1.7;color:#7A776F;">
       এই তালিকায় যুক্ত হয়েছেন <strong style="color:#3A3A3C;">${email}</strong> ঠিকানা দিয়ে।
     </p>`,
@@ -103,7 +106,7 @@ export function welcomeEmail(email: string, unsubscribeLink: string): { subject:
     'পরিসরে স্বাগতম।',
     '',
     'নতুন প্রবন্ধ প্রকাশিত হলে সরাসরি আপনার ইনবক্সে পৌঁছে যাবে।',
-    `পড়ুন: ${siteOrigin()}`,
+    `পড়ুন: ${siteOrigin(origin)}`,
     '',
     `যুক্ত হয়েছেন: ${email}`,
     `আনসাবস্ক্রাইব: ${unsubscribeLink}`,
@@ -121,6 +124,7 @@ export interface DigestArticle {
 export function digestEmail(
   articles: DigestArticle[],
   unsubscribeLink: string,
+  origin?: string,
 ): { subject: string; html: string; text: string } {
   const subject =
     articles.length === 1 ? `নতুন লেখা: ${articles[0].title}` : `পরিসরে নতুন ${articles.length}টি লেখা`;
@@ -151,7 +155,7 @@ export function digestEmail(
   return { subject, html, text };
 }
 
-export function unsubscribePage(state: 'done' | 'invalid' | 'not-found', email = ''): string {
+export function unsubscribePage(state: 'done' | 'invalid' | 'not-found', email = '', origin?: string): string {
   const copy =
     state === 'done'
       ? {
@@ -181,7 +185,7 @@ export function unsubscribePage(state: 'done' | 'invalid' | 'not-found', email =
     <div style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:${GREEN};margin-bottom:16px;">পরিসর</div>
     <h1 style="margin:0 0 10px;font-size:20px;line-height:1.5;color:${copy.tone};">${copy.title}</h1>
     <p style="margin:0 0 22px;font-size:14px;line-height:1.8;color:#3A3A3C;">${copy.body}</p>
-    <a href="${siteOrigin()}" style="display:inline-block;background:${GREEN};color:#FFFFFF;text-decoration:none;font-size:13.5px;font-weight:600;padding:11px 24px;border-radius:999px;">সাইটে ফিরে যান</a>
+    <a href="${siteOrigin(origin)}" style="display:inline-block;background:${GREEN};color:#FFFFFF;text-decoration:none;font-size:13.5px;font-weight:600;padding:11px 24px;border-radius:999px;">সাইটে ফিরে যান</a>
   </div>
 </body></html>`;
 }

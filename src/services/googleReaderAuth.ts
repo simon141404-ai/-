@@ -39,12 +39,26 @@ export function getGoogleProviderStatus(force = false): Promise<GoogleProviderSt
 export async function startGoogleReaderSignIn(): Promise<void> {
  const status = await getGoogleProviderStatus();
  if (status === 'disabled') {
-  throw new Error('Google লগইন এখনো চালু করা হয়নি। আপাতত ইমেইল কোড দিয়ে প্রবেশ করুন।');
+  throw new Error('Google লগইন এখনো চালু করা হয়নি — Supabase ড্যাশবোর্ডে Authentication → Providers → Google চালু করলেই এই বাটন কাজ করবে। আপাতত ইমেইল কোড দিয়ে প্রবেশ করুন।');
  }
  const { url } = getSupabaseConfig(); const redirectTo = window.location.origin + window.location.pathname + window.location.search;
  const target = new URL(url + '/auth/v1/authorize'); target.searchParams.set('provider','google'); target.searchParams.set('redirect_to',redirectTo); window.location.assign(target.toString());
 }
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+ access_denied: 'Google অনুমতি দেওয়া হয়নি। আবার চেষ্টা করুন বা ইমেইল কোড ব্যবহার করুন।',
+ server_error: 'Google লগইনে সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+ provider_is_not_enabled: 'Google প্রোভাইডার এখনো চালু করা হয়নি। ইমেইল কোড দিয়ে প্রবেশ করুন।',
+};
+
 export async function completeGoogleReaderSignIn(): Promise<void> {
+ const hash = window.location.hash.slice(1);
+ if (hash.includes('error=')) {
+  const params = new URLSearchParams(hash);
+  const code = params.get('error_code') || params.get('error') || '';
+  const description = params.get('error_description') || '';
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+  throw new Error(OAUTH_ERROR_MESSAGES[code] || description.replace(/\+/g, ' ') || 'Google প্রবেশ সম্পন্ন করা যায়নি।');
+ }
  if (!window.location.hash.includes('access_token=')) return; const params = new URLSearchParams(window.location.hash.slice(1)); const access = params.get('access_token'); const refresh = params.get('refresh_token'); const expires = Number(params.get('expires_in') || 3600); if (!access || !refresh) return;
  const { url, key } = getSupabaseConfig(); const response = await fetch(url + '/auth/v1/user',{headers:{apikey:key,Authorization:'Bearer '+access}}); if (!response.ok) throw new Error('Google অ্যাকাউন্ট যাচাই করা যায়নি।');
  const user = await response.json(); const email = String(user.email || ''); const name = String(user.user_metadata?.full_name || user.user_metadata?.name || email.split('@')[0] || 'পাঠক');
