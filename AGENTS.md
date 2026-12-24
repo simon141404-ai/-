@@ -12,3 +12,9 @@
 - Reading time is always derived from `body_html` at map time, never read from the stored column.
 - View labels use Bangla digits via `formatViewCount()` → "০ পাঠ", "৫.৪ হাজার পাঠ".
 - Footer: brand left (`#1E6B47`, `#58B892` in dark), three right-aligned rows, `border-gray-200` divider, `© <year> পরিসর`.
+
+## Article page layout and the listen card
+
+- `src/pages/article.ts` renders a three-column canvas from `lg`: `lg:grid-cols-[200px_minmax(0,1fr)_240px]`, widening at `xl` to `[260px_minmax(0,1fr)_320px]`. Left rail = progress + live readers + TOC. Right rail = audio card + the four round actions, sticky at `top-24`. Mobile order is left rail → audio card → article.
+- `src/services/audioReader.ts` is the only TTS engine. `ensureAudioVoices()` waits for `voiceschanged`; voice order is saved choice → `bn-BD` → `bn-IN` → any `bn` → first available voice, with a Bangla-missing notice surfaced through `AudioReadingProgress.notice`.
+- Progress comes from `onboundary` plus a 250 ms ticker that estimates position at `AUDIO_CHARS_PER_SECOND × rate`; a 9 s pause/resume keepalive stops Chrome from hanging on long reads.

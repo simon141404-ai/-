@@ -13,7 +13,7 @@ import {
 import { getReaderPrefs, saveReaderPrefs } from '../services/readerPrefs';
 import { recordRemotePostView } from '../services/remoteStore';
 import { trackActiveReaders } from '../services/presenceTracker';
-import { AUDIO_CHARS_PER_SECOND, startAudioReading, stopAudioReading, pauseAudioReading, resumeAudioReading, isAudioReadingPaused, isAudioReadingPlaying, onAudioReadingProgress, seekAudioReading, skipAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice } from '../services/audioReader';
+import { AUDIO_CHARS_PER_SECOND, startAudioReading, stopAudioReading, pauseAudioReading, resumeAudioReading, isAudioReadingPaused, isAudioReadingPlaying, onAudioReadingProgress, seekAudioReading, skipAudioReading, setAudioReadingRate, getAudioReadingVoices, setAudioReadingVoice, ensureAudioVoices, hasBanglaVoice } from '../services/audioReader';
 import { renderArticleCard, renderEmptyState, resolveCoverImageUrl, showToast } from '../components/ui';
 import { renderAuthorBlock } from '../components/ui';
 import { icons } from '../components/icons';
@@ -175,9 +175,48 @@ export function renderArticlePage(slug: string): string {
           ${post.coverCaption ? `<figcaption class="mt-2.5 text-xs text-[var(--text-muted)]">${escapeHtml(post.coverCaption)}</figcaption>` : ''}
         </figure>
 
-        <!-- Two-Column Asymmetric Reading Canvas (Body + Sticky Margin Rail) -->
-        <div class="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-10 lg:gap-14 items-start">
-          <article id="article-body-container" class="order-2 lg:order-2">
+        <!-- Three-column reading canvas: margin rail, article body, audio rail -->
+        <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)_240px] lg:gap-6 xl:grid-cols-[260px_minmax(0,1fr)_320px] xl:gap-10">
+          <!-- Left rail: reading progress, live reader count and table of contents -->
+          <aside class="no-print order-1 space-y-6 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto subtle-scroll lg:pr-1">
+            <div>
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span id="rail-time-left" class="font-medium tabular-nums text-[var(--text-secondary)]">
+                  আর ${toBnDigits(post.readingMinutes)} মিনিট বাকি
+                </span>
+                <span id="rail-progress-pct" class="font-mono tabular-nums font-semibold text-[var(--accent-text)]">০%</span>
+              </div>
+              <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
+                <div id="rail-progress-fill" class="h-full rounded-full bg-[var(--accent)] transition-[width] duration-150 ease-out" style="width: 0%;"></div>
+              </div>
+              <p class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span data-live-readers-text>১ জন এখন এটি পড়ছেন</span>
+              </p>
+            </div>
+            ${
+              toc.length > 0
+                ? `
+              <nav aria-label="সূচিপত্র">
+                <h2 class="mb-2 text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">সূচিপত্র</h2>
+                <ul class="space-y-2 border-l border-[var(--border-hairline)] pl-3 text-[13px]">
+                  ${toc
+                    .map(
+                      (item) => `
+                    <li class="${item.level === 3 ? 'pl-3' : ''}">
+                      <a href="#${escapeHtml(item.id)}" data-toc-link class="block leading-snug text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]">
+                        ${escapeHtml(item.text)}
+                      </a>
+                    </li>`,
+                    )
+                    .join('')}
+                </ul>
+              </nav>`
+                : ''
+            }
+          </aside>
+
+          <article id="article-body-container" class="order-3 min-w-0 lg:order-2">
             <div class="article-prose" lang="bn">
               ${bodyWithIds}
             </div>
@@ -209,24 +248,10 @@ export function renderArticlePage(slug: string): string {
             </div>
           </article>
 
-          <!-- Left sticky rail: progress, contents and four round actions, no boxes -->
-          <aside class="no-print order-1 lg:order-1 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto subtle-scroll lg:pr-1 space-y-6">
-            <div>
-              <div class="flex items-center justify-between gap-2 text-[11px]">
-                <span id="rail-time-left" class="font-medium tabular-nums text-[var(--text-secondary)]">
-                  আর ${toBnDigits(post.readingMinutes)} মিনিট বাকি
-                </span>
-                <span id="rail-progress-pct" class="font-mono tabular-nums font-semibold text-[var(--accent-text)]">০%</span>
-              </div>
-              <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
-                <div id="rail-progress-fill" class="h-full rounded-full bg-[var(--accent)] transition-[width] duration-150 ease-out" style="width: 0%;"></div>
-              </div>
-              <p class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                <span class="pulse-dot" aria-hidden="true"></span>
-                <span data-live-readers-text>১ জন এখন এটি পড়ছেন</span>
-              </p>
-            </div>
+          
 
+          <!-- Right rail: listen card and article actions, sticky on desktop -->
+          <aside class="no-print order-2 space-y-4 lg:order-3 lg:sticky lg:top-24">
             <!-- Podcast-style vertical audio card (rail) -->
             <section
                 id="article-audio-card"
@@ -355,28 +380,6 @@ export function renderArticlePage(slug: string): string {
                   শোনার জন্য Play চাপুন।
                 </p>
             </section>
-
-            ${
-              toc.length > 0
-                ? `
-              <nav aria-label="সূচিপত্র">
-                <h2 class="mb-2 text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">সূচিপত্র</h2>
-                <ul class="space-y-2 border-l border-[var(--border-hairline)] pl-3 text-[13px]">
-                  ${toc
-                    .map(
-                      (item) => `
-                    <li class="${item.level === 3 ? 'pl-3' : ''}">
-                      <a href="#${escapeHtml(item.id)}" data-toc-link class="block leading-snug text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]">
-                        ${escapeHtml(item.text)}
-                      </a>
-                    </li>`,
-                    )
-                    .join('')}
-                </ul>
-              </nav>`
-                : ''
-            }
-
             <div class="flex items-center gap-2 pt-1">
               <button type="button" data-rail-share aria-label="প্রবন্ধ শেয়ার করুন" title="শেয়ার" class="liquid-fab">
                 ${icons.share('w-4 h-4')}
@@ -552,16 +555,6 @@ export function bindArticlePageEvents(slug: string): void {
       audioPlayBtn.setAttribute('aria-label', playing && !paused ? 'বিরতি দিন' : 'শোনা শুরু করুন');
     }
   };
-  onAudioReadingProgress((state) => {
-    if (audioSeek && document.activeElement !== audioSeek) audioSeek.value = String(Math.round(state.ratio * 1000));
-    if (audioElapsed) audioElapsed.textContent = clock(state.elapsedSec);
-    if (audioDuration) audioDuration.textContent = clock(state.durationSec);
-    setAudioUi(state.playing, state.paused, state.finished);
-    if (state.finished) clearSleepTimer();
-  });
-
-  if (audioDuration) audioDuration.textContent = clock(articleAudioText().length / AUDIO_CHARS_PER_SECOND);
-
   let sleepTimer: number | undefined;
   const clearSleepTimer = () => {
     if (sleepTimer) window.clearTimeout(sleepTimer);
@@ -571,6 +564,25 @@ export function bindArticlePageEvents(slug: string): void {
       btn.classList.remove('border-[var(--accent)]', 'bg-[var(--accent-soft)]', 'font-semibold', 'text-[var(--accent-text)]');
     });
   };
+  let statusOverride = '';
+  const setStatus = (message: string) => {
+    statusOverride = message;
+    if (audioStatus) audioStatus.textContent = message;
+  };
+  onAudioReadingProgress((state) => {
+    if (audioSeek && document.activeElement !== audioSeek) audioSeek.value = String(Math.round(state.ratio * 1000));
+    if (audioElapsed) audioElapsed.textContent = clock(state.elapsedSec);
+    if (audioDuration) audioDuration.textContent = clock(state.durationSec);
+    setAudioUi(state.playing, state.paused, state.finished);
+    if (state.notice) setStatus(state.notice);
+    if (state.finished) {
+      clearSleepTimer();
+      if (!state.notice) setStatus('শোনা সম্পন্ন হয়েছে।');
+    }
+  });
+
+  if (audioDuration) audioDuration.textContent = clock(articleAudioText().length / AUDIO_CHARS_PER_SECOND);
+
   const highlightSpeed = (value: number) => {
     document.querySelectorAll<HTMLButtonElement>('[data-audio-rate]').forEach((btn) => {
       const active = Number(btn.dataset.audioRate) === value;
@@ -589,24 +601,29 @@ export function bindArticlePageEvents(slug: string): void {
     if (isAudioReadingPlaying()) {
       if (isAudioReadingPaused()) {
         resumeAudioReading();
-        if (audioStatus) audioStatus.textContent = 'আবার চালু হয়েছে।';
+        setStatus('আবার চালু হয়েছে।');
         setAudioUi(true, false);
       } else {
         pauseAudioReading();
-        if (audioStatus) audioStatus.textContent = 'বিরতিতে আছে।';
+        setStatus('বিরতিতে আছে।');
         setAudioUi(true, true);
       }
       return;
     }
     try {
       startAudioReading(articleAudioText(), () => {
-        if (audioStatus) audioStatus.textContent = 'শোনা সম্পন্ন হয়েছে।';
         clearSleepTimer();
       });
-      if (audioStatus) audioStatus.textContent = 'প্রবন্ধটি পড়ে শোনানো হচ্ছে…';
+      if (!statusOverride) {
+        setStatus(
+          hasBanglaVoice()
+            ? 'প্রবন্ধটি পড়ে শোনানো হচ্ছে…'
+            : 'বাংলা ভয়েস পাওয়া যায়নি — ডিফল্ট ভয়েসে পড়া হচ্ছে। ভয়েস তালিকা থেকে বাংলা ভয়েস বেছে নিতে পারেন।',
+        );
+      }
       setAudioUi(true, false);
     } catch (error) {
-      if (audioStatus) audioStatus.textContent = error instanceof Error ? error.message : 'অডিও চালু করা যায়নি।';
+      setStatus(error instanceof Error ? error.message : 'অডিও চালু করা যায়নি।');
     }
   });
 
@@ -627,7 +644,7 @@ export function bindArticlePageEvents(slug: string): void {
       const value = Number(btn.dataset.audioRate);
       setAudioReadingRate(value);
       highlightSpeed(value);
-      if (audioStatus) audioStatus.textContent = `গতি ${btn.textContent?.trim()} করা হয়েছে।`;
+      setStatus(`গতি ${btn.textContent?.trim()} করা হয়েছে।`);
     });
   });
 
@@ -657,16 +674,34 @@ export function bindArticlePageEvents(slug: string): void {
     if (!audioVoiceSelect) return;
     const selected = audioVoiceSelect.value;
     const voices = getAudioReadingVoices();
-    audioVoiceSelect.innerHTML = '<option value="">স্বয়ংক্রিয় বাংলা ভয়েস</option>' + voices.map((voice) =>
-      '<option value="' + escapeHtml(voice.voiceURI) + '">' + escapeHtml(voice.name + ' (' + voice.lang + ')') + '</option>'
-    ).join('');
+    const automaticLabel = voices.some((voice) => /^bn([-_]|$)/i.test(voice.lang))
+      ? 'স্বয়ংক্রিয় বাংলা ভয়েস'
+      : 'স্বয়ংক্রিয় ভয়েস (বাংলা ভয়েস নেই)';
+    audioVoiceSelect.innerHTML =
+      '<option value="">' + automaticLabel + '</option>' +
+      voices
+        .map((voice) => '<option value="' + escapeHtml(voice.voiceURI) + '">' + escapeHtml(voice.name + ' (' + voice.lang + ')') + '</option>')
+        .join('');
     if (selected && voices.some((voice) => voice.voiceURI === selected)) audioVoiceSelect.value = selected;
+    if (!voices.length && audioStatus && !statusOverride) {
+      audioStatus.textContent = 'এই ব্রাউজারে কোনো ভয়েস পাওয়া যায়নি। সিস্টেমে বাংলা ভয়েস ইনস্টল করে পেজ রিলোড করুন।';
+    } else if (voices.length && !hasBanglaVoice() && audioStatus && !statusOverride) {
+      audioStatus.textContent = 'এই ডিভাইসে বাংলা ভয়েস নেই — ডিফল্ট ভয়েসে পড়া হবে। ভালো উচ্চারণের জন্য বাংলা ভয়েস ইনস্টল করুন।';
+    }
   };
   populateAudioVoices();
-  if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = populateAudioVoices;
+  void ensureAudioVoices().then(() => populateAudioVoices());
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.addEventListener('voiceschanged', populateAudioVoices);
+  }
   audioVoiceSelect?.addEventListener('change', () => {
     setAudioReadingVoice(audioVoiceSelect.value);
-    if (audioStatus) audioStatus.textContent = 'ভয়েস পছন্দ সংরক্ষণ হয়েছে। নতুন করে চালালে প্রযোজ্য হবে।';
+    const chosen = getAudioReadingVoices().find((voice) => voice.voiceURI === audioVoiceSelect.value);
+    setStatus(
+      chosen
+        ? `ভয়েস বদলানো হয়েছে: ${chosen.name} (${chosen.lang})। নতুন করে চালালে প্রযোজ্য হবে।`
+        : 'স্বয়ংক্রিয় ভয়েস বেছে নেওয়া হয়েছে।',
+    );
   });
 
   const remainingEl = document.getElementById('remaining-read-time');
