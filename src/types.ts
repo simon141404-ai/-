@@ -1,6 +1,6 @@
 export type AccentPreset = 'lapis' | 'forest' | 'bronze';
 export type ThemeMode = 'light' | 'dark';
-export type PostStatus = 'draft' | 'pending' | 'scheduled' | 'published';
+export type PostStatus = 'draft' | 'pending' | 'scheduled' | 'published' | 'archived';
 
 export interface Pillar {
   id: string;
@@ -204,10 +204,36 @@ export interface SiteSettings {
   footerColumns?: FooterColumn[];
   socialLinks?: SocialLink[];
 
+  // Editorial workflow and library collections
+  /** Posts sitting in the trash; their status is `archived` so public views skip them. */
+  trashedPostIds?: string[];
+  seriesList?: SeriesItem[];
+  poems?: PoemItem[];
+
   // Extra pages and search metadata
   customPages?: CustomPage[];
   seoKeywords?: string;
   ogImageUrl?: string;
+}
+
+/** Series groups related posts; audio is attached per post. */
+export interface SeriesItem {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/** কবিতা ও মুক্তা: short-form pieces kept outside the article flow. */
+export interface PoemItem {
+  id: string;
+  kind: 'poem' | 'quotes';
+  title: string;
+  body: string;
+  author: string;
+  createdAt: string;
 }
 
 export interface AdminSession {

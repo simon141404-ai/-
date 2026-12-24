@@ -4,18 +4,26 @@ import type {
   FooterColumn,
   HomeSectionConfig,
   NavLink,
+  PoemItem,
+  Pillar,
   Post,
+  SeriesItem,
+  Topic,
   SiteSettings,
   SocialLink,
   SocialPlatform,
 } from '../types';
 import {
   addMediaItem,
+  addPillar,
   addTopic,
+  archivePost,
   deleteMediaItem,
   deleteMessage,
   deleteAuthor,
+  deletePillar,
   deletePost,
+  deleteTopic,
   exportDatabaseJson,
   exportTaxonomySqlSeed,
   getDb,
@@ -23,10 +31,15 @@ import {
   getPostCountByPillar,
   getPostCountByTopic,
   getTopicById,
+  getTrashedPostIds,
   markMessageRead,
   resetDemoDatabase,
+  restorePost,
+  savePoems,
+  saveSeriesList,
   togglePostFeatured,
   togglePostPublish,
+  trashPost,
   updateMediaAlt,
   updatePillar,
   updateSettings,
@@ -41,6 +54,7 @@ import {
   DEFAULT_DEMO_PASS,
   OWNER_ADMIN_EMAIL,
   getAdminSession,
+  isLocalPreviewAuth,
   isOwnerAdminEmail,
   loginAdmin,
   logoutAdmin,
@@ -95,7 +109,12 @@ export type AdminTab =
   | 'messages'
   | 'pages'
   | 'site'
-  | 'settings';
+  | 'settings'
+  | 'import'
+  | 'series'
+  | 'poems'
+  | 'calendar'
+  | 'analytics';
 
 let activeTab: AdminTab = 'overview';
 let editingAuthorId: string | null = null;
@@ -106,17 +125,21 @@ const POST_STATUS_LABEL: Record<Post['status'], string> = {
   draft: 'খসড়া',
   pending: 'পর্যালোচনাধীন',
   scheduled: 'নির্ধারিত',
+  archived: 'আর্কাইভে',
 };
 const POST_STATUS_STYLE: Record<Post['status'], string> = {
   published: 'text-[var(--status-success)]',
   draft: 'text-[var(--status-warn)]',
   pending: 'text-[var(--accent-text)]',
   scheduled: 'text-[var(--text-secondary)]',
+  archived: 'text-[var(--text-muted)]',
 };
 let editingPostId: string | null = null;
-let articleFilter: 'all' | Post['status'] | 'featured' = 'all';
+let articleFilter: 'all' | Post['status'] | 'featured' | 'trash' = 'all';
 let articleSearch = '';
 let articlePillarFilter = 'all';
+let taxonomyPreset: 'pillars' | 'topics' = 'pillars';
+let adminNavOpen = false;
 let taxonomyPillarFilter = '';
 let taxonomySearch = '';
 let pendingDeletePostId: string | null = null;
@@ -199,7 +222,7 @@ export function bindAdminLoginEvents(navigate: (url: string) => void): void {
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!emailEl || !passEl || !errEl) return;
-    if (!isOwnerAdminEmail(emailEl.value)) {
+    if (!isLocalPreviewAuth() && !isOwnerAdminEmail(emailEl.value)) {
       errEl.textContent = `শুধু মালিকের অ্যাকাউন্ট (${OWNER_ADMIN_EMAIL}) দিয়ে প্রবেশ করা যায়।`;
       errEl.classList.remove('hidden');
       emailEl.focus();
@@ -237,10 +260,20 @@ export function renderAdminDashboard(): string {
   });
 
   const db = getDb();
+  const trashedIds = new Set(getTrashedPostIds());
   const countBy = (status: Post['status']) => db.posts.filter((post) => post.status === status).length;
+  const archivedCount = db.posts.filter((post) => post.status === 'archived' && !trashedIds.has(post.id)).length;
+  const seriesCount = (settings.seriesList || []).length;
+  const poemCount = (settings.poems || []).length;
   const navGroups: {
     title: string;
-    items: { id: AdminTab; label: string; filter?: (typeof articleFilter); count?: number }[];
+    items: {
+      id: AdminTab;
+      label: string;
+      filter?: (typeof articleFilter);
+      preset?: 'pillars' | 'topics';
+      count?: number;
+    }[];
   }[] = [
     {
       title: 'প্রধান',
@@ -255,22 +288,30 @@ export function renderAdminDashboard(): string {
       items: [
         { id: 'articles', filter: 'published', label: 'প্রকাশিত', count: countBy('published') },
         { id: 'articles', filter: 'draft', label: 'খসড়া', count: countBy('draft') },
-        { id: 'articles', filter: 'scheduled', label: 'শিডিউলড', count: countBy('scheduled') },
+        { id: 'articles', filter: 'scheduled', label: 'শিডিউল্ড', count: countBy('scheduled') },
         { id: 'articles', filter: 'pending', label: 'পর্যালোচনা', count: countBy('pending') },
+        { id: 'articles', filter: 'archived', label: 'আর্কাইভ', count: archivedCount },
+        { id: 'articles', filter: 'trash', label: 'ট্রাশ', count: trashedIds.size },
       ],
     },
     {
       title: 'বিভাগ ও লাইব্রেরি',
       items: [
         { id: 'media', label: 'মিডিয়া লাইব্রেরি', count: db.media.length },
-        { id: 'taxonomy', label: 'বিভাগ ও ট্যাগ' },
+        { id: 'import', label: 'বাল্ক ইম্পোর্ট' },
+        { id: 'taxonomy', preset: 'pillars', label: 'ক্যাটাগরি', count: db.pillars.length },
+        { id: 'taxonomy', preset: 'topics', label: 'ট্যাগ', count: db.topics.length },
         { id: 'authors', label: 'লেখক', count: (db.authors || []).length },
+        { id: 'series', label: 'সিরিজ ও অডিও', count: seriesCount },
+        { id: 'poems', label: 'কবিতা ও মুক্তা', count: poemCount },
         { id: 'pages', label: 'পাতা', count: (settings.customPages || []).length },
       ],
     },
     {
-      title: 'ব্যবস্থাপনা ও সেটিংস',
+      title: 'পর্যবেক্ষণ ও সেটিংস',
       items: [
+        { id: 'calendar', label: 'ক্যালেন্ডার' },
+        { id: 'analytics', label: 'অ্যানালিটিক্স' },
         { id: 'comments', label: 'মন্তব্য' },
         { id: 'messages', label: 'বার্তা', count: unreadCount },
         { id: 'site', label: 'সাইট ও নেভিগেশন' },
@@ -291,6 +332,11 @@ export function renderAdminDashboard(): string {
   else if (activeTab === 'pages') bodyHtml = renderPagesTab();
   else if (activeTab === 'site') bodyHtml = renderSiteTab();
   else if (activeTab === 'settings') bodyHtml = renderSettingsTab();
+  else if (activeTab === 'import') bodyHtml = renderImportTab();
+  else if (activeTab === 'series') bodyHtml = renderSeriesTab();
+  else if (activeTab === 'poems') bodyHtml = renderPoemsTab();
+  else if (activeTab === 'calendar') bodyHtml = renderCalendarTab();
+  else if (activeTab === 'analytics') bodyHtml = renderAnalyticsTab();
 
   return `
     <div class="page-enter bg-[#F6FAF7] dark:bg-transparent min-h-[calc(100vh-4rem)]">
@@ -315,9 +361,23 @@ export function renderAdminDashboard(): string {
         </div>
       </div>
 
-      <!-- Layout: Responsive Nav Strip + Content Workspace -->
+      <!-- Mobile trigger for the sidebar drawer -->
+      <div class="lg:hidden flex items-center justify-between gap-3 mb-4">
+        <button type="button" id="admin-nav-toggle" aria-expanded="${adminNavOpen}" aria-controls="admin-nav" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm font-medium cursor-pointer">
+          ${icons.menu('w-4 h-4')}
+          <span>সম্পাদক মেনু</span>
+        </button>
+        <span class="text-xs text-[var(--text-muted)]">${toBnDigits(navGroups.reduce((sum, group) => sum + group.items.length, 0))}টি মডিউল</span>
+      </div>
+
+      <!-- Layout: Sidebar (drawer on mobile) + Content Workspace -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <nav aria-label="সম্পাদক মেনু" class="lg:col-span-3 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar pb-2 lg:pb-3 lg:gap-0">
+        ${adminNavOpen ? '<div id="admin-nav-overlay" class="fixed inset-0 z-30 bg-black/40 lg:hidden"></div>' : ''}
+        <nav id="admin-nav" aria-label="সম্পাদক মেনু" class="${adminNavOpen ? 'fixed top-0 left-0 z-40 h-[100dvh] w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-[var(--bg-canvas)] p-4 shadow-2xl flex flex-col gap-0.5' : 'hidden'} lg:static lg:inset-auto lg:z-auto lg:w-auto lg:max-w-none lg:overflow-visible lg:bg-transparent lg:p-0 lg:shadow-none lg:flex lg:col-span-3 lg:flex-col lg:gap-0">
+          <div class="lg:hidden flex items-center justify-between pb-3 mb-2 border-b border-[var(--border-hairline)]">
+            <span class="text-sm font-semibold text-[var(--text-primary)]">সম্পাদক মেনু</span>
+            <button type="button" id="admin-nav-close" class="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">বন্ধ করুন</button>
+          </div>
           ${navGroups
             .map(
               (group) => `
@@ -325,16 +385,21 @@ export function renderAdminDashboard(): string {
             <p class="hidden lg:block px-2.5 pt-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#6B8F7C] first:pt-1">${escapeHtml(group.title)}</p>
             ${group.items
               .map((item) => {
-                // A workflow row stays lit only while the articles tab shows that status.
-                const workflowFilter = ['published', 'draft', 'scheduled', 'pending'].includes(articleFilter);
+                // A workflow row stays lit only while the articles tab shows that status,
+                // and the category/tag rows only while the taxonomy tab shows that preset.
                 const active = item.filter
                   ? activeTab === item.id && articleFilter === item.filter
-                  : activeTab === item.id && !(item.id === 'articles' && workflowFilter);
+                  : item.preset
+                    ? activeTab === item.id && taxonomyPreset === item.preset
+                    : activeTab === item.id &&
+                      !(item.id === 'articles' && articleFilter !== 'all') &&
+                      !(item.id === 'taxonomy');
                 return `
             <button
               type="button"
               data-admin-tab="${item.id}"
               ${item.filter ? `data-art-preset="${item.filter}"` : ''}
+              ${item.preset ? `data-tax-preset="${item.preset}"` : ''}
               aria-current="${active ? 'page' : 'false'}"
               class="group flex items-center gap-2 px-2.5 py-2 rounded-lg text-[13px] font-medium text-left whitespace-nowrap shrink-0 transition-colors cursor-pointer w-full ${
                 active
@@ -372,6 +437,30 @@ interface QuickIdea {
   title: string;
   note: string;
   createdAt: string;
+}
+
+const CHECKLIST_KEY = 'porishor_editorial_checklist_v1';
+
+interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+}
+
+function readChecklist(): ChecklistItem[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CHECKLIST_KEY) || '[]');
+    return Array.isArray(parsed) ? (parsed as ChecklistItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeChecklist(items: ChecklistItem[]): void {
+  try {
+    localStorage.setItem(CHECKLIST_KEY, JSON.stringify(items.slice(0, 50)));
+  } catch {}
 }
 
 function readQuickIdeas(): QuickIdea[] {
@@ -459,6 +548,7 @@ function renderTrendChart(days: number): string {
 }
 
 function renderOverviewTab(): string {
+  const checklist = readChecklist();
   const db = getDb();
   const published = db.posts.filter((p) => p.status === 'published');
   const drafts = db.posts.filter((p) => p.status === 'draft');
@@ -579,6 +669,33 @@ function renderOverviewTab(): string {
         </div>
       </div>
 
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+          <h2 class="font-editorial text-lg font-semibold">আমার চেকলিস্ট</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-0.5">সম্পাদকীয় কাজের তালিকা — টিক, যোগ ও মুছে ফেলা এই ব্রাউজারে সংরক্ষিত থাকে।</p>
+          <form id="checklist-form" class="mt-3 flex gap-2">
+            <input id="checklist-input" type="text" required placeholder="নতুন কাজ যোগ করুন" class="flex-1 h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
+            <button type="submit" class="px-3.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium cursor-pointer hover:opacity-90">যোগ</button>
+          </form>
+          <ul class="mt-3 space-y-1.5">
+            ${
+              checklist.length === 0
+                ? `<li class="text-xs text-[var(--text-muted)]">তালিকা খালি — উপরে একটি কাজ যোগ করুন।</li>`
+                : checklist
+                    .map(
+                      (item) => `
+              <li class="flex items-center gap-2 rounded-lg border border-[var(--border-hairline)] px-3 py-2">
+                <button type="button" data-checklist-toggle="${escapeHtml(item.id)}" aria-pressed="${item.done}" class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border ${item.done ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--bg-canvas)]' : 'border-[var(--border-strong)]'} cursor-pointer">
+                  ${item.done ? icons.check('w-3 h-3') : ''}
+                </button>
+                <span class="flex-1 text-sm ${item.done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-secondary)]'}">${escapeHtml(item.text)}</span>
+                <button type="button" data-checklist-del="${escapeHtml(item.id)}" class="text-[11px] text-[var(--text-muted)] hover:text-[var(--status-error)] cursor-pointer">মুছুন</button>
+              </li>`,
+                    )
+                    .join('')
+            }
+          </ul>
+        </div>
+
       <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
         <div class="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <h2 class="font-editorial text-lg font-semibold">সর্বশেষ সম্পাদিত ও প্রকাশিত</h2>
@@ -674,9 +791,24 @@ function renderOverviewTab(): string {
 function renderArticlesTab(): string {
   const db = getDb();
   const norm = normalizeBn(articleSearch);
+  const trashedIds = new Set(getTrashedPostIds());
   const filtered = db.posts
     .filter((p) => {
-      if (articleFilter !== 'all' && articleFilter !== 'featured' && p.status !== articleFilter) return false;
+      const trashed = trashedIds.has(p.id);
+      // Trash is its own bucket; every other view hides it.
+      if (articleFilter === 'trash') {
+        if (!trashed) return false;
+      } else if (trashed) {
+        return false;
+      }
+      if (
+        articleFilter !== 'all' &&
+        articleFilter !== 'featured' &&
+        articleFilter !== 'trash' &&
+        p.status !== articleFilter
+      ) {
+        return false;
+      }
       if (articleFilter === 'featured' && !p.isFeatured) return false;
       if (articlePillarFilter !== 'all' && p.pillarId !== articlePillarFilter) return false;
       if (!norm) return true;
@@ -686,9 +818,9 @@ function renderArticlesTab(): string {
 
   return `
     <div class="space-y-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)] w-fit">
-          ${(['all', 'published', 'draft', 'pending', 'scheduled', 'featured'] as const)
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)] w-fit max-w-full overflow-x-auto no-scrollbar">
+          ${(['all', 'published', 'draft', 'pending', 'scheduled', 'archived', 'trash', 'featured'] as const)
             .map((key) => {
               const labels = {
                 all: 'সব',
@@ -696,6 +828,8 @@ function renderArticlesTab(): string {
                 draft: 'খসড়া',
                 pending: 'পর্যালোচনাধীন',
                 scheduled: 'নির্ধারিত',
+                archived: 'আর্কাইভ',
+                trash: 'ট্রাশ',
                 featured: 'নির্বাচিত',
               };
               return `<button type="button" data-art-filter="${key}" class="px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
@@ -706,8 +840,8 @@ function renderArticlesTab(): string {
             })
             .join('')}
         </div>
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <select id="admin-article-pillar" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-wrap min-w-0">
+          <select id="admin-article-pillar" class="h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm max-w-full">
             <option value="all">সব বিভাগ</option>
             ${[...db.pillars]
               .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -719,7 +853,7 @@ function renderArticlesTab(): string {
             id="admin-article-search"
             value="${escapeHtml(articleSearch)}"
             placeholder="প্রবন্ধ খুঁজুন..."
-            class="h-10 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm outline-none focus:border-[var(--accent)] sm:w-64"
+            class="h-10 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm outline-none focus:border-[var(--accent)] w-full sm:w-56 lg:w-64 min-w-0"
           />
         </div>
       </div>
@@ -763,19 +897,28 @@ function renderArticlesTab(): string {
                             </div>
                           </td>
                           <td class="px-4 py-3.5 whitespace-nowrap">
-                            <span class="text-xs font-medium ${p.status === 'published' ? 'text-[var(--status-success)]' : 'text-[var(--status-warn)]'}">
-                              ${p.status === 'published' ? 'প্রকাশিত' : 'খসড়া'}
+                            <span class="text-xs font-medium ${POST_STATUS_STYLE[p.status]}">
+                              ${trashedIds.has(p.id) ? 'ট্রাশে' : POST_STATUS_LABEL[p.status]}
                             </span>
                             ${p.isFeatured ? `<span class="text-xs text-[var(--accent-text)]"> · নির্বাচিত</span>` : ''}
                           </td>
                           <td class="px-4 py-3.5 text-right tabular-nums text-xs text-[var(--text-secondary)]">${toBnDigits(p.totalViews)}</td>
                           <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
-                            <button type="button" data-toggle-pub="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">${p.status === 'published' ? 'খসড়া করুন' : 'প্রকাশ করুন'}</button>
+                            ${
+                              trashedIds.has(p.id)
+                                ? `<button type="button" data-restore-post="${escapeHtml(p.id)}" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer">রিস্টোর</button>
+                            <button type="button" data-del-post="${escapeHtml(p.id)}" class="text-xs text-[var(--status-error)] hover:underline cursor-pointer">স্থায়ীভাবে মুছুন</button>`
+                                : p.status === 'archived'
+                                  ? `<button type="button" data-restore-post="${escapeHtml(p.id)}" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer">রিস্টোর</button>
+                            <button type="button" data-trash-post="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] cursor-pointer">ট্রাশে নিন</button>`
+                                  : `<button type="button" data-toggle-pub="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">${p.status === 'published' ? 'খসড়া করুন' : 'প্রকাশ করুন'}</button>
                             <button type="button" data-toggle-feat="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">${p.isFeatured ? 'আন-ফিচার' : 'নির্বাচিত'}</button>
                             <button type="button" data-edit-post="${escapeHtml(p.id)}" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer">সম্পাদনা</button>
                             ${p.status === 'published' ? `<a href="/post/${escapeHtml(p.slug)}" data-link class="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]">দেখুন</a>` : ''}
                             <button type="button" data-dup-post="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">কপি</button>
-                            <button type="button" data-del-post="${escapeHtml(p.id)}" class="text-xs text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
+                            <button type="button" data-archive-post="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">আর্কাইভ</button>
+                            <button type="button" data-trash-post="${escapeHtml(p.id)}" class="text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] cursor-pointer">ট্রাশে নিন</button>`
+                            }
                           </td>
                         </tr>
                       `;
@@ -1056,6 +1199,7 @@ function renderEditorTab(): string {
 
 function renderTaxonomyTab(): string {
   const db = getDb();
+  const showPillars = taxonomyPreset === 'pillars';
   const pillars = [...db.pillars].sort((a, b) => a.sortOrder - b.sortOrder);
   const norm = normalizeBn(taxonomySearch);
   const filteredTopics = db.topics.filter((t) => {
@@ -1064,13 +1208,32 @@ function renderTaxonomyTab(): string {
     return normalizeBn(t.nameBn).includes(norm) || normalizeBn(t.nameEn).includes(norm);
   });
 
-  return `
-    <div class="space-y-8">
-      <!-- 12 Pillars Manager -->
+  const switcher = `
+    <div class="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)] w-fit">
+      ${(['pillars', 'topics'] as const)
+        .map(
+          (key) =>
+            `<button type="button" data-tax-preset="${key}" class="px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+              taxonomyPreset === key
+                ? 'bg-[var(--bg-reading)] text-[var(--text-primary)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }">${key === 'pillars' ? `ক্যাটাগরি (${toBnDigits(db.pillars.length)})` : `ট্যাগ (${toBnDigits(db.topics.length)})`}</button>`,
+        )
+        .join('')}
+    </div>`;
+
+  const pillarSection = `
       <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
         <div class="px-5 py-4 border-b border-[var(--border-hairline)]">
-          <h2 class="font-editorial text-xl font-semibold">১২টি জ্ঞানস্তম্ভ ব্যবস্থাপনা</h2>
+          <h2 class="font-editorial text-xl font-semibold">ক্যাটাগরি ব্যবস্থাপনা (${toBnDigits(db.pillars.length)}টি)</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-1">নাম, ক্রম ও সক্রিয় অবস্থা বদলাতে পারবেন। প্রবন্ধ থাকা ক্যাটাগরি মুছতে দেওয়া হবে না।</p>
         </div>
+        <form id="add-pillar-form" class="p-4 bg-[var(--bg-surface)]/45 border-b border-[var(--border-hairline)] grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input id="new-pillar-bn" type="text" required placeholder="নতুন ক্যাটাগরির বাংলা নাম" class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs" />
+          <input id="new-pillar-en" type="text" required placeholder="English Name" class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs" />
+          <input id="new-pillar-desc" type="text" placeholder="সংক্ষিপ্ত বর্ণনা" class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs" />
+          <button type="submit" class="h-9 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium cursor-pointer">ক্যাটাগরি যোগ করুন</button>
+        </form>
         <div class="divide-y divide-[var(--border-hairline)]">
           ${pillars
             .map(
@@ -1084,26 +1247,27 @@ function renderTaxonomyTab(): string {
                 <span class="tabular-nums text-[var(--text-muted)]">${toBnDigits(getPostCountByPillar(p.id))} লেখা</span>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer">
                   <input type="checkbox" data-pillar-active="${escapeHtml(p.id)}" ${p.isActive ? 'checked' : ''} class="accent-[var(--accent)]" />
-                  <span>সক্রিয়</span>
+                  <span>সক্রিয়</span>
                 </label>
                 <button type="button" data-save-pillar="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-strong)] font-medium hover:bg-[var(--accent-soft)] cursor-pointer">সংরক্ষণ</button>
+                <button type="button" data-del-pillar="${escapeHtml(p.id)}" class="text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
               </div>
             </div>`,
             )
             .join('')}
         </div>
-      </div>
+      </div>`;
 
-      <!-- 140 Topics Manager -->
+  const topicSection = `
       <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
         <div class="px-5 py-4 border-b border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 class="font-editorial text-xl font-semibold">বিষয় ব্যবস্থাপনা (মোট ${toBnDigits(db.topics.length)}টি)</h2>
+          <h2 class="font-editorial text-xl font-semibold">ট্যাগ ব্যবস্থাপনা (মোট ${toBnDigits(db.topics.length)}টি)</h2>
           <div class="flex flex-wrap gap-2">
             <select id="tax-pillar-filter" class="h-9 px-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs">
-              <option value="">সকল স্তম্ভ</option>
+              <option value="">সকল ক্যাটাগরি</option>
               ${pillars.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === taxonomyPillarFilter ? 'selected' : ''}>${toBnDigits(p.sortOrder)}. ${escapeHtml(p.nameBn)}</option>`).join('')}
             </select>
-            <input type="search" id="tax-topic-search" value="${escapeHtml(taxonomySearch)}" placeholder="বিষয় খুঁজুন..." class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs" />
+            <input type="search" id="tax-topic-search" value="${escapeHtml(taxonomySearch)}" placeholder="ট্যাগ খুঁজুন..." class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs" />
           </div>
         </div>
 
@@ -1111,16 +1275,18 @@ function renderTaxonomyTab(): string {
           <select id="new-topic-pillar" required class="h-9 px-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs">
             ${pillars.map((p) => `<option value="${escapeHtml(p.id)}">${toBnDigits(p.sortOrder)}. ${escapeHtml(p.nameBn)}</option>`).join('')}
           </select>
-          <input id="new-topic-bn" type="text" required placeholder="নতুন বিষয়ের বাংলা নাম" class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs" />
+          <input id="new-topic-bn" type="text" required placeholder="নতুন ট্যাগের বাংলা নাম" class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs" />
           <input id="new-topic-en" type="text" required placeholder="English Name" class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs" />
-          <button type="submit" class="h-9 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium cursor-pointer">বিষয় যোগ করুন</button>
+          <button type="submit" class="h-9 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium cursor-pointer">ট্যাগ যোগ করুন</button>
         </form>
 
-        <div class="max-h-[460px] overflow-y-auto divide-y divide-[var(--border-hairline)]">
-          ${filteredTopics
-            .map((t) => {
-              const pillar = getPillarById(t.pillarId);
-              return `
+        <div class="max-h-[520px] overflow-y-auto divide-y divide-[var(--border-hairline)]">
+          ${
+            filteredTopics.length
+              ? filteredTopics
+                  .map((t) => {
+                    const pillar = getPillarById(t.pillarId);
+                    return `
                 <div class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <div class="min-w-0 flex-1">
                     <input type="text" data-topic-bn="${escapeHtml(t.id)}" value="${escapeHtml(t.nameBn)}" class="w-full sm:w-64 h-8 px-2.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs" />
@@ -1129,16 +1295,24 @@ function renderTaxonomyTab(): string {
                   <div class="flex items-center gap-2 shrink-0">
                     <label class="inline-flex items-center gap-1 cursor-pointer">
                       <input type="checkbox" data-topic-active="${escapeHtml(t.id)}" ${t.isActive ? 'checked' : ''} class="accent-[var(--accent)]" />
-                      <span>সক্রিয়</span>
+                      <span>সক্রিয়</span>
                     </label>
                     <button type="button" data-save-topic="${escapeHtml(t.id)}" class="px-2.5 py-1 rounded border border-[var(--border-strong)] hover:bg-[var(--bg-surface)] cursor-pointer">সংরক্ষণ</button>
+                    <button type="button" data-del-topic="${escapeHtml(t.id)}" class="text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
                   </div>
                 </div>
               `;
-            })
-            .join('')}
+                  })
+                  .join('')
+              : '<p class="p-8 text-center text-sm text-[var(--text-muted)]">এই ফিল্টারে কোনো ট্যাগ নেই।</p>'
+          }
         </div>
-      </div>
+      </div>`;
+
+  return `
+    <div class="space-y-6">
+      ${switcher}
+      ${showPillars ? pillarSection : topicSection}
     </div>
   `;
 }
@@ -1951,6 +2125,647 @@ async function finishRemoteSave(
   }
 }
 
+// ---------------------------------------------------------------- bulk import
+
+interface ImportRow {
+  title: string;
+  slug: string;
+  summary: string;
+  bodyHtml: string;
+  pillar: string;
+  topic: string;
+  authorName: string;
+  status: string;
+  tags: string[];
+  coverImageUrl: string;
+  errors: string[];
+}
+
+let importRows: ImportRow[] | null = null;
+let importRawText = '';
+
+const IMPORT_HEADERS = ['title', 'slug', 'summary', 'body', 'pillar', 'topic', 'author', 'status', 'tags', 'cover'];
+
+function splitCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (quoted) {
+      if (char === '"' && line[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        cell += char;
+      }
+    } else if (char === '"') {
+      quoted = true;
+    } else if (char === ',') {
+      cells.push(cell);
+      cell = '';
+    } else {
+      cell += char;
+    }
+  }
+  cells.push(cell);
+  return cells.map((value) => value.trim());
+}
+
+/** Accepts CSV (header row) or a JSON array of objects and validates each row. */
+function parseImportText(text: string): { rows: ImportRow[]; error?: string } {
+  const db = getDb();
+  const trimmed = text.trim();
+  if (!trimmed) return { rows: [], error: 'ফাইল বা টেক্সট খালি।' };
+
+  let records: Record<string, unknown>[] = [];
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      records = Array.isArray(parsed) ? parsed : [parsed];
+    } catch (error) {
+      return { rows: [], error: `JSON পার্স করা যায়নি: ${(error as Error).message}` };
+    }
+  } else {
+    const lines = trimmed.split(/\r?\n/).filter((line) => line.trim());
+    if (lines.length < 2) return { rows: [], error: 'CSV-তে হেডার সারি ও অন্তত একটি ডেটা সারি দরকার।' };
+    const headers = splitCsvLine(lines[0]).map((header) => header.toLowerCase());
+    records = lines.slice(1).map((line) => {
+      const cells = splitCsvLine(line);
+      const record: Record<string, unknown> = {};
+      headers.forEach((header, index) => {
+        record[header] = cells[index] ?? '';
+      });
+      return record;
+    });
+  }
+
+  const rows = records.map((record): ImportRow => {
+    const pick = (...keys: string[]): string => {
+      for (const key of keys) {
+        const value = record[key] ?? record[key.toUpperCase()];
+        if (typeof value === 'string' && value.trim()) return value.trim();
+        if (typeof value === 'number') return String(value);
+      }
+      return '';
+    };
+    const rawTags = record.tags ?? record.Tags ?? '';
+    const tags = Array.isArray(rawTags)
+      ? rawTags.map((tag) => String(tag).trim()).filter(Boolean)
+      : String(rawTags || '')
+          .split(/[,;]/)
+          .map((tag) => tag.trim())
+          .filter(Boolean);
+    const row: ImportRow = {
+      title: pick('title', 'শিরোনাম'),
+      slug: pick('slug'),
+      summary: pick('summary', 'excerpt', 'সারাংশ'),
+      bodyHtml: pick('body', 'body_html', 'content', 'বিষয়বস্তু'),
+      pillar: pick('pillar', 'category', 'বিভাগ'),
+      topic: pick('topic', 'tag_topic', 'বিষয়'),
+      authorName: pick('author', 'author_name', 'লেখক'),
+      status: (pick('status', 'অবস্থা') || 'draft').toLowerCase(),
+      tags,
+      coverImageUrl: pick('cover', 'cover_image_url', 'image'),
+      errors: [],
+    };
+    if (!row.title) row.errors.push('শিরোনাম নেই');
+    if (!row.summary) row.errors.push('সারাংশ নেই');
+    if (!['draft', 'pending', 'scheduled', 'published'].includes(row.status)) {
+      row.errors.push(`অবস্থা অজানা: ${row.status}`);
+    }
+    if (!resolvePillar(row.pillar)) row.errors.push(`বিভাগ মেলেনি: ${row.pillar || '—'}`);
+    return row;
+  });
+
+  return { rows };
+}
+
+/** Matches an imported category by slug, full name, or a distinctive part of the name. */
+function resolvePillar(text: string): Pillar | undefined {
+  const db = getDb();
+  const needle = text.trim().toLowerCase();
+  if (!needle) return undefined;
+  return (
+    db.pillars.find((pillar) => pillar.slug === needle) ||
+    db.pillars.find((pillar) => pillar.nameBn === text.trim() || pillar.nameEn.toLowerCase() === needle) ||
+    db.pillars.find((pillar) => pillar.nameBn.startsWith(text.trim())) ||
+    db.pillars.find((pillar) => pillar.nameBn.includes(text.trim()) || pillar.nameEn.toLowerCase().includes(needle))
+  );
+}
+
+function resolveTopic(pillarId: string, text: string): Topic | undefined {
+  const topics = getDb().topics.filter((topic) => topic.pillarId === pillarId);
+  const needle = text.trim().toLowerCase();
+  if (needle) {
+    const hit =
+      topics.find((topic) => topic.slug === needle) ||
+      topics.find((topic) => topic.nameBn === text.trim() || topic.nameEn.toLowerCase() === needle) ||
+      topics.find((topic) => topic.nameBn.includes(text.trim()));
+    if (hit) return hit;
+  }
+  return topics[0];
+}
+
+function renderImportTab(): string {
+  const db = getDb();
+  const validRows = importRows?.filter((row) => row.errors.length === 0).length ?? 0;
+  const invalidRows = importRows ? importRows.length - validRows : 0;
+
+  return `
+    <div class="space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="font-editorial text-xl font-semibold">বাল্ক ইম্পোর্ট</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-1">CSV বা JSON ফাইল আপলোড করুন, প্রিভিউ দেখে যাচাই করুন, তারপর ডাটাবেজে ইম্পোর্ট করুন।</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="import-template-csv" class="px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">CSV টেমপ্লেট</button>
+          <button type="button" id="import-template-json" class="px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">JSON টেমপ্লেট</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5 space-y-4">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="block">
+            <span class="block text-xs font-medium mb-1">ফাইল (.csv / .json)</span>
+            <input id="import-file" type="file" accept=".csv,.json,text/csv,application/json" class="block w-full text-sm" />
+          </label>
+          <div class="text-xs text-[var(--text-muted)] leading-relaxed">
+            কলাম: <code class="text-[11px]">${IMPORT_HEADERS.join(', ')}</code><br />
+            বিভাগের নাম বাংলা/ইংরেজি বা slug দিলেও চলবে। বর্তমানে ${toBnDigits(db.pillars.length)}টি বিভাগ আছে।
+          </div>
+        </div>
+        <label class="block">
+          <span class="block text-xs font-medium mb-1">অথবা সরাসরি পেস্ট করুন</span>
+          <textarea id="import-text" rows="7" spellcheck="false" class="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs font-mono" placeholder="title,summary,pillar,status&#10;নতুন প্রবন্ধ,সংক্ষিপ্ত সারাংশ,সংস্কৃতি,draft">${escapeHtml(importRawText)}</textarea>
+        </label>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="import-preview" class="px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium hover:opacity-90 cursor-pointer">প্রিভিউ দেখুন</button>
+          ${
+            importRows
+              ? `<button type="button" id="import-run" ${validRows === 0 ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-[var(--status-success)] text-white text-sm font-medium hover:opacity-90 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">${toBnDigits(validRows)}টি ইম্পোর্ট করুন</button>
+                 <button type="button" id="import-clear" class="px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">বাতিল</button>`
+              : ''
+          }
+        </div>
+      </div>
+
+      ${
+        importRows
+          ? `<div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span class="font-semibold">প্রিভিউ (${toBnDigits(importRows.length)} সারি)</span>
+          <span class="text-xs">
+            <span class="text-[var(--status-success)]">${toBnDigits(validRows)} বৈধ</span>
+            ${invalidRows ? `<span class="text-[var(--status-error)]"> · ${toBnDigits(invalidRows)} ত্রুটিপূর্ণ</span>` : ''}
+          </span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[var(--bg-surface)]/70 text-xs text-[var(--text-muted)]">
+              <tr>
+                <th class="px-4 py-2.5 font-medium">#</th>
+                <th class="px-4 py-2.5 font-medium">শিরোনাম</th>
+                <th class="px-4 py-2.5 font-medium">বিভাগ</th>
+                <th class="px-4 py-2.5 font-medium">অবস্থা</th>
+                <th class="px-4 py-2.5 font-medium">যাচাই</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border-hairline)]">
+              ${importRows
+                .map(
+                  (row, index) => `
+                <tr class="${row.errors.length ? 'bg-[var(--status-error-bg)]/40' : ''}">
+                  <td class="px-4 py-2.5 tabular-nums text-xs text-[var(--text-muted)]">${toBnDigits(index + 1)}</td>
+                  <td class="px-4 py-2.5">
+                    <div class="font-medium text-[var(--text-primary)]">${escapeHtml(row.title || '—')}</div>
+                    <div class="text-xs text-[var(--text-muted)] mt-0.5">${escapeHtml(row.summary.slice(0, 70))}</div>
+                  </td>
+                  <td class="px-4 py-2.5 text-xs">${escapeHtml(row.pillar || '—')}</td>
+                  <td class="px-4 py-2.5 text-xs">${escapeHtml(row.status)}</td>
+                  <td class="px-4 py-2.5 text-xs ${row.errors.length ? 'text-[var(--status-error)]' : 'text-[var(--status-success)]'}">
+                    ${row.errors.length ? escapeHtml(row.errors.join(' · ')) : 'ঠিক আছে'}
+                  </td>
+                </tr>`,
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`
+          : ''
+      }
+    </div>
+  `;
+}
+
+// ------------------------------------------------------------------- series
+
+let editingSeriesId: string | null = null;
+
+function renderSeriesTab(): string {
+  const db = getDb();
+  const list = db.settings.seriesList || [];
+  const audioPosts = db.posts.filter((post) => post.audioUrl);
+  const editing = editingSeriesId ? list.find((item) => item.id === editingSeriesId) : undefined;
+
+  return `
+    <div class="space-y-6">
+      <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="font-editorial text-xl font-semibold mb-1">${editing ? 'সিরিজ সম্পাদনা' : 'নতুন সিরিজ'}</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">একাধিক প্রবন্ধকে ধারাবাহিকতায় বাঁধতে সিরিজ ব্যবহার করুন। অডিও সংস্করণ প্রতিটি প্রবন্ধের এডিটরে যুক্ত হয়।</p>
+        <form id="admin-series-form" class="grid gap-3 sm:grid-cols-2">
+          <label class="block sm:col-span-1">
+            <span class="block text-xs font-medium mb-1">সিরিজের নাম</span>
+            <input id="series-title" value="${escapeHtml(editing?.title || '')}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" placeholder="যেমন: বাংলার নদী" />
+          </label>
+          <label class="block sm:col-span-1">
+            <span class="block text-xs font-medium mb-1">Slug (ঐচ্ছিক)</span>
+            <input id="series-slug" value="${escapeHtml(editing?.slug || '')}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" placeholder="banglar-nodi" />
+          </label>
+          <label class="block sm:col-span-2">
+            <span class="block text-xs font-medium mb-1">বর্ণনা</span>
+            <textarea id="series-description" rows="2" class="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" placeholder="সিরিজটি কী নিয়ে, কত পর্ব">${escapeHtml(editing?.description || '')}</textarea>
+          </label>
+          <div class="sm:col-span-2 flex items-center gap-2">
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium hover:opacity-90 cursor-pointer">${editing ? 'আপডেট করুন' : 'সিরিজ যোগ করুন'}</button>
+            ${
+              editing
+                ? '<button type="button" id="series-cancel" class="px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">বাতিল</button>'
+                : ''
+            }
+          </div>
+        </form>
+      </section>
+
+      <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+          <h2 class="font-editorial text-lg font-semibold">সিরিজ তালিকা</h2>
+          <span class="text-xs text-[var(--text-muted)]">${toBnDigits(list.length)}টি</span>
+        </div>
+        <div class="divide-y divide-[var(--border-hairline)]">
+          ${
+            list.length
+              ? list
+                  .map(
+                    (item) => `
+              <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-[var(--text-primary)]">${escapeHtml(item.title)} <span class="text-xs text-[var(--text-muted)]">/series/${escapeHtml(item.slug)}</span></p>
+                  ${item.description ? `<p class="text-xs text-[var(--text-secondary)] mt-0.5">${escapeHtml(item.description)}</p>` : ''}
+                </div>
+                <div class="flex items-center gap-3 text-xs shrink-0">
+                  <span class="${item.isActive ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}">${item.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</span>
+                  <button type="button" data-series-toggle="${escapeHtml(item.id)}" class="text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer">${item.isActive ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}</button>
+                  <button type="button" data-series-edit="${escapeHtml(item.id)}" class="font-medium text-[var(--accent-text)] hover:underline cursor-pointer">সম্পাদনা</button>
+                  <button type="button" data-series-del="${escapeHtml(item.id)}" class="text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
+                </div>
+              </div>`,
+                  )
+                  .join('')
+              : '<p class="p-8 text-center text-sm text-[var(--text-muted)]">এখনো কোনো সিরিজ নেই।</p>'
+          }
+        </div>
+      </section>
+
+      <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+          <h2 class="font-editorial text-lg font-semibold">অডিও সংস্করণ</h2>
+          <span class="text-xs text-[var(--text-muted)]">${toBnDigits(audioPosts.length)}টি প্রবন্ধে অডিও আছে</span>
+        </div>
+        <div class="divide-y divide-[var(--border-hairline)]">
+          ${
+            audioPosts.length
+              ? audioPosts
+                  .map(
+                    (post) => `
+              <div class="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-[var(--text-primary)] truncate">${escapeHtml(post.audioTitle || post.title)}</p>
+                  <p class="text-xs text-[var(--text-muted)] mt-0.5">${escapeHtml(POST_STATUS_LABEL[post.status])} · ${toBnDigits(Math.round((post.audioDurationSeconds || 0) / 60))} মিনিট · ${escapeHtml(post.audioMimeType || 'audio')}</p>
+                </div>
+                <button type="button" data-edit-post="${escapeHtml(post.id)}" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer shrink-0">এডিটরে যান</button>
+              </div>`,
+                  )
+                  .join('')
+              : '<p class="p-8 text-center text-sm text-[var(--text-muted)]">কোনো প্রবন্ধে এখনো অডিও যুক্ত হয়নি — এডিটরের অডিও অংশ থেকে যোগ করুন।</p>'
+          }
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+// -------------------------------------------------------------------- poems
+
+let poemFilter: 'all' | 'poem' | 'quotes' = 'all';
+let editingPoemId: string | null = null;
+let poemSearch = '';
+
+function renderPoemsTab(): string {
+  const list = getDb().settings.poems || [];
+  const editing = editingPoemId ? list.find((item) => item.id === editingPoemId) : undefined;
+  const norm = normalizeBn(poemSearch);
+  const visible = list
+    .filter((item) => (poemFilter === 'all' ? true : item.kind === poemFilter))
+    .filter((item) => (norm ? normalizeBn(`${item.title} ${item.body} ${item.author}`).includes(norm) : true))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  return `
+    <div class="space-y-6">
+      <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="font-editorial text-xl font-semibold mb-1">${editing ? 'সম্পাদনা' : 'নতুন কবিতা বা মুক্তা'}</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">প্রবন্ধের বাইরে ছোট কবিতা ও উদ্ধৃতি-মুক্তা এখানে রাখুন।</p>
+        <form id="admin-poem-form" class="grid gap-3 sm:grid-cols-2">
+          <label class="block">
+            <span class="block text-xs font-medium mb-1">ধরন</span>
+            <select id="poem-kind" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm">
+              <option value="poem" ${editing?.kind !== 'quotes' ? 'selected' : ''}>কবিতা</option>
+              <option value="quotes" ${editing?.kind === 'quotes' ? 'selected' : ''}>মুক্তা</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="block text-xs font-medium mb-1">শিরোনাম / উৎস</span>
+            <input id="poem-title" value="${escapeHtml(editing?.title || '')}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" placeholder="যেমন: নদীর কাছে" />
+          </label>
+          <label class="block sm:col-span-2">
+            <span class="block text-xs font-medium mb-1">লেখক</span>
+            <input id="poem-author" value="${escapeHtml(editing?.author || '')}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" placeholder="লেখকের নাম" />
+          </label>
+          <label class="block sm:col-span-2">
+            <span class="block text-xs font-medium mb-1">বিষয়বস্তু</span>
+            <textarea id="poem-body" rows="5" class="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" placeholder="কবিতা বা উদ্ধৃতি লিখুন">${escapeHtml(editing?.body || '')}</textarea>
+          </label>
+          <div class="sm:col-span-2 flex items-center gap-2">
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-medium hover:opacity-90 cursor-pointer">${editing ? 'আপডেট করুন' : 'সংরক্ষণ করুন'}</button>
+            ${editing ? '<button type="button" id="poem-cancel" class="px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">বাতিল</button>' : ''}
+          </div>
+        </form>
+      </section>
+
+      <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)]">
+            ${(['all', 'poem', 'quotes'] as const)
+              .map(
+                (key) =>
+                  `<button type="button" data-poem-filter="${key}" class="px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+                    poemFilter === key ? 'bg-[var(--bg-reading)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }">${key === 'all' ? 'সব' : key === 'poem' ? 'কবিতা' : 'মুক্তা'}</button>`,
+              )
+              .join('')}
+          </div>
+          <input id="poem-search" type="search" value="${escapeHtml(poemSearch)}" placeholder="খুঁজুন..." class="h-9 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm sm:w-56" />
+        </div>
+        <div class="divide-y divide-[var(--border-hairline)]">
+          ${
+            visible.length
+              ? visible
+                  .map(
+                    (item) => `
+              <article class="px-5 py-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+                    ${escapeHtml(item.title || 'শিরোনামহীন')}
+                    <span class="ml-1 text-[10.5px] font-medium text-[var(--accent-text)]">${item.kind === 'quotes' ? 'মুক্তা' : 'কবিতা'}</span>
+                  </h3>
+                  <div class="flex items-center gap-3 text-xs">
+                    <button type="button" data-poem-edit="${escapeHtml(item.id)}" class="font-medium text-[var(--accent-text)] hover:underline cursor-pointer">সম্পাদনা</button>
+                    <button type="button" data-poem-del="${escapeHtml(item.id)}" class="text-[var(--status-error)] hover:underline cursor-pointer">মুছুন</button>
+                  </div>
+                </div>
+                <p class="text-sm text-[var(--text-secondary)] whitespace-pre-line leading-relaxed">${escapeHtml(item.body)}</p>
+                ${item.author ? `<p class="text-xs text-[var(--text-muted)] mt-2">— ${escapeHtml(item.author)}</p>` : ''}
+              </article>`,
+                  )
+                  .join('')
+              : '<p class="p-8 text-center text-sm text-[var(--text-muted)]">এই তালিকায় কিছু নেই।</p>'
+          }
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+// ----------------------------------------------------------------- calendar
+
+let calendarMonth = new Date().toISOString().slice(0, 7);
+let calendarSelectedDay: string | null = null;
+
+function renderCalendarTab(): string {
+  const db = getDb();
+  const [yearText, monthText] = calendarMonth.split('-');
+  const year = Number(yearText);
+  const month = Number(monthText) - 1;
+  const first = new Date(Date.UTC(year, month, 1));
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const leading = first.getUTCDay();
+  const monthLabel = first.toLocaleDateString('bn-BD', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+  const byDay = new Map<string, Post[]>();
+  for (const post of db.posts) {
+    const stamp = post.status === 'scheduled' ? post.scheduledAt : post.publishedAt;
+    if (!stamp) continue;
+    if (post.status !== 'scheduled' && post.status !== 'published') continue;
+    const key = new Date(stamp).toISOString().slice(0, 10);
+    if (!key.startsWith(calendarMonth)) continue;
+    const bucket = byDay.get(key) || [];
+    bucket.push(post);
+    byDay.set(key, bucket);
+  }
+
+  const cells: string[] = [];
+  for (let i = 0; i < leading; i += 1) cells.push('<div class="h-16 rounded-lg bg-transparent"></div>');
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const key = `${calendarMonth}-${String(day).padStart(2, '0')}`;
+    const posts = byDay.get(key) || [];
+    const scheduled = posts.filter((post) => post.status === 'scheduled').length;
+    const published = posts.filter((post) => post.status === 'published').length;
+    const selected = calendarSelectedDay === key;
+    cells.push(`
+      <button type="button" data-cal-day="${key}" class="h-16 rounded-lg border ${selected ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border-hairline)] bg-[var(--bg-reading)]'} p-1.5 text-left cursor-pointer hover:border-[var(--accent)]">
+        <span class="text-[11px] tabular-nums text-[var(--text-muted)]">${toBnDigits(day)}</span>
+        <div class="mt-1 space-y-0.5">
+          ${published ? `<span class="block text-[10px] font-medium text-[var(--status-success)]">${toBnDigits(published)} প্রকাশিত</span>` : ''}
+          ${scheduled ? `<span class="block text-[10px] font-medium text-[var(--accent-text)]">${toBnDigits(scheduled)} নির্ধারিত</span>` : ''}
+        </div>
+      </button>`);
+  }
+
+  const selectedPosts = calendarSelectedDay ? byDay.get(calendarSelectedDay) || [] : [];
+
+  return `
+    <div class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-editorial text-xl font-semibold">প্রকাশনা ক্যালেন্ডার</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-1">${escapeHtml(monthLabel)} — নির্ধারিত ও প্রকাশিত কনটেন্ট এক নজরে।</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="cal-prev" class="px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">← আগের</button>
+          <button type="button" id="cal-today" class="px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">এই মাস</button>
+          <button type="button" id="cal-next" class="px-3 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">পরের →</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-4">
+        <div class="grid grid-cols-7 gap-1.5 mb-1.5 text-center text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+          ${['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'].map((day) => `<div>${day}</div>`).join('')}
+        </div>
+        <div class="grid grid-cols-7 gap-1.5">${cells.join('')}</div>
+      </div>
+
+      ${
+        calendarSelectedDay
+          ? `<div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+          <h3 class="text-sm font-semibold">${escapeHtml(formatDhakaDate(`${calendarSelectedDay}T12:00:00Z`))}</h3>
+          <span class="text-xs text-[var(--text-muted)]">${toBnDigits(selectedPosts.length)}টি কনটেন্ট</span>
+        </div>
+        <div class="divide-y divide-[var(--border-hairline)]">
+          ${
+            selectedPosts.length
+              ? selectedPosts
+                  .map(
+                    (post) => `
+              <div class="px-5 py-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-[var(--text-primary)] truncate">${escapeHtml(post.title)}</p>
+                  <p class="text-xs text-[var(--text-muted)]">${escapeHtml(POST_STATUS_LABEL[post.status])}</p>
+                </div>
+                <button type="button" data-edit-post="${escapeHtml(post.id)}" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer shrink-0">সম্পাদনা</button>
+              </div>`,
+                  )
+                  .join('')
+              : '<p class="p-6 text-center text-sm text-[var(--text-muted)]">এই দিনে কিছু নেই।</p>'
+          }
+        </div>
+      </div>`
+          : ''
+      }
+    </div>
+  `;
+}
+
+// ---------------------------------------------------------------- analytics
+
+let analyticsDays: 7 | 30 = 7;
+
+function renderAnalyticsTab(): string {
+  const db = getDb();
+  const series = buildViewSeries(analyticsDays);
+  const totalViews = series.reduce((sum, point) => sum + point.count, 0);
+  const published = db.posts.filter((post) => post.status === 'published');
+  const lifetimeViews = db.posts.reduce((sum, post) => sum + post.totalViews, 0);
+  const topPosts = [...db.posts].sort((a, b) => b.totalViews - a.totalViews).slice(0, 8);
+  const pillarRows = db.pillars
+    .map((pillar) => {
+      const posts = db.posts.filter((post) => post.pillarId === pillar.id);
+      return {
+        name: pillar.nameBn,
+        posts: posts.length,
+        views: posts.reduce((sum, post) => sum + post.totalViews, 0),
+      };
+    })
+    .filter((row) => row.posts > 0)
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 6);
+  const peak = Math.max(1, ...pillarRows.map((row) => row.views));
+  const subscribers = (db.newsletterSubscribers || []).length;
+
+  return `
+    <div class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-editorial text-xl font-semibold">অ্যানালিটিক্স</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-1">বাস্তব পাঠ-ডেটা থেকে হিসাব করা মেট্রিক্স।</p>
+        </div>
+        <div class="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)]">
+          ${([7, 30] as const)
+            .map(
+              (days) =>
+                `<button type="button" data-analytics-days="${days}" class="px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+                  analyticsDays === days ? 'bg-[var(--bg-reading)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }">${toBnDigits(days)} দিন</button>`,
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        ${[
+          { label: `${toBnDigits(analyticsDays)} দিনে পাঠ`, value: toBnDigits(totalViews) },
+          { label: 'সর্বমোট পাঠ', value: toBnDigits(lifetimeViews) },
+          { label: 'প্রকাশিত প্রবন্ধ', value: toBnDigits(published.length) },
+          { label: 'নিউজলেটার সাবস্ক্রাইবার', value: toBnDigits(subscribers) },
+        ]
+          .map(
+            (card) => `
+          <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-4">
+            <p class="text-[11.5px] text-[var(--text-muted)]">${card.label}</p>
+            <p class="text-2xl font-bold tabular-nums text-[var(--text-primary)] mt-1">${card.value}</p>
+          </div>`,
+          )
+          .join('')}
+      </div>
+
+      ${renderTrendChart(analyticsDays)}
+
+      <div class="grid gap-5 lg:grid-cols-2">
+        <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[var(--border-hairline)]">
+            <h3 class="text-sm font-semibold">সর্বাধিক পঠিত</h3>
+          </div>
+          <div class="divide-y divide-[var(--border-hairline)]">
+            ${
+              topPosts.length
+                ? topPosts
+                    .map(
+                      (post) => `
+              <div class="px-5 py-2.5 flex items-center justify-between gap-3">
+                <p class="text-sm text-[var(--text-primary)] truncate">${escapeHtml(post.title)}</p>
+                <span class="text-xs tabular-nums text-[var(--text-muted)] shrink-0">${toBnDigits(post.totalViews)}</span>
+              </div>`,
+                    )
+                    .join('')
+                : '<p class="p-6 text-center text-sm text-[var(--text-muted)]">ডেটা নেই।</p>'
+            }
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[var(--border-hairline)]">
+            <h3 class="text-sm font-semibold">বিভাগভিত্তিক পাঠ</h3>
+          </div>
+          <div class="p-5 space-y-3">
+            ${
+              pillarRows.length
+                ? pillarRows
+                    .map(
+                      (row) => `
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="text-[var(--text-secondary)]">${escapeHtml(row.name)} <span class="text-[var(--text-muted)]">· ${toBnDigits(row.posts)}টি</span></span>
+                  <span class="tabular-nums text-[var(--text-muted)]">${toBnDigits(row.views)}</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-[var(--bg-surface)] overflow-hidden">
+                  <div class="h-full rounded-full bg-[var(--accent)]" style="width:${Math.max(4, Math.round((row.views / peak) * 100))}%"></div>
+                </div>
+              </div>`,
+                    )
+                    .join('')
+                : '<p class="text-sm text-[var(--text-muted)]">ডেটা নেই।</p>'
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+  `;
+}
+
 function downloadFile(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -1976,10 +2791,26 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       const preset = btn.dataset.artPreset as (typeof articleFilter) | undefined;
       if (preset) articleFilter = preset;
       else if (activeTab === 'articles') articleFilter = 'all';
+      const taxPreset = btn.dataset.taxPreset as 'pillars' | 'topics' | undefined;
+      if (taxPreset) taxonomyPreset = taxPreset;
+      adminNavOpen = false;
       if (activeTab !== 'editor') editingPostId = null;
       pendingDeletePostId = null;
       rerender();
     });
+  });
+
+  document.getElementById('admin-nav-toggle')?.addEventListener('click', () => {
+    adminNavOpen = true;
+    rerender();
+  });
+  document.getElementById('admin-nav-close')?.addEventListener('click', () => {
+    adminNavOpen = false;
+    rerender();
+  });
+  document.getElementById('admin-nav-overlay')?.addEventListener('click', () => {
+    adminNavOpen = false;
+    rerender();
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-admin-new-post]').forEach((btn) => {
@@ -2175,6 +3006,270 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       deletePost(id);
       void finishRemoteSave('প্রবন্ধটি মুছে ফেলা হয়েছে।', () => { pendingDeletePostId = null; rerender(); });
     }
+  });
+
+  // Workflow: archive, trash, restore
+  document.querySelectorAll<HTMLButtonElement>('[data-archive-post]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      archivePost(btn.dataset.archivePost || '');
+      void finishRemoteSave('প্রবন্ধটি আর্কাইভে পাঠানো হয়েছে।', rerender);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-trash-post]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      trashPost(btn.dataset.trashPost || '');
+      void finishRemoteSave('প্রবন্ধটি ট্রাশে পাঠানো হয়েছে।', rerender);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-restore-post]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      restorePost(btn.dataset.restorePost || '');
+      void finishRemoteSave('প্রবন্ধটি খসড়া হিসেবে ফিরে এসেছে।', rerender);
+    });
+  });
+
+  // Bulk import
+  const importFile = document.getElementById('import-file') as HTMLInputElement | null;
+  const importText = document.getElementById('import-text') as HTMLTextAreaElement | null;
+  const applyImport = (text: string) => {
+    importRawText = text;
+    const { rows, error } = parseImportText(text);
+    if (error) {
+      importRows = null;
+      showToast(error, 'error');
+    } else {
+      importRows = rows;
+      const bad = rows.filter((row) => row.errors.length).length;
+      showToast(bad ? `${toBnDigits(rows.length - bad)}টি সারি ঠিক, ${toBnDigits(bad)}টিতে ত্রুটি।` : `${toBnDigits(rows.length)}টি সারি প্রস্তুত।`, bad ? 'error' : 'success');
+    }
+    rerender();
+  };
+  importFile?.addEventListener('change', () => {
+    const file = importFile.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => applyImport(String(reader.result || ''));
+    reader.onerror = () => showToast('ফাইল পড়া যায়নি।', 'error');
+    reader.readAsText(file);
+  });
+  document.getElementById('import-preview')?.addEventListener('click', () => {
+    applyImport(importText?.value || '');
+  });
+  document.getElementById('import-clear')?.addEventListener('click', () => {
+    importRows = null;
+    importRawText = '';
+    rerender();
+  });
+  document.getElementById('import-run')?.addEventListener('click', () => {
+    const db = getDb();
+    const rows = (importRows || []).filter((row) => row.errors.length === 0);
+    if (!rows.length) {
+      showToast('ইম্পোর্ট করার মতো বৈধ সারি নেই।', 'error');
+      return;
+    }
+    let imported = 0;
+    for (const row of rows) {
+      const pillar = resolvePillar(row.pillar) || db.pillars[0];
+      if (!pillar) break;
+      const topic = resolveTopic(pillar.id, row.topic);
+      upsertPost({
+        title: row.title,
+        slug: row.slug || undefined,
+        summary: row.summary,
+        bodyHtml: row.bodyHtml || `<p>${row.summary}</p>`,
+        pillarId: pillar.id,
+        topicId: topic?.id || '',
+        coverImageUrl: row.coverImageUrl,
+        coverAlt: row.title,
+        authorName: row.authorName || 'সম্পাদনা ডেস্ক',
+        status: row.status as Post['status'],
+        tags: row.tags,
+        isFeatured: false,
+        featuredOrder: null,
+      });
+      imported += 1;
+    }
+    importRows = null;
+    importRawText = '';
+    articleFilter = 'all';
+    activeTab = 'articles';
+    void finishRemoteSave(`${toBnDigits(imported)}টি কনটেন্ট ইম্পোর্ট হয়েছে।`, rerender);
+  });
+  document.getElementById('import-template-csv')?.addEventListener('click', () => {
+    downloadFile(
+      'porishor-import-template.csv',
+      `title,slug,summary,body,pillar,topic,author,status,tags,cover\n"নমুনা শিরোনাম","sample-post","সংক্ষিপ্ত সারাংশ","<p>প্রথম অনুচ্ছেদ</p>","সংস্কৃতি","","সম্পাদনা ডেস্ক","draft","ইতিহাস,স্থাপত্য",""\n`,
+      'text/csv;charset=utf-8',
+    );
+    showToast('CSV টেমপ্লেট ডাউনলোড হয়েছে।', 'success');
+  });
+  document.getElementById('import-template-json')?.addEventListener('click', () => {
+    downloadFile(
+      'porishor-import-template.json',
+      JSON.stringify(
+        [
+          {
+            title: 'নমুনা শিরোনাম',
+            slug: 'sample-post',
+            summary: 'সংক্ষিপ্ত সারাংশ',
+            body: '<p>প্রথম অনুচ্ছেদ</p>',
+            pillar: 'সংস্কৃতি',
+            topic: '',
+            author: 'সম্পাদনা ডেস্ক',
+            status: 'draft',
+            tags: ['ইতিহাস', 'স্থাপত্য'],
+            cover: '',
+          },
+        ],
+        null,
+        2,
+      ),
+      'application/json',
+    );
+    showToast('JSON টেমপ্লেট ডাউনলোড হয়েছে।', 'success');
+  });
+
+  // Series & audio
+  document.getElementById('admin-series-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const title = (document.getElementById('series-title') as HTMLInputElement | null)?.value.trim() || '';
+    const slugInput = (document.getElementById('series-slug') as HTMLInputElement | null)?.value.trim() || '';
+    const description = (document.getElementById('series-description') as HTMLTextAreaElement | null)?.value.trim() || '';
+    if (!title) {
+      showToast('সিরিজের নাম দিতে হবে।', 'error');
+      return;
+    }
+    const list = [...(getDb().settings.seriesList || [])];
+    const slug = (slugInput || title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')).slice(0, 60);
+    if (editingSeriesId) {
+      const index = list.findIndex((item) => item.id === editingSeriesId);
+      if (index >= 0) list[index] = { ...list[index], title, slug, description };
+    } else {
+      const item: SeriesItem = {
+        id: `series-${Date.now().toString(36)}`,
+        title,
+        slug,
+        description,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      };
+      list.push(item);
+    }
+    editingSeriesId = null;
+    saveSeriesList(list);
+    void finishRemoteSave('সিরিজ সংরক্ষিত হয়েছে।', rerender);
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-series-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editingSeriesId = btn.dataset.seriesEdit || null;
+      rerender();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-series-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.seriesToggle || '';
+      saveSeriesList((getDb().settings.seriesList || []).map((item) => (item.id === id ? { ...item, isActive: !item.isActive } : item)));
+      void finishRemoteSave('সিরিজের অবস্থা হালনাগাদ হয়েছে।', rerender);
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-series-del]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.seriesDel || '';
+      saveSeriesList((getDb().settings.seriesList || []).filter((item) => item.id !== id));
+      void finishRemoteSave('সিরিজ মুছে ফেলা হয়েছে।', rerender);
+    });
+  });
+  document.getElementById('series-cancel')?.addEventListener('click', () => {
+    editingSeriesId = null;
+    rerender();
+  });
+
+  // Poems & quotes
+  document.getElementById('admin-poem-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const kind = ((document.getElementById('poem-kind') as HTMLSelectElement | null)?.value || 'poem') as PoemItem['kind'];
+    const title = (document.getElementById('poem-title') as HTMLInputElement | null)?.value.trim() || '';
+    const author = (document.getElementById('poem-author') as HTMLInputElement | null)?.value.trim() || '';
+    const body = (document.getElementById('poem-body') as HTMLTextAreaElement | null)?.value.trim() || '';
+    if (!body) {
+      showToast('বিষয়বস্তু লিখতে হবে।', 'error');
+      return;
+    }
+    const list = [...(getDb().settings.poems || [])];
+    if (editingPoemId) {
+      const index = list.findIndex((item) => item.id === editingPoemId);
+      if (index >= 0) list[index] = { ...list[index], kind, title, author, body };
+    } else {
+      list.push({
+        id: `poem-${Date.now().toString(36)}`,
+        kind,
+        title,
+        author,
+        body,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    editingPoemId = null;
+    savePoems(list);
+    void finishRemoteSave(kind === 'quotes' ? 'মুক্তা সংরক্ষিত হয়েছে।' : 'কবিতা সংরক্ষিত হয়েছে।', rerender);
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-poem-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      poemFilter = (btn.dataset.poemFilter as typeof poemFilter) || 'all';
+      rerender();
+    });
+  });
+  document.getElementById('poem-search')?.addEventListener('input', (event) => {
+    poemSearch = (event.target as HTMLInputElement).value;
+    rerender();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-poem-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editingPoemId = btn.dataset.poemEdit || null;
+      rerender();
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-poem-del]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.poemDel || '';
+      savePoems((getDb().settings.poems || []).filter((item) => item.id !== id));
+      void finishRemoteSave('মুছে ফেলা হয়েছে।', rerender);
+    });
+  });
+  document.getElementById('poem-cancel')?.addEventListener('click', () => {
+    editingPoemId = null;
+    rerender();
+  });
+
+  // Calendar
+  const shiftMonth = (delta: number) => {
+    const [year, month] = calendarMonth.split('-').map(Number);
+    const next = new Date(Date.UTC(year, month - 1 + delta, 1));
+    calendarMonth = next.toISOString().slice(0, 7);
+    calendarSelectedDay = null;
+    rerender();
+  };
+  document.getElementById('cal-prev')?.addEventListener('click', () => shiftMonth(-1));
+  document.getElementById('cal-next')?.addEventListener('click', () => shiftMonth(1));
+  document.getElementById('cal-today')?.addEventListener('click', () => {
+    calendarMonth = new Date().toISOString().slice(0, 7);
+    calendarSelectedDay = null;
+    rerender();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-cal-day]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const day = btn.dataset.calDay || null;
+      calendarSelectedDay = calendarSelectedDay === day ? null : day;
+      rerender();
+    });
+  });
+
+  // Analytics
+  document.querySelectorAll<HTMLButtonElement>('[data-analytics-days]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      analyticsDays = Number(btn.dataset.analyticsDays) === 30 ? 30 : 7;
+      rerender();
+    });
   });
 
   // Editor events
@@ -2583,6 +3678,7 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       draft: 'খসড়া সংরক্ষিত হয়েছে।',
       pending: 'প্রবন্ধ পর্যালোচনার জন্য জমা হয়েছে।',
       scheduled: 'নির্ধারিত সময়ে প্রকাশের জন্য সংরক্ষিত হয়েছে।',
+      archived: 'প্রবন্ধ আর্কাইভে পাঠানো হয়েছে।',
     };
     const message = statusMessage[saved.status];
     void finishRemoteSave(message, () => {
@@ -2614,6 +3710,35 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     rerender();
   });
 
+  document.getElementById('checklist-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = document.getElementById('checklist-input') as HTMLInputElement | null;
+    const text = input?.value.trim() || '';
+    if (!text) return;
+    writeChecklist([
+      ...readChecklist(),
+      { id: `task-${Date.now().toString(36)}`, text, done: false, createdAt: new Date().toISOString() },
+    ]);
+    showToast('চেকলিস্টে যোগ হয়েছে।', 'success');
+    rerender();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-checklist-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.checklistToggle;
+      writeChecklist(readChecklist().map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
+      rerender();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-checklist-del]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      writeChecklist(readChecklist().filter((item) => item.id !== btn.dataset.checklistDel));
+      showToast('চেকলিস্ট থেকে সরানো হয়েছে।', 'success');
+      rerender();
+    });
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-drop-idea]').forEach((btn) => {
     btn.addEventListener('click', () => {
       writeQuickIdeas(readQuickIdeas().filter((idea) => idea.id !== btn.dataset.dropIdea));
@@ -2630,6 +3755,48 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       const isActive = (document.querySelector(`[data-pillar-active="${id}"]`) as HTMLInputElement)?.checked ?? true;
       updatePillar(id, { nameBn, nameEn, isActive });
       void finishRemoteSave('স্তম্ভ হালনাগাদ হয়েছে।', rerender);
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-tax-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      taxonomyPreset = (btn.dataset.taxPreset as 'pillars' | 'topics') || 'pillars';
+      rerender();
+    });
+  });
+
+  document.getElementById('add-pillar-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nameBn = (document.getElementById('new-pillar-bn') as HTMLInputElement).value.trim();
+    const nameEn = (document.getElementById('new-pillar-en') as HTMLInputElement).value.trim();
+    const description = (document.getElementById('new-pillar-desc') as HTMLInputElement).value.trim();
+    if (!nameBn || !nameEn) {
+      showToast('বাংলা ও ইংরেজি নাম দুটোই দিতে হবে।', 'error');
+      return;
+    }
+    addPillar({ nameBn, nameEn, description });
+    void finishRemoteSave('নতুন ক্যাটাগরি যুক্ত হয়েছে।', rerender);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-del-pillar]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const result = deletePillar(btn.dataset.delPillar || '');
+      if (!result.ok) {
+        showToast(result.reason || 'ক্যাটাগরি মোছা যায়নি।', 'error');
+        return;
+      }
+      void finishRemoteSave('ক্যাটাগরি মুছে ফেলা হয়েছে।', rerender);
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-del-topic]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const result = deleteTopic(btn.dataset.delTopic || '');
+      if (!result.ok) {
+        showToast(result.reason || 'ট্যাগ মোছা যায়নি।', 'error');
+        return;
+      }
+      void finishRemoteSave('ট্যাগ মুছে ফেলা হয়েছে।', rerender);
     });
   });
 

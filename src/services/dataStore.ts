@@ -5,8 +5,10 @@ import type {
   ContactMessage,
   MediaItem,
   Pillar,
+  PoemItem,
   Post,
   PostStatus,
+  SeriesItem,
   SiteSettings,
   ThemeMode,
   Topic,
@@ -25,7 +27,10 @@ import {
 
 import { isSupabaseConfigured } from './supabaseClient';
 import {
+  createRemotePillar,
   createRemoteTopic,
+  deleteRemotePillar,
+  deleteRemoteTopic,
   deleteRemoteAuthor,
   deleteRemoteMedia,
   deleteRemoteMessage,
@@ -828,6 +833,58 @@ export function deletePost(postId: string): void {
   queueRemoteWrite(() => deleteRemotePost(postId));
 }
 
+/** Ids of posts currently in the trash; kept in settings so no schema change is needed. */
+export function getTrashedPostIds(): string[] {
+  return getDb().settings.trashedPostIds || [];
+}
+
+function writeTrash(ids: string[]): void {
+  updateSettings({ trashedPostIds: [...new Set(ids)] });
+}
+
+function setPostStatus(postId: string, status: PostStatus): Post | undefined {
+  const db = getDb();
+  const post = db.posts.find((p) => p.id === postId);
+  if (!post) return undefined;
+  post.status = status;
+  post.scheduledAt = undefined;
+  if (status === 'published') post.publishedAt = new Date().toISOString();
+  post.updatedAt = new Date().toISOString();
+  saveDb();
+  queueRemoteWrite(() => saveRemotePost(post, getDb()));
+  return post;
+}
+
+export function archivePost(postId: string): void {
+  setPostStatus(postId, 'archived');
+}
+
+export function unarchivePost(postId: string): void {
+  const post = setPostStatus(postId, 'draft');
+  if (post) writeTrash(getTrashedPostIds().filter((id) => id !== postId));
+}
+
+/** Moves a post to the trash: archived for the public, listed in settings for the admin. */
+export function trashPost(postId: string): void {
+  const post = setPostStatus(postId, 'archived');
+  if (!post) return;
+  writeTrash([...getTrashedPostIds(), postId]);
+}
+
+/** Brings a trashed or archived post back as a draft. */
+export function restorePost(postId: string): void {
+  const post = setPostStatus(postId, 'draft');
+  if (post) writeTrash(getTrashedPostIds().filter((id) => id !== postId));
+}
+
+export function saveSeriesList(list: SeriesItem[]): void {
+  updateSettings({ seriesList: list });
+}
+
+export function savePoems(list: PoemItem[]): void {
+  updateSettings({ poems: list });
+}
+
 export function togglePostPublish(postId: string): void {
   const db = getDb();
   const post = db.posts.find((p) => p.id === postId);
@@ -858,6 +915,55 @@ export function updatePillar(id: string, patch: Partial<Pick<Pillar, 'nameBn' | 
   Object.assign(p, patch);
   saveDb();
   queueRemoteWrite(() => saveRemotePillar(p));
+}
+
+export function addPillar(input: { nameBn: string; nameEn: string; description?: string }): Pillar {
+  const db = getDb();
+  const baseSlug = slugify(input.nameEn || input.nameBn);
+  let uniqueSlug = baseSlug;
+  let counter = 2;
+  while (db.pillars.some((pillar) => pillar.slug === uniqueSlug)) {
+    uniqueSlug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+  const pillar: Pillar = {
+    id: crypto.randomUUID(),
+    slug: uniqueSlug,
+    nameEn: input.nameEn.trim(),
+    nameBn: input.nameBn.normalize('NFC').trim(),
+    description: (input.description || '').trim(),
+    sortOrder: db.pillars.reduce((max, item) => Math.max(max, item.sortOrder), 0) + 1,
+    isActive: true,
+    tone: 'neutral',
+  };
+  db.pillars.push(pillar);
+  saveDb();
+  queueRemoteWrite(() => createRemotePillar(pillar));
+  return pillar;
+}
+
+/** Deletes a pillar only when nothing depends on it, so posts never lose their category. */
+export function deletePillar(pillarId: string): { ok: boolean; reason?: string } {
+  const db = getDb();
+  const posts = db.posts.filter((post) => post.pillarId === pillarId);
+  if (posts.length) return { ok: false, reason: `এই বিভাগে ${posts.length}টি প্রবন্ধ আছে।` };
+  const topics = db.topics.filter((topic) => topic.pillarId === pillarId);
+  db.pillars = db.pillars.filter((pillar) => pillar.id !== pillarId);
+  db.topics = db.topics.filter((topic) => topic.pillarId !== pillarId);
+  saveDb();
+  for (const topic of topics) queueRemoteWrite(() => deleteRemoteTopic(topic.id));
+  queueRemoteWrite(() => deleteRemotePillar(pillarId));
+  return { ok: true };
+}
+
+export function deleteTopic(topicId: string): { ok: boolean; reason?: string } {
+  const db = getDb();
+  const posts = db.posts.filter((post) => post.topicId === topicId);
+  if (posts.length) return { ok: false, reason: `এই বিষয়ে ${posts.length}টি প্রবন্ধ আছে।` };
+  db.topics = db.topics.filter((topic) => topic.id !== topicId);
+  saveDb();
+  queueRemoteWrite(() => deleteRemoteTopic(topicId));
+  return { ok: true };
 }
 
 export function addTopic(input: {

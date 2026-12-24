@@ -150,7 +150,62 @@ function navigate(url: string, replace = false): void {
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
+/** Route-level skeleton so a slow data load never shows a blank page. */
+function renderAppSkeleton(): string {
+  return `
+    <div class="min-h-screen flex flex-col pt-16 bg-[var(--bg-canvas)]" aria-busy="true" aria-live="polite">
+      <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-pulse">
+        <div class="h-3 w-28 rounded bg-[var(--bg-surface)]"></div>
+        <div class="mt-4 h-9 w-3/4 rounded bg-[var(--bg-surface)]"></div>
+        <div class="mt-3 h-9 w-1/2 rounded bg-[var(--bg-surface)]"></div>
+        <div class="mt-6 h-4 w-2/3 rounded bg-[var(--bg-surface)]"></div>
+        <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          ${Array.from({ length: 6 })
+            .map(
+              () => `
+            <div class="rounded-xl border border-[var(--border-hairline)] overflow-hidden">
+              <div class="aspect-[16/10] bg-[var(--bg-surface)]"></div>
+              <div class="p-4 space-y-2">
+                <div class="h-3 w-20 rounded bg-[var(--bg-surface)]"></div>
+                <div class="h-4 w-full rounded bg-[var(--bg-surface)]"></div>
+                <div class="h-4 w-4/5 rounded bg-[var(--bg-surface)]"></div>
+              </div>
+            </div>`,
+            )
+            .join('')}
+        </div>
+      </div>
+      <span class="sr-only">লোড হচ্ছে…</span>
+    </div>`;
+}
+
+/** Last-resort boundary: a render crash shows a Bengali retry card instead of a blank page. */
+function renderRouteError(error: unknown): void {
+  console.error('Porishor route render failed:', error);
+  appRoot.innerHTML = `
+    <main class="min-h-screen flex items-center justify-center px-5 py-16 bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <section class="max-w-lg w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-7 text-center">
+        <div class="mx-auto mb-4 w-12 h-12 rounded-full bg-[var(--status-error-bg)] text-[var(--status-error)] flex items-center justify-center">!</div>
+        <h1 class="font-editorial text-2xl font-bold mb-2">পাতাটি দেখানো যাচ্ছে না</h1>
+        <p class="text-sm text-[var(--text-secondary)] leading-relaxed mb-5">কিছু একটা ভুল হয়েছে। পাতা আবার লোড করলে সাধারণত ঠিক হয়ে যায়।</p>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <button id="route-error-retry" type="button" class="rounded-full px-5 py-2.5 bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-semibold cursor-pointer">আবার চেষ্টা করুন</button>
+          <a href="/" data-link class="rounded-full px-5 py-2.5 border border-[var(--border-strong)] text-sm font-semibold">মূলপাতায় যান</a>
+        </div>
+      </section>
+    </main>`;
+  document.getElementById('route-error-retry')?.addEventListener('click', () => renderRoute());
+}
+
 function renderRoute(): void {
+  try {
+    renderRouteInner();
+  } catch (error) {
+    renderRouteError(error);
+  }
+}
+
+function renderRouteInner(): void {
   disposeArticleListeners();
   if (remoteInitError) {
     appRoot.innerHTML = `
@@ -349,6 +404,11 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('Porishor unhandled rejection:', event.reason);
+  showToast('কিছু একটা ভুল হয়েছে — আবার চেষ্টা করুন।', 'error');
+});
+
 window.addEventListener('popstate', () => renderRoute());
 
 // /profile and /saved render differently once signed in, so redraw them in place.
@@ -366,6 +426,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     localStorage.removeItem('porishor_google_reader_session_v1');
     sessionStorage.removeItem('porishor_google_provider_v1');
   } catch {}
+  // Paint the skeleton before the network work so the first frame is never blank.
+  appRoot.innerHTML = renderAppSkeleton();
   // Restore a Supabase Auth session first so RLS-aware CMS data can be loaded.
   await restoreAdminSession();
   try {

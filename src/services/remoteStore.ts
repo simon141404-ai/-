@@ -435,6 +435,33 @@ export async function saveRemotePillar(pillar: Pillar): Promise<void> {
   }, session.access_token);
 }
 
+export async function createRemotePillar(pillar: Pillar): Promise<void> {
+  const session = await adminSession();
+  if (!isUuid(pillar.id)) pillar.id = uuid();
+  await postJson(rowUrl('pillars', 'on_conflict=id'), {
+    id: pillar.id,
+    slug: pillar.slug,
+    name_en: pillar.nameEn,
+    name_bn: pillar.nameBn,
+    description: pillar.description,
+    sort_order: pillar.sortOrder,
+    is_active: pillar.isActive,
+    tone: pillar.tone,
+  }, session.access_token);
+}
+
+export async function deleteRemotePillar(pillarId: string): Promise<void> {
+  if (!isUuid(pillarId)) return;
+  const session = await adminSession();
+  await deleteRows(rowUrl('pillars', `id=eq.${encodeFilter(pillarId)}`), session.access_token);
+}
+
+export async function deleteRemoteTopic(topicId: string): Promise<void> {
+  if (!isUuid(topicId)) return;
+  const session = await adminSession();
+  await deleteRows(rowUrl('topics', `id=eq.${encodeFilter(topicId)}`), session.access_token);
+}
+
 export async function saveRemoteTopic(topic: Topic): Promise<void> {
   const session = await adminSession();
   if (!isUuid(topic.id) || !isUuid(topic.pillarId)) throw new Error('বিষয়ের ডেটাবেস আইডি পাওয়া যায়নি।');

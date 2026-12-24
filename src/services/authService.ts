@@ -20,6 +20,11 @@ export const DEFAULT_DEMO_PASS = 'Porishor#2026';
 /** The single account allowed to open the CMS. Every other login is refused here. */
 export const OWNER_ADMIN_EMAIL = 'simon141.404@gmail.com';
 
+/** True only on a dev server without Supabase, where the demo owner account is allowed. */
+export function isLocalPreviewAuth(): boolean {
+  return LOCAL_PREVIEW_AUTH_ENABLED && !isSupabaseConfigured();
+}
+
 export function isOwnerAdminEmail(email?: string | null): boolean {
   return (email || '').trim().toLowerCase() === OWNER_ADMIN_EMAIL;
 }
