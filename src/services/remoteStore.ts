@@ -40,13 +40,18 @@ const POST_COLUMNS = 'id,slug,title,summary,body_html,pillar_id,topic_id,cover_i
  * select naming the column fails outright, so fall back to the plain column set
  * and let the daily post_views aggregate stand in for the total.
  */
+let viewsColumnMissing = false;
+
 async function fetchPostRows(token?: string): Promise<Row[]> {
   const order = '&order=published_at.desc.nullslast';
-  try {
-    return await fetchRows('posts', `select=${POST_COLUMNS},views${order}`, token);
-  } catch {
-    return fetchRows('posts', `select=${POST_COLUMNS}${order}`, token);
+  if (!viewsColumnMissing) {
+    try {
+      return await fetchRows('posts', `select=${POST_COLUMNS},views${order}`, token);
+    } catch {
+      viewsColumnMissing = true;
+    }
   }
+  return fetchRows('posts', `select=${POST_COLUMNS}${order}`, token);
 }
 
 function mapPillar(row: Row, current: AppDatabase): Pillar {
