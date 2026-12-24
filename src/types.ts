@@ -85,6 +85,19 @@ export interface ContactMessage {
   createdAt: string;
 }
 
+export interface NavLink {
+  label: string;
+  href: string;
+  /** Optional: keep the link out of the tablet-width header. */
+  hideOnTablet?: boolean;
+}
+
+export interface Announcement {
+  enabled: boolean;
+  text: string;
+  href: string;
+}
+
 export interface SiteSettings {
   siteName: string;
   siteTagline: string;
@@ -96,6 +109,14 @@ export interface SiteSettings {
   editorialDisclaimer: string;
   accentPreset: AccentPreset;
   showEmptyTopicsInNav: boolean;
+  /** CMS-managed chrome. `undefined` means "use the built-in defaults". */
+  navLinks?: NavLink[];
+  footerLinks?: NavLink[];
+  footerCopyright?: string;
+  heroCtaHref?: string;
+  showWorldMenu?: boolean;
+  showPillarsMenu?: boolean;
+  announcement?: Announcement;
 }
 
 export interface AdminSession {

@@ -1,4 +1,4 @@
-import type { AccentPreset, Author, Post } from '../types';
+import type { AccentPreset, Author, NavLink, Post } from '../types';
 import {
   addMediaItem,
   addTopic,
@@ -36,6 +36,15 @@ import {
   logoutAdmin,
 } from '../services/authService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
+import {
+  DEFAULT_ANNOUNCEMENT,
+  getAnnouncement,
+  getFooterLinks,
+  getHeroCtaHref,
+  getNavLinks,
+  isPillarsMenuVisible,
+  isWorldMenuVisible,
+} from '../services/siteChrome';
 import { uploadPodcastAudio } from '../services/remoteStore';
 import { icons } from '../components/icons';
 import { showToast } from '../components/ui';
@@ -54,7 +63,7 @@ import {
   updateDocumentMeta,
 } from '../utils/format';
 
-export type AdminTab = 'overview' | 'articles' | 'editor' | 'taxonomy' | 'media' | 'authors' | 'comments' | 'messages' | 'settings';
+export type AdminTab = 'overview' | 'articles' | 'editor' | 'taxonomy' | 'media' | 'authors' | 'comments' | 'messages' | 'site' | 'settings';
 
 let activeTab: AdminTab = 'overview';
 let editingAuthorId: string | null = null;
@@ -203,6 +212,7 @@ export function renderAdminDashboard(): string {
     { id: 'authors', label: 'লেখক ও ব্যবহারকারী' },
     { id: 'comments', label: 'মন্তব্যসমূহ' },
     { id: 'messages', label: `বার্তা${unreadCount > 0 ? ` (${toBnDigits(unreadCount)})` : ''}` },
+    { id: 'site', label: 'সাইট ও নেভিগেশন' },
     { id: 'settings', label: 'সেটিংস' },
   ];
 
@@ -215,6 +225,7 @@ export function renderAdminDashboard(): string {
   else if (activeTab === 'authors') bodyHtml = renderAuthorsTab();
   else if (activeTab === 'comments') bodyHtml = renderCommentsTab();
   else if (activeTab === 'messages') bodyHtml = renderMessagesTab();
+  else if (activeTab === 'site') bodyHtml = renderSiteTab();
   else if (activeTab === 'settings') bodyHtml = renderSettingsTab();
 
   return `
@@ -1255,6 +1266,127 @@ function renderMessagesTab(): string {
   `;
 }
 
+let siteNavDraft: NavLink[] | null = null;
+let siteFooterDraft: NavLink[] | null = null;
+
+function renderLinkRows(draft: NavLink[], kind: 'nav' | 'footer'): string {
+  if (draft.length === 0) {
+    return `<p class="text-xs text-[var(--text-muted)] py-2">কোনো লিংক নেই — "লিংক যোগ করুন" চাপুন।</p>`;
+  }
+  return draft
+    .map(
+      (link, index) => `
+      <div data-link-row class="flex flex-col sm:flex-row gap-2 sm:items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2">
+        <input data-field="label" type="text" value="${escapeHtml(link.label)}" placeholder="লেবেল" aria-label="লেবেল" class="h-9 flex-1 min-w-0 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+        <input data-field="href" type="text" value="${escapeHtml(link.href)}" placeholder="/path" aria-label="লিংক" class="h-9 flex-1 min-w-0 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm font-mono text-xs" />
+        ${
+          kind === 'nav'
+            ? `<label class="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] whitespace-nowrap"><input type="checkbox" data-field="hideOnTablet" ${link.hideOnTablet ? 'checked' : ''} class="h-3.5 w-3.5" />ছোট স্ক্রিনে লুকান</label>`
+            : ''
+        }
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-link-move="-1" data-index="${index}" aria-label="উপরে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↑</button>
+          <button type="button" data-link-move="1" data-index="${index}" aria-label="নিচে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↓</button>
+          <button type="button" data-link-remove data-index="${index}" aria-label="মুছুন" class="h-8 w-8 rounded-md border border-[var(--border-status-error,#dc2626)]/40 text-xs text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer">✕</button>
+        </div>
+      </div>`,
+    )
+    .join('');
+}
+
+function renderSiteTab(): string {
+  const { settings } = getDb();
+  if (!siteNavDraft) siteNavDraft = getNavLinks();
+  if (!siteFooterDraft) siteFooterDraft = getFooterLinks();
+  const announcement = getAnnouncement() || DEFAULT_ANNOUNCEMENT;
+  const copyright = settings.footerCopyright ?? '';
+
+  return `
+    <form id="site-form" class="space-y-6">
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">ঘোষণা বার</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">হেডারের নিচে সব পাতায় দেখানো হবে। দর্শক বন্ধ করতে পারবে।</p>
+        <label class="inline-flex items-center gap-2 text-sm mb-3">
+          <input id="site-ann-enabled" type="checkbox" ${announcement.enabled ? 'checked' : ''} class="h-4 w-4" />
+          <span>ঘোষণা চালু রাখুন</span>
+        </label>
+        <div class="grid gap-3 sm:grid-cols-[1fr_240px]">
+          <div>
+            <label for="site-ann-text" class="block text-xs font-medium mb-1">বার্তা</label>
+            <input id="site-ann-text" type="text" value="${escapeHtml(announcement.text)}" placeholder="যেমন: নতুন সংখ্যা প্রকাশিত হয়েছে" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          </div>
+          <div>
+            <label for="site-ann-href" class="block text-xs font-medium mb-1">লিংক (ঐচ্ছিক)</label>
+            <input id="site-ann-href" type="text" value="${escapeHtml(announcement.href)}" placeholder="/archives" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-mono" />
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">হিরো বাটন</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">মূলপাতার হিরোতে দেখানো প্রধান বাটন। লেখা খালি রাখলে বাটন দেখাবে না।</p>
+        <div class="grid gap-3 sm:grid-cols-[1fr_240px]">
+          <div>
+            <label for="site-cta-text" class="block text-xs font-medium mb-1">বাটনের লেখা</label>
+            <input id="site-cta-text" type="text" value="${escapeHtml(settings.heroCtaText || '')}" placeholder="প্রবন্ধ পড়ুন" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          </div>
+          <div>
+            <label for="site-cta-href" class="block text-xs font-medium mb-1">বাটনের লিংক</label>
+            <input id="site-cta-href" type="text" value="${escapeHtml(getHeroCtaHref())}" placeholder="/archives" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-mono" />
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">হেডার মেনু</h2>
+            <p class="text-xs text-[var(--text-muted)]">ওপরের নেভিগেশন ও মোবাইল মেনু — দুটোই এখান থেকেই তৈরি হয়।</p>
+          </div>
+          <button type="button" id="site-nav-add" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">
+            ${icons.plus('w-3.5 h-3.5')}<span>লিংক যোগ করুন</span>
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-4 mb-4">
+          <label class="inline-flex items-center gap-2 text-sm">
+            <input id="site-world-menu" type="checkbox" ${isWorldMenuVisible() ? 'checked' : ''} class="h-4 w-4" />
+            <span>বিশ্ব ও দেশ ড্রপডাউন</span>
+          </label>
+          <label class="inline-flex items-center gap-2 text-sm">
+            <input id="site-pillars-menu" type="checkbox" ${isPillarsMenuVisible() ? 'checked' : ''} class="h-4 w-4" />
+            <span>স্তম্ভসমূহ ড্রপডাউন</span>
+          </label>
+        </div>
+        <div id="site-nav-rows" class="space-y-2">${renderLinkRows(siteNavDraft, 'nav')}</div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">ফুটার</h2>
+            <p class="text-xs text-[var(--text-muted)]">তথ্য লিংক ও কপিরাইট লাইন।</p>
+          </div>
+          <button type="button" id="site-footer-add" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">
+            ${icons.plus('w-3.5 h-3.5')}<span>লিংক যোগ করুন</span>
+          </button>
+        </div>
+        <div id="site-footer-rows" class="space-y-2 mb-4">${renderLinkRows(siteFooterDraft, 'footer')}</div>
+        <div>
+          <label for="site-copyright" class="block text-xs font-medium mb-1">কপিরাইট লাইন</label>
+          <input id="site-copyright" type="text" value="${escapeHtml(copyright)}" placeholder="© {year} {site} — সর্বস্বত্ব সংরক্ষিত।" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          <p class="mt-1.5 text-[11px] text-[var(--text-muted)]"><code>{year}</code> ও <code>{site}</code> নিজে থেকেই বসে যাবে।</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-semibold hover:opacity-90 cursor-pointer">
+          ${icons.check('w-4 h-4')}<span>সংরক্ষণ করুন</span>
+        </button>
+        <button type="button" id="site-reset" class="px-4 py-2.5 rounded-lg border border-[var(--border-strong)] text-sm hover:bg-[var(--bg-surface)] cursor-pointer">ডিফল্ট ফিরিয়ে আনুন</button>
+      </div>
+    </form>`;
+}
+
 function renderSettingsTab(): string {
   const { settings } = getDb();
   const accents: { id: AccentPreset; label: string; swatch: string }[] = [
@@ -2185,6 +2317,107 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       deleteMessage(btn.dataset.msgDel || '');
       await finishRemoteSave('বার্তা মুছে ফেলা হয়েছে।', rerender);
     });
+  });
+
+  // Site chrome: header menu, footer links, announcement and hero CTA
+  const navRows = document.getElementById('site-nav-rows');
+  const footerRows = document.getElementById('site-footer-rows');
+
+  const readRows = (container: HTMLElement | null, kind: 'nav' | 'footer'): NavLink[] => {
+    if (!container) return [];
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-link-row]')).map((row) => {
+      const label = row.querySelector<HTMLInputElement>('[data-field="label"]')?.value.trim() || '';
+      const href = row.querySelector<HTMLInputElement>('[data-field="href"]')?.value.trim() || '';
+      const hideOnTablet = kind === 'nav' && Boolean(row.querySelector<HTMLInputElement>('[data-field="hideOnTablet"]')?.checked);
+      return { label, href, hideOnTablet };
+    });
+  };
+
+  const syncDrafts = () => {
+    if (siteNavDraft) siteNavDraft = readRows(navRows, 'nav');
+    if (siteFooterDraft) siteFooterDraft = readRows(footerRows, 'footer');
+  };
+
+  const paintRows = (kind: 'nav' | 'footer') => {
+    if (kind === 'nav' && navRows && siteNavDraft) navRows.innerHTML = renderLinkRows(siteNavDraft, 'nav');
+    if (kind === 'footer' && footerRows && siteFooterDraft) footerRows.innerHTML = renderLinkRows(siteFooterDraft, 'footer');
+  };
+
+  document.getElementById('site-nav-add')?.addEventListener('click', () => {
+    syncDrafts();
+    siteNavDraft = [...(siteNavDraft || []), { label: '', href: '/' }];
+    paintRows('nav');
+    navRows?.querySelector<HTMLInputElement>('[data-link-row]:last-child [data-field="label"]')?.focus();
+  });
+
+  document.getElementById('site-footer-add')?.addEventListener('click', () => {
+    syncDrafts();
+    siteFooterDraft = [...(siteFooterDraft || []), { label: '', href: '/' }];
+    paintRows('footer');
+    footerRows?.querySelector<HTMLInputElement>('[data-link-row]:last-child [data-field="label"]')?.focus();
+  });
+
+  const onRowAction = (kind: 'nav' | 'footer') => (event: Event) => {
+    const target = event.target as HTMLElement;
+    const moveBtn = target.closest<HTMLButtonElement>('[data-link-move]');
+    const removeBtn = target.closest<HTMLButtonElement>('[data-link-remove]');
+    if (!moveBtn && !removeBtn) return;
+    syncDrafts();
+    const draft = kind === 'nav' ? siteNavDraft : siteFooterDraft;
+    if (!draft) return;
+    const index = Number((moveBtn || removeBtn)!.dataset.index);
+    if (Number.isNaN(index)) return;
+    if (removeBtn) draft.splice(index, 1);
+    else {
+      const next = index + Number(moveBtn!.dataset.linkMove);
+      if (next < 0 || next >= draft.length) return;
+      const [moved] = draft.splice(index, 1);
+      draft.splice(next, 0, moved);
+    }
+    paintRows(kind);
+  };
+
+  navRows?.addEventListener('click', onRowAction('nav'));
+  footerRows?.addEventListener('click', onRowAction('footer'));
+
+  document.getElementById('site-reset')?.addEventListener('click', () => {
+    siteNavDraft = null;
+    siteFooterDraft = null;
+    updateSettings({
+      navLinks: undefined,
+      footerLinks: undefined,
+      footerCopyright: undefined,
+      heroCtaText: 'প্রবন্ধ পড়ুন',
+      heroCtaHref: undefined,
+      showWorldMenu: undefined,
+      showPillarsMenu: undefined,
+      announcement: undefined,
+    });
+    showToast('হেডার, ফুটার ও ঘোষণা ডিফল্টে ফেরানো হয়েছে।', 'info');
+    rerender();
+  });
+
+  document.getElementById('site-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cleanNav = readRows(navRows, 'nav').filter((link) => link.label && link.href);
+    const cleanFooter = readRows(footerRows, 'footer').filter((link) => link.label && link.href);
+    updateSettings({
+      navLinks: cleanNav,
+      footerLinks: cleanFooter,
+      footerCopyright: (document.getElementById('site-copyright') as HTMLInputElement).value.trim() || undefined,
+      heroCtaText: (document.getElementById('site-cta-text') as HTMLInputElement).value.trim(),
+      heroCtaHref: (document.getElementById('site-cta-href') as HTMLInputElement).value.trim() || undefined,
+      showWorldMenu: (document.getElementById('site-world-menu') as HTMLInputElement).checked,
+      showPillarsMenu: (document.getElementById('site-pillars-menu') as HTMLInputElement).checked,
+      announcement: {
+        enabled: (document.getElementById('site-ann-enabled') as HTMLInputElement).checked,
+        text: (document.getElementById('site-ann-text') as HTMLInputElement).value.trim(),
+        href: (document.getElementById('site-ann-href') as HTMLInputElement).value.trim(),
+      },
+    });
+    siteNavDraft = cleanNav;
+    siteFooterDraft = cleanFooter;
+    await finishRemoteSave('সাইটের হেডার, ফুটার ও ঘোষণা সংরক্ষিত হয়েছে।', rerender);
   });
 
   // Settings events

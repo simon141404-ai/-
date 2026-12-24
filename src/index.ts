@@ -1,7 +1,7 @@
 import { applyAccent, getDb, initializeRemoteData, toggleBookmark } from './services/dataStore';
 import { applyReaderPrefs, syncThemeToggleToReaderPrefs } from './services/readerPrefs';
 import { isAdminAuthenticated, restoreAdminSession } from './services/authService';
-import { bindShellEvents, renderFooter, renderHeader } from './components/shell';
+import { bindAnnouncementBar, bindShellEvents, renderAnnouncementBar, renderFooter, renderHeader } from './components/shell';
 import { showToast } from './components/ui';
 import { renderListenPage, bindListenPageEvents } from './pages/listen';
 import { bindHomePageEvents, renderHomePage } from './pages/home';
@@ -261,6 +261,7 @@ function renderRoute(): void {
     <div class="min-h-screen flex flex-col pt-16">
       ${renderHeader(pathname)}
       <main id="main-content" class="flex-1">
+        ${renderAnnouncementBar()}
         ${contentHtml}
       </main>
       ${renderFooter()}
@@ -269,6 +270,7 @@ function renderRoute(): void {
 
   progressDone();
   updateReadingProgress();
+  bindAnnouncementBar();
 
   bindShellEvents(() => {
     const next = syncThemeToggleToReaderPrefs();

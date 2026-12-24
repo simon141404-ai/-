@@ -12,6 +12,16 @@ import { attachOwnerAdminProfile } from '../services/authService';
 import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTypes';
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
+import {
+  dismissAnnouncement,
+  getAnnouncement,
+  getFooterCopyright,
+  getFooterLinks,
+  getNavLinks,
+  isAnnouncementDismissed,
+  isPillarsMenuVisible,
+  isWorldMenuVisible,
+} from '../services/siteChrome';
 import { getPillarIcon, icons } from './icons';
 import { renderBrandMark } from './logo';
 import {
@@ -120,6 +130,7 @@ export function renderHeader(currentPath: string): string {
           <nav id="nav-center-links" aria-label="প্রধান নেভিগেশন" class="flex items-center gap-5 lg:gap-6 h-full">
             <a href="/" data-link data-nav-item data-route-active="${isActive('/') ? 'true' : 'false'}" class="${linkCls(isActive('/'))}">মূলপাতা</a>
 
+            ${isWorldMenuVisible() ? `
             <button
               type="button"
               id="nav-world-btn"
@@ -133,7 +144,9 @@ export function renderHeader(currentPath: string): string {
               <span>বিশ্ব ও দেশ</span>
               <span id="nav-world-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
             </button>
+            ` : ''}
 
+            ${isPillarsMenuVisible() ? `
             <button
               type="button"
               id="nav-pillars-btn"
@@ -147,13 +160,19 @@ export function renderHeader(currentPath: string): string {
               <span>স্তম্ভসমূহ</span>
               <span id="nav-pillars-chevron" class="inline-flex items-center justify-center shrink-0 transition-transform duration-200">${icons.chevronDown('w-3.5 h-3.5')}</span>
             </button>
+            ` : ''}
 
-            <a href="/listen" data-link data-nav-item data-route-active="${isActive('/listen') ? 'true' : 'false'}" class="${linkCls(isActive('/listen'))}">শুনুন</a>
-            <a href="/archives" data-link data-nav-item data-route-active="${isActive('/archives') ? 'true' : 'false'}" class="${linkCls(isActive('/archives'))} max-lg:hidden">আর্কাইভ</a>
-            <a href="/writers" data-link data-nav-item data-route-active="${isActive('/writers') || isActive('/writer') ? 'true' : 'false'}" class="${linkCls(isActive('/writers') || isActive('/writer'))} max-lg:hidden">লেখক</a>
-            <a href="/collections" data-link data-nav-item data-route-active="${isActive('/collections') || isActive('/lists') ? 'true' : 'false'}" class="${linkCls(isActive('/collections') || isActive('/lists'))} max-lg:hidden">পাঠ-তালিকা</a>
-            <a href="/saved" data-link data-nav-item data-route-active="${isActive('/saved') ? 'true' : 'false'}" class="${linkCls(isActive('/saved'))}">সংরক্ষিত${bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : ''}</a>
-            <a href="/contact" data-link data-nav-item data-route-active="${isActive('/contact') ? 'true' : 'false'}" class="${linkCls(isActive('/contact'))}">যোগাযোগ</a>
+            ${getNavLinks()
+              .map((link) => {
+                const active =
+                  isActive(link.href) ||
+                  (link.href === '/writers' && isActive('/writer')) ||
+                  (link.href === '/collections' && isActive('/lists'));
+                const suffix =
+                  link.href === '/saved' && bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : '';
+                return `<a href="${escapeHtml(link.href)}" data-link data-nav-item data-route-active="${active ? 'true' : 'false'}" class="${linkCls(active)}${link.hideOnTablet ? ' max-lg:hidden' : ''}">${escapeHtml(link.label)}${suffix}</a>`;
+              })
+              .join('\n            ')}
           </nav>
                   <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 min-w-0 max-w-2xl nav-search-pill-enter">
                     <div class="nav-search-pill h-10 rounded-full flex items-center gap-2 pl-4 pr-1.5">
@@ -449,6 +468,7 @@ export function renderHeader(currentPath: string): string {
             <a href="/" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.home('w-4 h-4 text-[var(--text-muted)]')}<span>মূলপাতা</span></a>
 
             <!-- Mobile 1: বিশ্ব ও দেশ Dropdown -->
+            ${isWorldMenuVisible() ? `
             <div class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/40 my-1">
               <button
                 type="button"
@@ -512,8 +532,10 @@ export function renderHeader(currentPath: string): string {
                 }).join('')}
               </div>
             </div>
+            ` : ''}
 
             <!-- Mobile 2: স্তম্ভসমূহ Dropdown (AFTER বিশ্ব ও দেশ) -->
+            ${isPillarsMenuVisible() ? `
             <div class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/40 my-1">
               <button
                 type="button"
@@ -556,15 +578,36 @@ export function renderHeader(currentPath: string): string {
               </div>
             </div>
 
-            <a href="/listen" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.headphones('w-4 h-4 text-[var(--text-muted)]')}<span>অডিও পাঠাগার</span></a>
-            <a href="/archives" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.archive('w-4 h-4 text-[var(--text-muted)]')}<span>প্রবন্ধ আর্কাইভ</span></a>
-            <a href="/pillars" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.bookOpen('w-4 h-4 text-[var(--text-muted)]')}<span>সব জ্ঞানস্তম্ভ</span></a>
+            ` : ''}
+
+            ${getNavLinks()
+              .map((link) => {
+                const icon =
+                  link.href === '/'
+                    ? icons.home
+                    : link.href === '/listen'
+                      ? icons.headphones
+                      : link.href === '/archives'
+                        ? icons.archive
+                        : link.href === '/search'
+                          ? icons.search
+                          : link.href === '/writers'
+                            ? icons.users
+                            : link.href === '/collections'
+                              ? icons.layers
+                              : link.href === '/saved'
+                                ? icons.bookmark
+                                : link.href === '/about'
+                                  ? icons.info
+                                  : link.href === '/contact'
+                                    ? icons.mail
+                                    : icons.link;
+                const suffix =
+                  link.href === '/saved' && bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : '';
+                return `<a href="${escapeHtml(link.href)}" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icon('w-4 h-4 text-[var(--text-muted)]')}<span>${escapeHtml(link.label)}${suffix}</span></a>`;
+              })
+              .join('\n            ')}
             <a href="/search" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.search('w-4 h-4 text-[var(--text-muted)]')}<span>অনুসন্ধান</span></a>
-            <a href="/writers" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.users('w-4 h-4 text-[var(--text-muted)]')}<span>লেখক ও অবদানকারী</span></a>
-            <a href="/collections" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.layers('w-4 h-4 text-[var(--text-muted)]')}<span>পাঠ-তালিকা ও সিরিজ</span></a>
-            <a href="/saved" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.bookmark('w-4 h-4 text-[var(--text-muted)]')}<span>সংরক্ষিত প্রবন্ধ (${toBnDigits(bookmarkCount)})</span></a>
-            <a href="/about" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.info('w-4 h-4 text-[var(--text-muted)]')}<span>আমাদের সম্পর্কে</span></a>
-            <a href="/contact" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.mail('w-4 h-4 text-[var(--text-muted)]')}<span>যোগাযোগ ও মতামত</span></a>
           </nav>
         </div>
         <div class="pt-5 mt-5 border-t border-[var(--border-hairline)] flex flex-col gap-3">
@@ -1048,9 +1091,9 @@ export function renderFooter(): string {
 
           <div class="flex flex-col gap-3 text-sm text-[var(--text-secondary)] sm:items-end">
             <nav aria-label="সাইট তথ্য" class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:justify-end">
-              <a href="/contact" data-link class="hover:text-[var(--accent-text)]">যোগাযোগ</a>
-              <a href="/terms" data-link class="hover:text-[var(--accent-text)]">শর্তাবলি</a>
-              <a href="/privacy" data-link class="hover:text-[var(--accent-text)]">গোপনীয়তা নীতি</a>
+              ${getFooterLinks()
+                .map((link) => `<a href="${escapeHtml(link.href)}" data-link class="hover:text-[var(--accent-text)]">${escapeHtml(link.label)}</a>`)
+                .join('\n              ')}
             </nav>
 
             <div class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:justify-end">
@@ -1087,7 +1130,7 @@ export function renderFooter(): string {
 
         <!-- Copyright bar -->
         <div class="mt-8 border-t border-gray-200 pt-5 dark:border-[var(--border-hairline)]">
-          <p class="text-xs text-[var(--text-muted)]">© ${year} ${escapeHtml(settings.siteName || 'পরিসর')}</p>
+          <p class="text-xs text-[var(--text-muted)]">${escapeHtml(getFooterCopyright())}</p>
         </div>
       </div>
     </footer>
@@ -1096,6 +1139,31 @@ export function renderFooter(): string {
       <img class="lightbox-image" src="" alt="" referrerpolicy="no-referrer" />
       <p class="lightbox-caption"></p>
     </div>`;
+}
+
+/** Dismissible strip under the header; copy comes from the admin dashboard. */
+export function renderAnnouncementBar(): string {
+  const announcement = getAnnouncement();
+  if (!announcement.enabled || !announcement.text.trim() || isAnnouncementDismissed()) return '';
+  const body = announcement.href.trim()
+    ? `<a href="${escapeHtml(announcement.href)}" data-link class="font-medium underline underline-offset-2">${escapeHtml(announcement.text)}</a>`
+    : `<span class="font-medium">${escapeHtml(announcement.text)}</span>`;
+  return `
+    <div id="site-announcement" role="status" class="no-print border-b border-[var(--border-hairline)] bg-[var(--accent-soft)]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-3 text-[12.5px] text-[var(--accent-text)]">
+        <span class="min-w-0 flex-1 truncate">${body}</span>
+        <button type="button" id="site-announcement-close" aria-label="ঘোষণা বন্ধ করুন" class="shrink-0 p-1 rounded-md hover:bg-[var(--bg-surface)] cursor-pointer">
+          ${icons.x('w-3.5 h-3.5')}
+        </button>
+      </div>
+    </div>`;
+}
+
+export function bindAnnouncementBar(): void {
+  document.getElementById('site-announcement-close')?.addEventListener('click', () => {
+    dismissAnnouncement();
+    document.getElementById('site-announcement')?.remove();
+  });
 }
 
 let lightboxBound = false;

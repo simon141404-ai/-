@@ -79,3 +79,10 @@
 - `attachOwnerAdminProfile(session)` adds the admin badge when the owner signs in from the reader popover, so `completeReaderSignIn()` reloads the CMS data and navigates to `/admin` without a second login.
 - The database already gates every CMS write through `private.is_admin()`; `20261227090000_owner_only_cms.sql` narrows that function to the owner email and deactivates any other admin row (run it in the SQL Editor).
 - Only one `admin_users` row exists in the live project, so a reader account can sign in but never sees CMS data or the dashboard.
+
+## Editable site chrome (as of #62)
+
+- `src/services/siteChrome.ts` resolves header nav, footer links, copyright, hero CTA and the announcement bar from `site_settings.general` (the whole settings object is one `jsonb` value, so new keys need no migration). Missing keys fall back to the built-in defaults.
+- Admin tab `সাইট ও নেভিগেশন` (`renderSiteTab`) edits all of it: add/remove/reorder nav links (label, href, "hide on tablet"), toggle the world/pillars dropdowns, footer links, `{year}`/`{site}` copyright template, hero CTA text+href, and a dismissible announcement bar. `site-reset` clears the keys back to defaults.
+- The desktop nav, the mobile drawer and the footer all render from the same lists, so one save updates every page. This is a SPA reading Supabase directly — no rebuild, no revalidation, no redeploy.
+- The site is Vite + TypeScript + Supabase, not Next.js: Payload/Sanity/Strapi and `revalidateTag` advice does not apply here.

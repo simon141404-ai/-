@@ -12,6 +12,7 @@ import {
   isBookmarked,
   searchPublishedPosts,
 } from '../services/dataStore';
+import { getHeroCtaHref } from '../services/siteChrome';
 import {
   renderArticleCard,
   renderAuthorBlock,
@@ -100,6 +101,11 @@ export function renderHomePage(): string {
             <p class="text-base text-[var(--text-secondary)] leading-relaxed max-w-prose">
               ${escapeHtml(heroSubtitle)}
             </p>
+            ${
+              settings.heroCtaText
+                ? `<a href="${escapeHtml(getHeroCtaHref())}" data-link class="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-[13px] font-semibold text-[var(--bg-canvas)] transition-opacity hover:opacity-90">${escapeHtml(settings.heroCtaText)}</a>`
+                : ''
+            }
           </div>
 
           ${
