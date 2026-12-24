@@ -6,8 +6,8 @@
  * probe links with a POST (some corporate mail scanners do).
  */
 
-import { decodeEmail, siteOrigin, unsubscribePage, verifyUnsubscribeToken } from '../_lib/newsletter';
-import { deactivateSubscriber, serviceConfig } from '../_lib/supabaseAdmin';
+import { decodeEmail, siteOrigin, unsubscribePage, verifyUnsubscribeToken } from '../../server/newsletter';
+import { deactivateSubscriber, serviceConfig } from '../../server/supabaseAdmin';
 
 function html(body: string, status = 200): Response {
   return new Response(body, {
@@ -17,14 +17,15 @@ function html(body: string, status = 200): Response {
 }
 
 async function handle(req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const origin = siteOrigin(url.origin);
+
   const config = serviceConfig();
   if (!config) {
     console.error('[newsletter] unsubscribe hit without SUPABASE_SERVICE_ROLE_KEY / SUPABASE_URL');
     return html(unsubscribePage('invalid', '', origin), 503);
   }
 
-  const url = new URL(req.url);
-  const origin = siteOrigin(url.origin);
   const encoded = url.searchParams.get('e') || '';
   const token = url.searchParams.get('t') || '';
   const email = decodeEmail(encoded);

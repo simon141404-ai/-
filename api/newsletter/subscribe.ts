@@ -8,15 +8,15 @@
  * the card can say "already subscribed" without looking like an error.
  */
 
-import { sendEmail } from '../_lib/email';
-import { unsubscribeUrl, welcomeEmail } from '../_lib/newsletter';
+import { sendEmail } from '../../server/email';
+import { unsubscribeUrl, welcomeEmail } from '../../server/newsletter';
 import {
   findSubscriber,
   insertSubscriber,
   reactivateSubscriber,
   serviceConfig,
   type SubscriberRow,
-} from '../_lib/supabaseAdmin';
+} from '../../server/supabaseAdmin';
 
 const EMAIL_RE = /^[^\s@,;:<>()[\]\\]+@[^\s@,;:<>()[\]\\]+\.[a-z]{2,}$/i;
 
