@@ -96,29 +96,47 @@
         height: 96px;
         color: inherit;
         overflow: visible;
-        transform-origin: center;
-        animation: p-emblem-in 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
       }
 
-      /* Arcs draw after the tile lands, then the book pages settle. */
       .p-arc {
-        stroke-dasharray: 42;
-        stroke-dashoffset: 42;
-        animation: p-draw 620ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+        stroke-dasharray: 102;
+        stroke-dashoffset: 102;
+        animation: p-draw 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
       }
       .p-arc--inner {
-        stroke-dasharray: 24;
-        stroke-dashoffset: 24;
-        animation-delay: 400ms;
+        stroke-dasharray: 70;
+        stroke-dashoffset: 70;
+        animation-delay: 160ms;
       }
 
       .p-page {
         opacity: 0;
-        transform: translateY(5px);
+        transform: translateY(4px) scale(0.97);
         transform-box: fill-box;
         transform-origin: center;
-        animation: p-page-settle 600ms cubic-bezier(0.22, 1, 0.36, 1) 520ms both;
+        animation: p-page-settle 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
       }
+
+      .p-line {
+        stroke-dasharray: 26;
+        stroke-dashoffset: 26;
+        animation: p-draw 420ms ease-out both;
+      }
+      .p-line--accent { animation-delay: 260ms; }
+      .p-line--ink { animation-delay: 360ms; }
+
+      .p-bar {
+        transform-box: fill-box;
+        transform-origin: center;
+        transform: scaleY(0.12);
+        animation:
+          p-bar-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both,
+          p-bar-breathe 2600ms ease-in-out 900ms infinite;
+      }
+      .p-bar:nth-child(1) { animation-delay: 200ms, 900ms; }
+      .p-bar:nth-child(2) { animation-delay: 300ms, 1000ms; }
+      .p-bar:nth-child(3) { animation-delay: 400ms, 1100ms; }
+      .p-bar:nth-child(4) { animation-delay: 500ms, 1200ms; }
 
       .porishor-splash-name {
         font-family: 'Noto Serif Bengali', 'Hind Siliguri', serif;
@@ -126,7 +144,7 @@
         font-weight: 700;
         line-height: 1.2;
         opacity: 0;
-        animation: p-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 760ms both;
+        animation: p-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 470ms both;
       }
 
       .porishor-splash-tagline {
@@ -140,16 +158,16 @@
         opacity: 0;
         animation: p-rise 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
       }
-      .porishor-splash-tagline span:nth-child(1) { animation-delay: 1120ms; }
-      .porishor-splash-tagline span:nth-child(2) { animation-delay: 1260ms; }
-      .porishor-splash-tagline span:nth-child(3) { animation-delay: 1400ms; }
+      .porishor-splash-tagline span:nth-child(1) { animation-delay: 900ms; }
+      .porishor-splash-tagline span:nth-child(2) { animation-delay: 1050ms; }
+      .porishor-splash-tagline span:nth-child(3) { animation-delay: 1200ms; }
 
       @keyframes p-draw { to { stroke-dashoffset: 0; } }
       @keyframes p-page-settle { to { opacity: 1; transform: none; } }
-      @keyframes p-emblem-in {
-        from { opacity: 0; transform: scale(0.78); }
-        60% { opacity: 1; }
-        to { opacity: 1; transform: scale(1); }
+      @keyframes p-bar-in { to { transform: scaleY(1); } }
+      @keyframes p-bar-breathe {
+        0%, 100% { transform: scaleY(1); }
+        50% { transform: scaleY(0.78); }
       }
       @keyframes p-ring {
         0% { opacity: 0.34; transform: scale(0.72); }
@@ -193,7 +211,9 @@
         .porishor-splash-name,
         .porishor-splash-tagline span,
         .p-arc,
-        .p-page {
+        .p-page,
+        .p-line,
+        .p-bar {
           animation: none !important;
           transition-duration: 150ms !important;
         }
@@ -204,7 +224,9 @@
           opacity: 1;
           transform: none;
         }
-        .p-arc { stroke-dashoffset: 0; }
+        .p-arc,
+        .p-line { stroke-dashoffset: 0; }
+        .p-bar { transform: scaleY(1); }
         .porishor-splash-ring { display: none; }
       }
     </style>
@@ -277,13 +299,19 @@
         <span class="porishor-splash-markwrap">
           <span class="porishor-splash-ring" aria-hidden="true"></span>
           <span class="porishor-splash-ring porishor-splash-ring--late" aria-hidden="true"></span>
-          <svg class="porishor-splash-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
-            <rect width="48" height="48" rx="12" fill="#065f46" />
-            <path class="p-arc" d="M11.5 22.5a12.5 12.5 0 0 1 25 0" stroke="#ffffff" stroke-width="2.9" stroke-linecap="round" />
-            <path class="p-arc p-arc--inner" d="M17.5 22.5a6.5 6.5 0 0 1 13 0" stroke="#d9f0e4" stroke-width="2.2" stroke-linecap="round" />
+          <svg class="porishor-splash-mark" viewBox="0 0 120 120" fill="none" aria-hidden="true" focusable="false">
+            <path class="p-arc p-arc--outer" d="M28 52C28 34.3269 42.3269 20 60 20C77.6731 20 92 34.3269 92 52" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
+            <path class="p-arc p-arc--inner" d="M38 52C38 39.8497 47.8497 30 60 30C72.1503 30 82 39.8497 82 52" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" />
             <g class="p-page">
-              <path d="M9.6 28.8c4.7-1.7 9.7-.4 14.4 2.5v9.5c-4.7-2.9-9.7-4.2-14.4-2.5z" fill="#ffffff" />
-              <path d="M38.4 28.8c-4.7-1.7-9.7-.4-14.4 2.5v9.5c4.7-2.9 9.7-4.2 14.4-2.5z" fill="#ffffff" />
+              <path d="M24 54C35 50 48 53 60 61V94C48 86 35 83 24 87V54Z" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" />
+              <path class="p-line p-line--accent" d="M32 66C39 64 46 66 53 70" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" />
+              <path class="p-line p-line--ink" d="M32 76C39 74 46 76 53 80" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+            </g>
+            <g class="p-bars">
+              <path class="p-bar" d="M70 62V86" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
+              <path class="p-bar" d="M80 54V94" stroke="var(--accent)" stroke-width="4.5" stroke-linecap="round" />
+              <path class="p-bar" d="M90 60V88" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
+              <path class="p-bar" d="M99 68V80" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
             </g>
           </svg>
         </span>
