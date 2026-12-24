@@ -36,9 +36,11 @@ import { uploadPodcastAudio } from '../services/remoteStore';
 import { icons } from '../components/icons';
 import { showToast } from '../components/ui';
 import {
+  calculateReadingStats,
   cleanPastedHtml,
   escapeHtml,
   formatDhakaDate,
+  formatViewCount,
   normalizeBn,
   processImageUpload,
   sanitizeArticleHtml,
@@ -55,6 +57,7 @@ let articleSearch = '';
 let taxonomyPillarFilter = '';
 let taxonomySearch = '';
 let pendingDeletePostId: string | null = null;
+let overviewTrendDays: 7 | 30 = 7;
 
 export function setAdminTab(tab: AdminTab, postId: string | null = null): void {
   activeTab = tab;
@@ -227,73 +230,303 @@ export function renderAdminDashboard(): string {
   `;
 }
 
+const QUICK_IDEAS_KEY = 'porishor_quick_ideas_v1';
+
+interface QuickIdea {
+  id: string;
+  title: string;
+  note: string;
+  createdAt: string;
+}
+
+function readQuickIdeas(): QuickIdea[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(QUICK_IDEAS_KEY) || '[]');
+    return Array.isArray(parsed) ? (parsed as QuickIdea[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeQuickIdeas(ideas: QuickIdea[]): void {
+  try {
+    localStorage.setItem(QUICK_IDEAS_KEY, JSON.stringify(ideas.slice(0, 20)));
+  } catch {}
+}
+
+/** Sums the stored per-day view records into a dense series ending today. */
+function buildViewSeries(days: number): { day: string; count: number }[] {
+  const db = getDb();
+  const totals = new Map<string, number>();
+  for (const record of db.dailyViews) {
+    totals.set(record.day, (totals.get(record.day) || 0) + record.count);
+  }
+  const series: { day: string; count: number }[] = [];
+  const now = new Date();
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const date = new Date(now.getTime() - offset * 86400000);
+    const key = date.toISOString().slice(0, 10);
+    series.push({ day: key, count: totals.get(key) || 0 });
+  }
+  return series;
+}
+
+function renderTrendChart(days: number): string {
+  const series = buildViewSeries(days);
+  const peak = Math.max(1, ...series.map((point) => point.count));
+  const width = 640;
+  const height = 160;
+  const step = series.length > 1 ? width / (series.length - 1) : width;
+  const points = series.map((point, index) => {
+    const x = Math.round(index * step);
+    const y = Math.round(height - (point.count / peak) * (height - 16) - 8);
+    return `${x},${y}`;
+  });
+  const total = series.reduce((acc, point) => acc + point.count, 0);
+
+  return `
+    <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-editorial text-lg font-semibold">পাঠকপ্রবাহ</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-0.5">শেষ ${toBnDigits(days)} দিনে মোট ${formatViewCount(total)}</p>
+        </div>
+        <div class="flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] p-0.5">
+          ${[7, 30]
+            .map(
+              (span) => `
+            <button type="button" data-trend-days="${span}" class="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
+              span === days ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+            }">${toBnDigits(span)} দিন</button>`,
+            )
+            .join('')}
+        </div>
+      </div>
+      ${
+        total === 0
+          ? `<p class="py-10 text-center text-xs text-[var(--text-muted)]">এই সময়ে কোনো পাঠ রেকর্ড হয়নি। প্রথম পাঠের পর গ্রাফটি তৈরি হবে।</p>`
+          : `<svg viewBox="0 0 ${width} ${height}" class="w-full h-40" role="img" aria-label="দৈনিক পাঠসংখ্যার রেখাচিত্র">
+              <polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${points.join(' ')}" />
+              ${series
+                .map((point, index) => {
+                  const [x, y] = points[index].split(',');
+                  return `<circle cx="${x}" cy="${y}" r="2.5" fill="var(--accent)"><title>${escapeHtml(point.day)}: ${toBnDigits(point.count)}</title></circle>`;
+                })
+                .join('')}
+            </svg>
+            <div class="mt-2 flex justify-between text-[10px] text-[var(--text-muted)] tabular-nums">
+              <span>${escapeHtml(series[0]?.day.slice(5) || '')}</span>
+              <span>সর্বোচ্চ ${toBnDigits(peak)} / দিন</span>
+              <span>${escapeHtml(series[series.length - 1]?.day.slice(5) || '')}</span>
+            </div>`
+      }
+    </div>`;
+}
+
 function renderOverviewTab(): string {
   const db = getDb();
   const published = db.posts.filter((p) => p.status === 'published');
   const drafts = db.posts.filter((p) => p.status === 'draft');
   const totalViews = db.posts.reduce((acc, p) => acc + p.totalViews, 0);
+  const withAudio = published.filter((p) => Boolean(p.audioUrl));
+  const authors = new Set(db.posts.map((p) => p.authorName).filter(Boolean));
+  const ideas = readQuickIdeas();
+  const trend = buildViewSeries(overviewTrendDays);
   const unreadMessages = db.messages.filter((m) => !m.isRead).length;
-  const activeTopicsWithPosts = db.topics.filter((t) => getPostCountByTopic(t.id) > 0).length;
-  const topPosts = [...published].sort((a, b) => b.totalViews - a.totalViews).slice(0, 6);
+
+  const kpis = [
+    { label: 'প্রকাশিত লেখা', value: published.length, note: 'সাইটে দৃশ্যমান' },
+    { label: 'খসড়া', value: drafts.length, note: 'প্রকাশের অপেক্ষায়' },
+    { label: 'শিডিউলড পোস্ট', value: 0, note: 'সময়সূচি ফিচার এখনো নেই' },
+    { label: 'পর্যালোচনা', value: 0, note: 'পর্যালোচনা অবস্থা এখনো নেই' },
+    { label: 'মোট কবিতা', value: 0, note: 'কবিতা টাইপ এখনো নেই' },
+    { label: 'অডিও সিরিজ', value: withAudio.length, note: 'অডিওসহ প্রকাশিত' },
+    { label: 'মিডিয়া ফাইল', value: db.media.length, note: 'লাইব্রেরিতে' },
+    { label: 'মোট লেখক', value: authors.size, note: 'লেখকের নাম অনুযায়ী' },
+  ];
+
+  const recentlyTouched = [...db.posts]
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+    .slice(0, 6);
+  const topPosts = [...published].sort((a, b) => b.totalViews - a.totalViews).slice(0, 5);
+  const recentMessages = [...db.messages].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
+  const missingCover = drafts.filter((p) => !p.coverImageUrl).length;
+  const missingSummary = db.posts.filter((p) => !p.summary.trim()).length;
 
   return `
     <div class="space-y-8">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div class="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)]">
-          <div class="text-xs text-[var(--text-muted)]">প্রকাশিত প্রবন্ধ</div>
-          <div class="font-editorial text-3xl font-bold tabular-nums mt-1">${toBnDigits(published.length)}</div>
-          <div class="text-xs text-[var(--text-muted)] mt-1">খসড়া: ${toBnDigits(drafts.length)}</div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        ${kpis
+          .map(
+            (kpi) => `
+          <div class="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)]">
+            <div class="text-xs text-[var(--text-muted)]">${escapeHtml(kpi.label)}</div>
+            <div class="font-editorial text-2xl font-bold tabular-nums mt-1">${toBnDigits(kpi.value)}</div>
+            <div class="text-[11px] text-[var(--text-muted)] mt-1">${escapeHtml(kpi.note)}</div>
+          </div>`,
+          )
+          .join('')}
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2">${renderTrendChart(overviewTrendDays)}</div>
+        <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+          <h2 class="font-editorial text-lg font-semibold">ট্রাফিক সোর্স</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-0.5">রেফারার অনুযায়ী ভিজিটের ভাগ</p>
+          <div class="mt-4 rounded-lg border border-dashed border-[var(--border-strong)] p-4 text-xs leading-relaxed text-[var(--text-muted)]">
+            এখনো কোনো সোর্স ডেটা নেই। ভিজিটের রেফারার সংরক্ষণ শুরু হলে এখানে Facebook, Google ও সরাসরি ভিজিটের অনুপাত দেখা যাবে।
+          </div>
+          <div class="mt-4 space-y-2 text-xs">
+            <div class="flex items-center justify-between"><span class="text-[var(--text-muted)]">মোট পাঠ (সর্বকালীন)</span><span class="tabular-nums font-medium">${formatViewCount(totalViews)}</span></div>
+            <div class="flex items-center justify-between"><span class="text-[var(--text-muted)]">গতকাল</span><span class="tabular-nums font-medium">${toBnDigits(trend[trend.length - 2]?.count || 0)}</span></div>
+            <div class="flex items-center justify-between"><span class="text-[var(--text-muted)]">আজ</span><span class="tabular-nums font-medium">${toBnDigits(trend[trend.length - 1]?.count || 0)}</span></div>
+            <div class="flex items-center justify-between"><span class="text-[var(--text-muted)]">অপঠিত বার্তা</span><span class="tabular-nums font-medium">${toBnDigits(unreadMessages)}</span></div>
+          </div>
         </div>
-        <div class="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)]">
-          <div class="text-xs text-[var(--text-muted)]">মোট পাঠসংখ্যা</div>
-          <div class="font-editorial text-3xl font-bold tabular-nums mt-1">${toBnDigits(totalViews)}</div>
-          <div class="text-xs text-[var(--text-muted)] mt-1">দৈনিক সমষ্টিগত</div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+          <h2 class="font-editorial text-lg font-semibold">দ্রুত আইডিয়া</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-0.5">লেখার ধারণা সঙ্গে সঙ্গে লিখে রাখুন — এই ব্রাউজারে সংরক্ষিত থাকে।</p>
+          <form id="quick-idea-form" class="mt-3 space-y-2">
+            <input id="quick-idea-title" type="text" required placeholder="শিরোনাম বা ধারণা" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]" />
+            <textarea id="quick-idea-note" rows="2" placeholder="সংক্ষিপ্ত নোট (ঐচ্ছিক)" class="w-full p-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm outline-none focus:border-[var(--accent)]"></textarea>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-medium cursor-pointer hover:opacity-90">
+              ${icons.plus('w-3.5 h-3.5')}<span>আইডিয়া রাখুন</span>
+            </button>
+          </form>
+          <ul class="mt-4 space-y-2">
+            ${
+              ideas.length === 0
+                ? `<li class="text-xs text-[var(--text-muted)]">এখনো কোনো আইডিয়া সংরক্ষিত নেই।</li>`
+                : ideas
+                    .map(
+                      (idea) => `
+              <li class="flex items-start justify-between gap-3 rounded-lg border border-[var(--border-hairline)] px-3 py-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-[var(--text-primary)] truncate">${escapeHtml(idea.title)}</p>
+                  ${idea.note ? `<p class="text-xs text-[var(--text-muted)] mt-0.5">${escapeHtml(idea.note)}</p>` : ''}
+                </div>
+                <button type="button" data-drop-idea="${escapeHtml(idea.id)}" class="shrink-0 text-[11px] text-[var(--text-muted)] hover:text-[var(--status-error)] cursor-pointer">মুছুন</button>
+              </li>`,
+                    )
+                    .join('')
+            }
+          </ul>
         </div>
-        <div class="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)]">
-          <div class="text-xs text-[var(--text-muted)]">স্তম্ভ ও বিষয়</div>
-          <div class="font-editorial text-3xl font-bold tabular-nums mt-1">${toBnDigits(db.pillars.length)} / ${toBnDigits(db.topics.length)}</div>
-          <div class="text-xs text-[var(--text-muted)] mt-1">সক্রিয় বিষয়: ${toBnDigits(activeTopicsWithPosts)}</div>
-        </div>
-        <div class="p-5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)]">
-          <div class="text-xs text-[var(--text-muted)]">অপঠিত বার্তা</div>
-          <div class="font-editorial text-3xl font-bold tabular-nums mt-1">${toBnDigits(unreadMessages)}</div>
-          <div class="text-xs text-[var(--text-muted)] mt-1">মোট বার্তা: ${toBnDigits(db.messages.length)}</div>
+
+        <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+          <h2 class="font-editorial text-lg font-semibold">সম্পাদকীয় কাজ</h2>
+          <p class="text-xs text-[var(--text-muted)] mt-0.5">সাইটের বর্তমান অবস্থা থেকে তৈরি</p>
+          <ul class="mt-3 space-y-2 text-sm">
+            ${[
+              { done: drafts.length === 0, text: `খসড়া প্রকাশের অপেক্ষায়: ${toBnDigits(drafts.length)}টি` },
+              { done: missingCover === 0, text: `প্রচ্ছদ ছাড়া খসড়া: ${toBnDigits(missingCover)}টি` },
+              { done: missingSummary === 0, text: `সারসংক্ষেপ ছাড়া লেখা: ${toBnDigits(missingSummary)}টি` },
+              { done: unreadMessages === 0, text: `অপঠিত বার্তা: ${toBnDigits(unreadMessages)}টি` },
+              { done: published.length > 0, text: `প্রকাশিত লেখা: ${toBnDigits(published.length)}টি` },
+            ]
+              .map(
+                (item) => `
+              <li class="flex items-start gap-2">
+                <span class="mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full ${item.done ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]' : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'}">
+                  ${item.done ? icons.check('w-3 h-3') : icons.info('w-3 h-3')}
+                </span>
+                <span class="text-[var(--text-secondary)]">${escapeHtml(item.text)}</span>
+              </li>`,
+              )
+              .join('')}
+          </ul>
         </div>
       </div>
 
       <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
         <div class="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
-          <h2 class="font-editorial text-xl font-semibold">সর্বাধিক পঠিত প্রবন্ধ</h2>
-          <button type="button" data-admin-tab="articles" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer">সব প্রবন্ধ</button>
+          <h2 class="font-editorial text-lg font-semibold">সর্বশেষ সম্পাদিত ও প্রকাশিত</h2>
+          <button type="button" data-admin-tab="articles" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer">সব লেখা</button>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left">
-            <thead class="bg-[var(--bg-surface)]/70 text-xs text-[var(--text-muted)]">
-              <tr>
-                <th class="px-5 py-3 font-medium">শিরোনাম</th>
-                <th class="px-4 py-3 font-medium">স্তম্ভ</th>
-                <th class="px-4 py-3 font-medium text-right">পাঠসংখ্যা</th>
-                <th class="px-5 py-3 font-medium text-right">সম্পাদনা</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--border-hairline)]">
-              ${topPosts
-                .map((p) => {
-                  const pillar = getPillarById(p.pillarId);
-                  return `
-                    <tr>
-                      <td class="px-5 py-3 font-medium text-[var(--text-primary)] max-w-sm truncate">${escapeHtml(p.title)}</td>
-                      <td class="px-4 py-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">${escapeHtml(pillar?.nameBn || '')}</td>
-                      <td class="px-4 py-3 text-right tabular-nums text-[var(--text-secondary)]">${toBnDigits(p.totalViews)}</td>
-                      <td class="px-5 py-3 text-right">
-                        <button type="button" data-edit-post="${escapeHtml(p.id)}" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer">সম্পাদনা</button>
-                      </td>
-                    </tr>
-                  `;
-                })
-                .join('')}
-            </tbody>
-          </table>
+        <ul class="divide-y divide-[var(--border-hairline)]">
+          ${
+            recentlyTouched.length === 0
+              ? `<li class="px-5 py-6 text-xs text-[var(--text-muted)]">এখনো কোনো লেখা নেই।</li>`
+              : recentlyTouched
+                  .map((post) => {
+                    const pillar = db.pillars.find((p) => p.id === post.pillarId);
+                    return `
+              <li class="px-5 py-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-[var(--text-primary)] truncate">${escapeHtml(post.title)}</p>
+                  <p class="text-[11px] text-[var(--text-muted)] mt-0.5">
+                    ${escapeHtml(post.authorName)} · ${escapeHtml(pillar?.nameBn || '')} · ${toBnDigits(post.readingMinutes)} মিনিট পাঠ
+                  </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                    post.status === 'published'
+                      ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
+                      : 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
+                  }">${post.status === 'published' ? 'প্রকাশিত' : 'খসড়া'}</span>
+                  <button type="button" data-edit-post="${escapeHtml(post.id)}" title="সম্পাদনা" aria-label="সম্পাদনা" class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-hairline)] hover:text-[var(--accent-text)] cursor-pointer">
+                    ${icons.edit('w-3.5 h-3.5')}
+                  </button>
+                </div>
+              </li>`;
+                  })
+                  .join('')
+          }
+        </ul>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+          <div class="px-5 py-4 border-b border-[var(--border-hairline)]">
+            <h2 class="font-editorial text-lg font-semibold">সর্বাধিক পঠিত</h2>
+          </div>
+          <ul class="divide-y divide-[var(--border-hairline)]">
+            ${
+              topPosts.length === 0
+                ? `<li class="px-5 py-6 text-xs text-[var(--text-muted)]">এখনো কোনো পাঠ রেকর্ড হয়নি।</li>`
+                : topPosts
+                    .map(
+                      (post, index) => `
+              <li class="px-5 py-3 flex items-center justify-between gap-3">
+                <div class="flex items-start gap-3 min-w-0">
+                  <span class="text-xs tabular-nums text-[var(--text-muted)] mt-0.5">${toBnDigits(index + 1)}.</span>
+                  <p class="text-sm text-[var(--text-primary)] truncate">${escapeHtml(post.title)}</p>
+                </div>
+                <span class="text-xs tabular-nums text-[var(--text-secondary)] shrink-0">${formatViewCount(post.totalViews)}</span>
+              </li>`,
+                    )
+                    .join('')
+            }
+          </ul>
+        </div>
+
+        <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] overflow-hidden">
+          <div class="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
+            <h2 class="font-editorial text-lg font-semibold">সাম্প্রতিক মতামত</h2>
+            <button type="button" data-admin-tab="messages" class="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer">সব বার্তা</button>
+          </div>
+          <ul class="divide-y divide-[var(--border-hairline)]">
+            ${
+              recentMessages.length === 0
+                ? `<li class="px-5 py-6 text-xs text-[var(--text-muted)]">এখনো কোনো মতামত নেই। পাঠকের বার্তা এলে এখানে দেখা যাবে।</li>`
+                : recentMessages
+                    .map(
+                      (message) => `
+              <li class="px-5 py-3">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-sm font-medium text-[var(--text-primary)] truncate">${escapeHtml(message.name)}</p>
+                  <span class="text-[10px] ${message.isRead ? 'text-[var(--text-muted)]' : 'text-[var(--accent-text)] font-medium'}">${message.isRead ? 'পঠিত' : 'নতুন'}</span>
+                </div>
+                <p class="text-xs text-[var(--text-secondary)] mt-0.5 line-clamp-2">${escapeHtml(message.message)}</p>
+                <a href="mailto:${escapeHtml(message.email)}" class="mt-1 inline-block text-[11px] font-medium text-[var(--accent-text)] hover:underline">উত্তর দিন</a>
+              </li>`,
+                    )
+                    .join('')
+            }
+          </ul>
         </div>
       </div>
     </div>
@@ -414,6 +647,59 @@ function renderEditorTab(): string {
         <h2 class="font-editorial text-2xl font-semibold">${existing ? 'প্রবন্ধ সম্পাদনা' : 'নতুন প্রবন্ধ লিখুন'}</h2>
         <button type="button" data-admin-tab="articles" class="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">তালিকায় ফিরুন</button>
       </div>
+      <!-- Live stats + editor modes -->
+      <div class="flex flex-col gap-3 pb-4 border-b border-[var(--border-hairline)]">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--text-muted)] tabular-nums">
+            <span id="ed-word-count">০ শব্দ</span>
+            <span id="ed-char-count">০ অক্ষর</span>
+            <span id="ed-reading-time">১ মিনিট পাঠ</span>
+            <span id="ed-autosave" class="text-[var(--text-muted)]">স্বয়ংক্রিয় সংরক্ষণ সক্রিয়</span>
+          </div>
+          <div class="flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] p-0.5">
+            ${[
+              { id: 'edit', label: 'সম্পাদনা' },
+              { id: 'preview', label: 'লাইভ প্রিভিউ' },
+              { id: 'seo', label: 'SEO প্রিভিউ' },
+              { id: 'history', label: 'ভার্সন হিস্ট্রি' },
+            ]
+              .map(
+                (mode) => `
+              <button type="button" data-ed-mode="${mode.id}" class="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
+                mode.id === 'edit'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
+              }">${mode.label}</button>`,
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div id="ed-panel-seo" class="hidden space-y-3">
+          <div class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+            <p class="text-[11px] text-[var(--text-muted)] mb-2">Google সার্চ ফলাফল</p>
+            <p id="ed-seo-url" class="text-xs text-[#1a0dab] dark:text-[#8ab4f8] truncate">porishor.vercel.app/post/…</p>
+            <p id="ed-seo-title" class="text-base text-[#1a0dab] dark:text-[#8ab4f8] mt-1 truncate">শিরোনাম এখানে দেখাবে</p>
+            <p id="ed-seo-desc" class="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2">সারসংক্ষেপ এখানে দেখাবে।</p>
+          </div>
+          <div class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+            <p class="text-[11px] text-[var(--text-muted)] mb-2">সোশ্যাল শেয়ার কার্ড</p>
+            <div class="rounded-lg border border-[var(--border-hairline)] overflow-hidden">
+              <div class="h-28 bg-[var(--bg-surface)] flex items-center justify-center text-xs text-[var(--text-muted)]" id="ed-seo-image">প্রচ্ছদ ছবি</div>
+              <div class="p-3">
+                <p class="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">porishor.vercel.app</p>
+                <p id="ed-seo-og-title" class="text-sm font-semibold text-[var(--text-primary)] mt-1 line-clamp-2">শিরোনাম</p>
+                <p id="ed-seo-og-desc" class="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2">সারসংক্ষেপ</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="ed-panel-history" class="hidden">
+          <p class="text-xs text-[var(--text-muted)] mb-2">এই ব্রাউজারে সংরক্ষিত খসড়ার আগের অবস্থা (সর্বশেষ ৫টি)।</p>
+          <ul id="ed-history-list" class="space-y-2 text-sm"></ul>
+        </div>
+      </div>
 
       <input type="hidden" id="ed-id" value="${escapeHtml(existing?.id || '')}" />
 
@@ -505,18 +791,28 @@ function renderEditorTab(): string {
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <label for="ed-body" class="text-sm font-medium">প্রবন্ধের মূল লেখা (নিরাপদ HTML স্যানিটাইজড)</label>
           <div class="flex items-center gap-1">
+            <button type="button" data-fmt="h1" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">H1</button>
             <button type="button" data-fmt="h2" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">H2</button>
             <button type="button" data-fmt="h3" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">H3</button>
+            <button type="button" data-fmt="h4" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">H4</button>
             <button type="button" data-fmt="p" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">অনুচ্ছেদ</button>
             <button type="button" data-fmt="strong" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-bold hover:bg-[var(--bg-surface)] cursor-pointer">B</button>
+            <button type="button" data-fmt="em" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs italic hover:bg-[var(--bg-surface)] cursor-pointer">I</button>
+            <button type="button" data-fmt="u" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs underline hover:bg-[var(--bg-surface)] cursor-pointer">U</button>
+            <button type="button" data-fmt="del" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs line-through hover:bg-[var(--bg-surface)] cursor-pointer">S</button>
+            <button type="button" data-fmt="ul" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">• তালিকা</button>
+            <button type="button" data-fmt="ol" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">১. তালিকা</button>
             <button type="button" data-fmt="quote" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">উদ্ধৃতি</button>
-            <button type="button" data-fmt="ul" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">তালিকা</button>
+            <button type="button" data-fmt="callout" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">কলআউট</button>
+            <button type="button" data-fmt="link" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">লিংক</button>
+            <button type="button" data-fmt="table" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">টেবিল</button>
+            <button type="button" data-fmt="footnote" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">টীকা</button>
             <button type="button" id="ed-clean-html" class="px-2 py-1 rounded border border-[var(--border-hairline)] text-xs text-[var(--accent-text)] hover:bg-[var(--bg-surface)] cursor-pointer">পরিষ্কার</button>
-            <button type="button" id="ed-toggle-preview" class="px-2.5 py-1 rounded border border-[var(--border-strong)] text-xs font-medium bg-[var(--bg-surface)] cursor-pointer">প্রিভিউ</button>
           </div>
         </div>
         <textarea id="ed-body" rows="12" required class="w-full p-4 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-mono leading-relaxed outline-none focus:border-[var(--accent)]">${escapeHtml(existing?.bodyHtml || '<p>আপনার প্রবন্ধ এখানে লিখুন...</p>')}</textarea>
         <div id="ed-preview-box" class="hidden mt-3 p-6 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] article-prose" lang="bn"></div>
+        <div id="ed-checklist" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--text-muted)]"></div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-[var(--border-hairline)] items-center">
@@ -943,7 +1239,6 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
 
   // Editor events
   const edPillar = document.getElementById('ed-pillar') as HTMLSelectElement | null;
-  const edTopic = document.getElementById('ed-topic') as HTMLSelectElement | null;
   edPillar?.addEventListener('change', () => {
     if (!edTopic) return;
     const topics = getDb().topics.filter((t) => t.pillarId === edPillar.value);
@@ -953,7 +1248,6 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   });
 
   const edCoverPick = document.getElementById('ed-cover-pick') as HTMLSelectElement | null;
-  const edCoverUrl = document.getElementById('ed-cover-url') as HTMLInputElement | null;
   const edCoverAlt = document.getElementById('ed-cover-alt') as HTMLInputElement | null;
   edCoverPick?.addEventListener('change', () => {
     if (edCoverUrl) edCoverUrl.value = edCoverPick.value;
@@ -1007,7 +1301,166 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   });
 
   const edBody = document.getElementById('ed-body') as HTMLTextAreaElement | null;
-  const edPreview = document.getElementById('ed-preview-box');
+
+  const edTitle = document.getElementById('ed-title') as HTMLInputElement | null;
+  const edSummary = document.getElementById('ed-summary') as HTMLTextAreaElement | null;
+  const edSlug = document.getElementById('ed-slug') as HTMLInputElement | null;
+  const edCoverUrl = document.getElementById('ed-cover-url') as HTMLInputElement | null;
+  const edTopic = document.getElementById('ed-topic') as HTMLSelectElement | null;
+  const edWordCount = document.getElementById('ed-word-count');
+  const edCharCount = document.getElementById('ed-char-count');
+  const edReadingTime = document.getElementById('ed-reading-time');
+  const edAutosave = document.getElementById('ed-autosave');
+  const edChecklist = document.getElementById('ed-checklist');
+  const edSeoUrl = document.getElementById('ed-seo-url');
+  const edSeoTitle = document.getElementById('ed-seo-title');
+  const edSeoDesc = document.getElementById('ed-seo-desc');
+  const edSeoImage = document.getElementById('ed-seo-image');
+  const edSeoOgTitle = document.getElementById('ed-seo-og-title');
+  const edSeoOgDesc = document.getElementById('ed-seo-og-desc');
+  const edPreviewBox = document.getElementById('ed-preview-box');
+  const edHistoryList = document.getElementById('ed-history-list');
+  const editorId = (document.getElementById('ed-id') as HTMLInputElement | null)?.value || 'new';
+
+  const draftKey = `porishor_editor_draft_${editorId}`;
+  const historyKey = `porishor_editor_history_${editorId}`;
+
+  const collectDraft = () => ({
+    title: edTitle?.value || '',
+    summary: edSummary?.value || '',
+    slug: edSlug?.value || '',
+    bodyHtml: edBody?.value || '',
+    savedAt: new Date().toISOString(),
+  });
+
+  const renderStats = () => {
+    const body = edBody?.value || '';
+    const { wordCount, readingMinutes } = calculateReadingStats(body);
+    if (edWordCount) edWordCount.textContent = `${toBnDigits(wordCount)} শব্দ`;
+    if (edCharCount) edCharCount.textContent = `${toBnDigits(body.length)} অক্ষর`;
+    if (edReadingTime) edReadingTime.textContent = `${toBnDigits(readingMinutes)} মিনিট পাঠ`;
+
+    if (edChecklist) {
+      const checks = [
+        { ok: Boolean(edTitle?.value.trim()), label: 'শিরোনাম' },
+        { ok: Boolean(edSummary?.value.trim()), label: 'সারসংক্ষেপ' },
+        { ok: Boolean(edTopic?.value), label: 'বিষয়' },
+        { ok: Boolean(edCoverUrl?.value), label: 'প্রচ্ছদ' },
+      ];
+      edChecklist.innerHTML = checks
+        .map(
+          (check) => `<span class="inline-flex items-center gap-1 ${check.ok ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}">
+            ${check.ok ? icons.check('w-3 h-3') : icons.info('w-3 h-3')}<span>${check.label}</span>
+          </span>`,
+        )
+        .join('');
+    }
+
+    const slug = edSlug?.value.trim() || 'slug';
+    if (edSeoUrl) edSeoUrl.textContent = `porishor.vercel.app/post/${slug}`;
+    const titleText = edTitle?.value.trim() || 'শিরোনাম এখানে দেখাবে';
+    if (edSeoTitle) edSeoTitle.textContent = titleText;
+    if (edSeoOgTitle) edSeoOgTitle.textContent = titleText;
+    const summaryText = edSummary?.value.trim() || 'সারসংক্ষেপ এখানে দেখাবে।';
+    if (edSeoDesc) edSeoDesc.textContent = summaryText;
+    if (edSeoOgDesc) edSeoOgDesc.textContent = summaryText;
+    if (edSeoImage) {
+      const cover = edCoverUrl?.value || '';
+      edSeoImage.innerHTML = cover
+        ? `<img src="${escapeHtml(cover)}" alt="" class="h-28 w-full object-cover" />`
+        : 'প্রচ্ছদ ছবি';
+    }
+  };
+
+  const renderHistory = () => {
+    if (!edHistoryList) return;
+    let entries: { savedAt: string; title: string; bodyHtml: string }[] = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      entries = Array.isArray(parsed) ? parsed : [];
+    } catch {}
+    edHistoryList.innerHTML =
+      entries.length === 0
+        ? '<li class="text-xs text-[var(--text-muted)]">এখনো কোনো সংরক্ষিত সংস্করণ নেই।</li>'
+        : entries
+            .map(
+              (entry, index) => `
+        <li class="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-hairline)] px-3 py-2">
+          <div class="min-w-0">
+            <p class="text-sm truncate">${escapeHtml(entry.title || 'শিরোনামহীন')}</p>
+            <p class="text-[11px] text-[var(--text-muted)]">${escapeHtml(formatDhakaDate(entry.savedAt, true))}</p>
+          </div>
+          <button type="button" data-restore-version="${index}" class="shrink-0 text-[11px] font-medium text-[var(--accent-text)] hover:underline cursor-pointer">পুনরুদ্ধার</button>
+        </li>`,
+            )
+            .join('');
+  };
+
+  const pushHistory = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      const entries = Array.isArray(parsed) ? parsed : [];
+      localStorage.setItem(historyKey, JSON.stringify([collectDraft(), ...entries].slice(0, 5)));
+    } catch {}
+  };
+
+  let autosaveTimer: number | undefined;
+  const scheduleAutosave = () => {
+    renderStats();
+    if (edAutosave) edAutosave.textContent = 'সংরক্ষণ হচ্ছে…';
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(collectDraft()));
+        if (edAutosave) edAutosave.textContent = 'খসড়া স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে';
+      } catch {
+        if (edAutosave) edAutosave.textContent = 'স্বয়ংক্রিয় সংরক্ষণ ব্যর্থ';
+      }
+    }, 900);
+  };
+
+  [edTitle, edSummary, edSlug].forEach((field) => field?.addEventListener('input', scheduleAutosave));
+  edBody?.addEventListener('input', scheduleAutosave);
+  renderStats();
+
+  const showPanel = (mode: string) => {
+    document.querySelectorAll<HTMLButtonElement>('[data-ed-mode]').forEach((btn) => {
+      const on = btn.dataset.edMode === mode;
+      btn.classList.toggle('bg-[var(--accent-soft)]', on);
+      btn.classList.toggle('text-[var(--accent-text)]', on);
+      btn.classList.toggle('text-[var(--text-secondary)]', !on);
+    });
+    document.getElementById('ed-panel-seo')?.classList.toggle('hidden', mode !== 'seo');
+    document.getElementById('ed-panel-history')?.classList.toggle('hidden', mode !== 'history');
+    const wantsPreview = mode === 'preview';
+    if (edPreviewBox) {
+      if (wantsPreview) edPreviewBox.innerHTML = sanitizeArticleHtml(edBody?.value || '');
+      edPreviewBox.classList.toggle('hidden', !wantsPreview);
+    }
+    if (edBody) edBody.classList.toggle('hidden', mode === 'preview' || mode === 'seo' || mode === 'history');
+    if (mode === 'seo') renderStats();
+    if (mode === 'history') renderHistory();
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('[data-ed-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => showPanel(btn.dataset.edMode || 'edit'));
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-restore-version]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      try {
+        const entries = JSON.parse(localStorage.getItem(historyKey) || '[]');
+        const entry = Array.isArray(entries) ? entries[Number(btn.dataset.restoreVersion)] : null;
+        if (!entry) return;
+        if (edTitle) edTitle.value = entry.title || '';
+        if (edBody) edBody.value = entry.bodyHtml || '';
+        scheduleAutosave();
+        showPanel('edit');
+        showToast('সংস্করণটি সম্পাদকীয় খসড়ায় ফিরিয়ে আনা হয়েছে।', 'success');
+      } catch {}
+    });
+  });
+
 
   const wrapSelection = (before: string, after: string) => {
     if (!edBody) return;
@@ -1021,12 +1474,23 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   document.querySelectorAll<HTMLButtonElement>('[data-fmt]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const fmt = btn.dataset.fmt;
-      if (fmt === 'h2') wrapSelection('\n<h2>', '</h2>\n');
+      if (fmt === 'h1') wrapSelection('\n<h2>', '</h2>\n');
+      else if (fmt === 'h2') wrapSelection('\n<h2>', '</h2>\n');
       else if (fmt === 'h3') wrapSelection('\n<h3>', '</h3>\n');
+      else if (fmt === 'h4') wrapSelection('\n<h4>', '</h4>\n');
       else if (fmt === 'p') wrapSelection('\n<p>', '</p>\n');
       else if (fmt === 'strong') wrapSelection('<strong>', '</strong>');
+      else if (fmt === 'em') wrapSelection('<em>', '</em>');
+      else if (fmt === 'u') wrapSelection('<u>', '</u>');
+      else if (fmt === 'del') wrapSelection('<del>', '</del>');
       else if (fmt === 'quote') wrapSelection('\n<blockquote>', '</blockquote>\n');
+      else if (fmt === 'callout') wrapSelection('\n<div class="callout"><p>', '</p></div>\n');
       else if (fmt === 'ul') wrapSelection('\n<ul>\n  <li>', '</li>\n</ul>\n');
+      else if (fmt === 'ol') wrapSelection('\n<ol>\n  <li>', '</li>\n</ol>\n');
+      else if (fmt === 'link') wrapSelection('<a href="https://">', '</a>');
+      else if (fmt === 'table') wrapSelection('\n<table>\n  <thead><tr><th>শিরোনাম</th><th>মান</th></tr></thead>\n  <tbody><tr><td>', '</td><td>—</td></tr></tbody>\n</table>\n');
+      else if (fmt === 'footnote') wrapSelection('<sup id="fnref-1"><a href="#fn-1">[১]</a></sup>', '');
+      renderStats?.();
     });
   });
 
@@ -1034,17 +1498,6 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     if (!edBody) return;
     edBody.value = cleanPastedHtml(edBody.value);
     showToast('HTML পরিষ্কার ও নিরাপদ করা হয়েছে।', 'success');
-  });
-
-  document.getElementById('ed-toggle-preview')?.addEventListener('click', () => {
-    if (!edBody || !edPreview) return;
-    const willShow = edPreview.classList.contains('hidden');
-    if (willShow) {
-      edPreview.innerHTML = sanitizeArticleHtml(edBody.value);
-      edPreview.classList.remove('hidden');
-    } else {
-      edPreview.classList.add('hidden');
-    }
   });
 
   document.getElementById('admin-post-editor')?.addEventListener('submit', (e) => {
@@ -1084,6 +1537,35 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       activeTab = 'articles';
       rerender();
     }, rerender);
+  });
+
+  // Dashboard: trend span, quick ideas
+  document.querySelectorAll<HTMLButtonElement>('[data-trend-days]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      overviewTrendDays = btn.dataset.trendDays === '30' ? 30 : 7;
+      rerender();
+    });
+  });
+
+  document.getElementById('quick-idea-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const titleInput = document.getElementById('quick-idea-title') as HTMLInputElement | null;
+    const noteInput = document.getElementById('quick-idea-note') as HTMLTextAreaElement | null;
+    const title = (titleInput?.value || '').trim();
+    if (!title) return;
+    writeQuickIdeas([
+      { id: `idea-${Date.now()}`, title, note: (noteInput?.value || '').trim(), createdAt: new Date().toISOString() },
+      ...readQuickIdeas(),
+    ]);
+    showToast('আইডিয়া সংরক্ষিত হয়েছে।', 'success');
+    rerender();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-drop-idea]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      writeQuickIdeas(readQuickIdeas().filter((idea) => idea.id !== btn.dataset.dropIdea));
+      rerender();
+    });
   });
 
   // Taxonomy events
