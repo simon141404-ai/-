@@ -12,7 +12,13 @@ import {
   isBookmarked,
   searchPublishedPosts,
 } from '../services/dataStore';
-import { getHeroCtaHref } from '../services/siteChrome';
+import {
+  getHeroBanner,
+  getHeroChrome,
+  sectionAttrs,
+  sectionSubtitle,
+  sectionTitle,
+} from '../services/siteChrome';
 import {
   renderArticleCard,
   renderAuthorBlock,
@@ -88,24 +94,47 @@ export function renderHomePage(): string {
 
   const leadPillar = lead ? getPillarById(lead.pillarId) : undefined;
 
+  const banner = getHeroBanner();
+  const hero = getHeroChrome();
+  const heroAttrs = sectionAttrs('hero');
+  const latestAttrs = sectionAttrs('latest');
+  const worldAttrs = sectionAttrs('world');
+  const pillarsAttrs = sectionAttrs('pillars');
+  const feedAttrs = sectionAttrs('feed');
+  const collectionsAttrs = sectionAttrs('collections');
+  const writersAttrs = sectionAttrs('writers');
+  const indexAttrs = sectionAttrs('index');
+  const heroText = banner.onDark ? 'text-white' : 'text-[var(--text-primary)]';
+  const heroMuted = banner.onDark ? 'text-white/85' : 'text-[var(--text-secondary)]';
+  const heroTagline = banner.onDark ? 'text-white/75' : 'text-[var(--accent-text)]';
+
+  const primaryCta =
+    hero.ctaVisible && hero.ctaText
+      ? `<a href="${escapeHtml(hero.ctaHref)}" data-link class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-[13px] font-semibold text-[var(--bg-canvas)] transition-opacity hover:opacity-90">${escapeHtml(hero.ctaText)}</a>`
+      : '';
+  const secondaryCta =
+    hero.secondaryCtaText && hero.secondaryCtaHref
+      ? `<a href="${escapeHtml(hero.secondaryCtaHref)}" data-link class="inline-flex items-center gap-1.5 rounded-full border px-5 py-2.5 text-[13px] font-semibold transition-colors ${
+          banner.onDark
+            ? 'border-white/60 text-white hover:bg-white/10'
+            : 'border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent-text)]'
+        }">${escapeHtml(hero.secondaryCtaText)}</a>`
+      : '';
+
   return `
-    <div class="page-enter">
+    <div class="page-enter flex flex-col">
       <!-- 1. Featured story hero: cover left, story details right -->
-      <section class="max-w-7xl mx-auto mt-8 px-4 sm:px-6 lg:px-8">
+      <section class="max-w-7xl mx-auto mt-8 px-4 sm:px-6 lg:px-8 ${heroAttrs.hiddenClass}" style="${heroAttrs.style}">
         <div>
-          <div class="max-w-3xl mb-10">
-            ${settings.siteTagline ? `<p class="text-xs font-medium text-[var(--accent-text)] mb-3">${escapeHtml(settings.siteTagline)}</p>` : ''}
-            <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.6rem] font-bold leading-[1.25] text-[var(--text-primary)] mb-4">
+          <div class="${banner.hasBackground ? 'rounded-2xl px-6 py-9 sm:px-10 sm:py-11' : 'max-w-3xl'} mb-10" style="${banner.style}">
+            ${settings.siteTagline ? `<p class="text-xs font-medium mb-3 ${heroTagline}">${escapeHtml(settings.siteTagline)}</p>` : ''}
+            <h1 class="font-editorial text-3xl sm:text-4xl lg:text-[2.6rem] font-bold leading-[1.25] ${heroText} mb-4">
               ${escapeHtml(settings.heroHeadline)}
             </h1>
-            <p class="text-base text-[var(--text-secondary)] leading-relaxed max-w-prose">
+            <p class="text-base leading-relaxed max-w-prose ${heroMuted}">
               ${escapeHtml(heroSubtitle)}
             </p>
-            ${
-              settings.heroCtaText
-                ? `<a href="${escapeHtml(getHeroCtaHref())}" data-link class="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-[13px] font-semibold text-[var(--bg-canvas)] transition-opacity hover:opacity-90">${escapeHtml(settings.heroCtaText)}</a>`
-                : ''
-            }
+            ${primaryCta || secondaryCta ? `<div class="mt-5 flex flex-wrap items-center gap-3">${primaryCta}${secondaryCta}</div>` : ''}
           </div>
 
           ${
@@ -135,30 +164,32 @@ export function renderHomePage(): string {
               : ''
           }
         </div>
-
-        <!-- Latest writing -->
-        ${
-          secondaryFeatured.length > 0
-            ? `
-          <div class="pt-10 border-t border-[var(--border-hairline)]">
-            <div class="flex items-center justify-between gap-3 mb-6">
-              <h2 class="font-editorial text-2xl font-semibold text-[var(--text-primary)]">সর্বশেষ লেখা</h2>
-              <a href="/archives" data-link class="text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">সব লেখা →</a>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              ${secondaryFeatured.map((post) => renderArticleCard(post)).join('')}
-            </div>
-          </div>`
-            : ''
-        }
       </section>
 
+      <!-- 1B. Latest writing strip -->
+      ${
+        secondaryFeatured.length > 0
+          ? `
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${latestAttrs.hiddenClass}" style="${latestAttrs.style}">
+        <div class="pt-10 border-t border-[var(--border-hairline)]">
+          <div class="flex items-center justify-between gap-3 mb-6">
+            <h2 class="font-editorial text-2xl font-semibold text-[var(--text-primary)]">${escapeHtml(sectionTitle('latest'))}</h2>
+            <a href="/archives" data-link class="text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">সব লেখা →</a>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+            ${secondaryFeatured.map((post) => renderArticleCard(post)).join('')}
+          </div>
+        </div>
+      </section>`
+          : ''
+      }
+
       <!-- 2A. Scrollable World & Bangladesh Strip (Placed before স্তম্ভসমূহ) -->
-      <section class="border-b border-[var(--border-hairline)] bg-[var(--bg-reading)]" aria-label="বিশ্ব ও বাংলাদেশ পরিচিতি">
+      <section class="border-b border-[var(--border-hairline)] bg-[var(--bg-reading)] ${worldAttrs.hiddenClass}" style="${worldAttrs.style}" aria-label="${escapeHtml(sectionTitle('world'))}">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
           <div class="flex flex-wrap items-baseline justify-between gap-3 mb-3">
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h2 class="text-sm font-semibold text-[var(--text-primary)]">বিশ্ব ও বাংলাদেশ পরিচিতি</h2>
+              <h2 class="text-sm font-semibold text-[var(--text-primary)]">${escapeHtml(sectionTitle('world'))}</h2>
               <span class="text-xs text-[var(--text-muted)] tabular-nums">
                 ${toBnDigits(worldStats.continents)}টি মহাদেশ · ${toBnDigits(worldStats.unMembers)}টি জাতিসংঘ সদস্যরাষ্ট্রসহ ${toBnDigits(worldStats.totalEntries)}টি দেশ ও অঞ্চল
               </span>
@@ -187,11 +218,11 @@ export function renderHomePage(): string {
       </section>
 
       <!-- 2B. Scrollable 12-Pillar Strip -->
-      <section class="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/45" aria-label="জ্ঞানস্তম্ভসমূহ">
+      <section class="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/45 ${pillarsAttrs.hiddenClass}" style="${pillarsAttrs.style}" aria-label="${escapeHtml(sectionTitle('pillars'))}">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
           <div class="flex flex-wrap items-baseline justify-between gap-4 mb-3">
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h2 class="text-sm font-semibold text-[var(--text-primary)]">জ্ঞানস্তম্ভসমূহ</h2>
+              <h2 class="text-sm font-semibold text-[var(--text-primary)]">${escapeHtml(sectionTitle('pillars'))}</h2>
               <span class="text-xs text-[var(--text-muted)] tabular-nums">
                 ${toBnDigits(pillars.length)}টি মূল স্তম্ভ · ${toBnDigits(topics.length)}টি বিষয় (${toBnDigits(activeTopicsWithPosts.length)}টি প্রকাশিত)
               </span>
@@ -220,11 +251,11 @@ export function renderHomePage(): string {
       </section>
 
       <!-- 3. Interactive Filter & Quick Search Toolbar + Latest / Popular Feed -->
-      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 ${feedAttrs.hiddenClass}" style="${feedAttrs.style}">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 pb-6 border-b border-[var(--border-hairline)]">
           <div>
-            <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">সর্বশেষ প্রবন্ধসমূহ</h2>
-            <p class="text-sm text-[var(--text-secondary)] mt-1">স্তম্ভ, বিষয় বা কীওয়ার্ড দিয়ে মুহূর্তেই খুঁজে নিন আপনার প্রয়োজনীয় লেখা।</p>
+            <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">${escapeHtml(sectionTitle('feed'))}</h2>
+            ${sectionSubtitle('feed') ? `<p class="text-sm text-[var(--text-secondary)] mt-1">${escapeHtml(sectionSubtitle('feed'))}</p>` : ''}
           </div>
 
           <form id="home-filter-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full md:w-auto md:min-w-[540px]">
@@ -344,13 +375,13 @@ export function renderHomePage(): string {
       </section>
 
       <!-- 4. Curated Reading Lists / Series (পাঠ-তালিকা) -->
-      <section class="border-y border-[var(--border-hairline)] bg-[var(--bg-reading)]" aria-label="পাঠ-তালিকাসমূহ">
+      <section class="border-y border-[var(--border-hairline)] bg-[var(--bg-reading)] ${collectionsAttrs.hiddenClass}" style="${collectionsAttrs.style}" aria-label="${escapeHtml(sectionTitle('collections'))}">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
           <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
             <div>
               <p class="text-xs font-medium text-[var(--accent-text)] mb-1.5">সাজানো পাঠক্রম ও সিরিজ</p>
-              <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">পাঠ-তালিকাসমূহ</h2>
-              <p class="text-sm text-[var(--text-secondary)] mt-1 max-w-xl">একই বিষয়ের প্রবন্ধগুলো ধারাবাহিকভাবে পড়ার জন্য নির্বাচিত তালিকা—একটি শেষ করেই পরের পর্বটি সহজেই খুঁজে নিন।</p>
+              <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">${escapeHtml(sectionTitle('collections'))}</h2>
+              ${sectionSubtitle('collections') ? `<p class="text-sm text-[var(--text-secondary)] mt-1 max-w-xl">${escapeHtml(sectionSubtitle('collections'))}</p>` : ''}
             </div>
             <a href="/lists" data-link class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">
               <span>সব তালিকা দেখুন</span>
@@ -392,12 +423,12 @@ export function renderHomePage(): string {
 
 
       <!-- 4B. Writers directory inspired by author-first editorial archives -->
-      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 border-b border-[var(--border-hairline)]" aria-label="লেখক ও অবদানকারী">
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 border-b border-[var(--border-hairline)] ${writersAttrs.hiddenClass}" style="${writersAttrs.style}" aria-label="${escapeHtml(sectionTitle('writers'))}">
         <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
           <div>
             <p class="text-xs font-medium text-[var(--accent-text)] mb-1.5">লেখক পরিচিতি</p>
-            <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">লেখক ও অবদানকারী</h2>
-            <p class="text-sm text-[var(--text-secondary)] mt-1">লেখকভিত্তিক সব প্রকাশিত লেখা এক জায়গায় খুঁজে নিন।</p>
+            <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">${escapeHtml(sectionTitle('writers'))}</h2>
+            ${sectionSubtitle('writers') ? `<p class="text-sm text-[var(--text-secondary)] mt-1">${escapeHtml(sectionSubtitle('writers'))}</p>` : ''}
           </div>
           <a href="/writers" data-link class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">সব লেখক দেখুন →</a>
         </div>
@@ -411,11 +442,11 @@ export function renderHomePage(): string {
         </div>
       </section>
       <!-- 5. Pillar-by-Pillar Text-First Category Grid with Live Piece Counts -->
-      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16" aria-label="স্তম্ভভিত্তিক সূচি">
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 ${indexAttrs.hiddenClass}" style="${indexAttrs.style}" aria-label="${escapeHtml(sectionTitle('index'))}">
         <div class="flex flex-wrap items-end justify-between gap-4 mb-8 pb-4 border-b border-[var(--border-hairline)]">
           <div>
-            <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">স্তম্ভভিত্তিক সূচি</h2>
-            <p class="text-sm text-[var(--text-secondary)] mt-1">১২টি মূল জ্ঞানস্তম্ভ—প্রতিটিতে প্রকাশিত লেখার সংখ্যা ও সর্বশেষ প্রবন্ধ এক নজরে।</p>
+            <h2 class="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)]">${escapeHtml(sectionTitle('index'))}</h2>
+            ${sectionSubtitle('index') ? `<p class="text-sm text-[var(--text-secondary)] mt-1">${escapeHtml(sectionSubtitle('index'))}</p>` : ''}
           </div>
           <a href="/pillars" data-link class="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-text)] hover:underline whitespace-nowrap">
             <span>সম্পূর্ণ স্তম্ভসূচি</span>

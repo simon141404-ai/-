@@ -90,12 +90,59 @@ export interface NavLink {
   href: string;
   /** Optional: keep the link out of the tablet-width header. */
   hideOnTablet?: boolean;
+  openInNewTab?: boolean;
+  /** One level of dropdown children, rendered as a hover menu on desktop. */
+  children?: NavLink[];
 }
 
 export interface Announcement {
   enabled: boolean;
   text: string;
   href: string;
+}
+
+export type SocialPlatform =
+  | 'facebook'
+  | 'youtube'
+  | 'x'
+  | 'linkedin'
+  | 'instagram'
+  | 'telegram'
+  | 'whatsapp'
+  | 'email'
+  | 'rss'
+  | 'website';
+
+export interface SocialLink {
+  id: string;
+  platform: SocialPlatform;
+  url: string;
+  enabled: boolean;
+}
+
+export interface FooterColumn {
+  id: string;
+  title: string;
+  links: NavLink[];
+}
+
+export type HeroBackgroundMode = 'none' | 'image' | 'gradient' | 'solid';
+
+export type HomeSectionId =
+  | 'hero'
+  | 'latest'
+  | 'world'
+  | 'pillars'
+  | 'feed'
+  | 'collections'
+  | 'writers'
+  | 'index';
+
+export interface HomeSectionConfig {
+  id: HomeSectionId;
+  visible: boolean;
+  title: string;
+  subtitle: string;
 }
 
 export interface SiteSettings {
@@ -117,6 +164,35 @@ export interface SiteSettings {
   showWorldMenu?: boolean;
   showPillarsMenu?: boolean;
   announcement?: Announcement;
+
+  // Header chrome
+  logoUrl?: string;
+  logoAlt?: string;
+  showHeaderSearch?: boolean;
+  showHeaderThemeToggle?: boolean;
+  showHeaderAuthButton?: boolean;
+
+  // Hero builder
+  heroCtaVisible?: boolean;
+  heroSecondaryCtaText?: string;
+  heroSecondaryCtaHref?: string;
+  heroBackgroundMode?: HeroBackgroundMode;
+  heroImageUrl?: string;
+  heroImageAlt?: string;
+  heroGradientFrom?: string;
+  heroGradientTo?: string;
+  heroSolidColor?: string;
+
+  // Homepage body sections
+  homeSections?: HomeSectionConfig[];
+
+  // Footer
+  footerAbout?: string;
+  footerLogoUrl?: string;
+  footerPhone?: string;
+  footerAddress?: string;
+  footerColumns?: FooterColumn[];
+  socialLinks?: SocialLink[];
 }
 
 export interface AdminSession {

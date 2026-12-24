@@ -10,17 +10,21 @@ import {
 import { NEWSLETTER_EMAIL_RE, subscribeNewsletter } from '../services/newsletter';
 import { attachOwnerAdminProfile } from '../services/authService';
 import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTypes';
+import type { NavLink, SocialLink } from '../types';
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
 import { escapeHtml, normalizeBn, toBnDigits } from '../utils/format';
 import {
   dismissAnnouncement,
   getAnnouncement,
+  getFooterChrome,
   getFooterCopyright,
   getFooterLinks,
+  getHeaderChrome,
   getNavLinks,
   isAnnouncementDismissed,
   isPillarsMenuVisible,
   isWorldMenuVisible,
+  SOCIAL_LABELS,
 } from '../services/siteChrome';
 import { getPillarIcon, icons } from './icons';
 import { renderBrandMark } from './logo';
@@ -54,12 +58,54 @@ import {
 } from '../services/readerPrefs';
 
 
-function renderBrandLogo(extraClass = ''): string {
+function renderBrandLogo(extraClass = '', logoUrl = '', logoAlt = ''): string {
+  if (logoUrl) {
+    return `
+    <span class="porishor-brand ${extraClass}">
+      <img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(logoAlt)}" class="h-8 w-auto max-w-[160px] object-contain" decoding="async" />
+      <span class="porishor-brand-name">${escapeHtml(getDb().settings.siteName || 'পরিসর')}</span>
+    </span>`;
+  }
   return `
     <span class="porishor-brand ${extraClass}">
       ${renderBrandMark('porishor-brand-mark')}
       <span class="porishor-brand-name">${escapeHtml(getDb().settings.siteName || 'পরিসর')}</span>
     </span>`;
+}
+
+/** Header nav link; children render as a hover dropdown on desktop. */
+function renderNavLink(link: NavLink, currentPath: string, linkCls: (active: boolean) => string, bookmarkCount: number): string {
+  const active =
+    currentPath === link.href ||
+    (link.href !== '/' && currentPath.startsWith(link.href)) ||
+    (link.href === '/writers' && currentPath.startsWith('/writer')) ||
+    (link.href === '/collections' && currentPath.startsWith('/lists'));
+  const suffix = link.href === '/saved' && bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : '';
+  const target = link.openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : '';
+  const tablet = link.hideOnTablet ? ' max-lg:hidden' : '';
+  const children = (link.children || []).filter((child) => child.label && child.href);
+
+  if (children.length === 0) {
+    return `<a href="${escapeHtml(link.href)}"${target} data-link data-nav-item data-route-active="${active ? 'true' : 'false'}" class="${linkCls(active)}${tablet}">${escapeHtml(link.label)}${suffix}</a>`;
+  }
+
+  return `
+            <div class="relative group h-full flex items-center${tablet}">
+              <a href="${escapeHtml(link.href)}"${target} data-link data-nav-item data-route-active="${active ? 'true' : 'false'}" class="${linkCls(active)} gap-1" aria-haspopup="true">
+                <span>${escapeHtml(link.label)}</span>
+                <span class="inline-flex items-center justify-center shrink-0">${icons.chevronDown('w-3.5 h-3.5')}</span>
+              </a>
+              <div class="hidden group-hover:block group-focus-within:block absolute left-0 top-full pt-2 z-50">
+                <div class="liquid-dropdown rounded-xl p-1.5 min-w-[220px] shadow-lg">
+                  ${children
+                    .map(
+                      (child) =>
+                        `<a href="${escapeHtml(child.href)}"${child.openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : ''} data-link class="block px-3 py-2 rounded-lg text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface)] whitespace-nowrap">${escapeHtml(child.label)}</a>`,
+                    )
+                    .join('')}
+                </div>
+              </div>
+            </div>`;
 }
 
 /** Convert ISO 3166-1 alpha-2 code to Unicode flag emoji (fallback globe for Antarctica/non-alpha) */
@@ -101,6 +147,7 @@ function getPostCountForCountry(country: CountryEntry): number {
  */
 export function renderHeader(currentPath: string): string {
   const { settings, topics } = getDb();
+  const headerChrome = getHeaderChrome();
   const pillars = getActivePillars();
   const bookmarkCount = getBookmarks().length;
   const isActive = (prefix: string) =>
@@ -123,7 +170,16 @@ export function renderHeader(currentPath: string): string {
     <header class="site-header liquid-navbar">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3 lg:gap-6 relative">
         <!-- Zone 1: Brand wordmark -->
-        <a href="/" data-link class="flex items-center whitespace-nowrap shrink-0" aria-label="পরিসর — মূলপাতা">${renderBrandLogo("porishor-brand-header")}</a>
+        <a href="/" data-link class="flex items-center whitespace-nowrap shrink-0" aria-label="${escapeHtml(settings.siteName)} — মূলপাতা">
+          <span class="flex flex-col justify-center">
+            ${renderBrandLogo('porishor-brand-header', headerChrome.logoUrl, headerChrome.logoAlt)}
+            ${
+              settings.siteTagline
+                ? `<span class="hidden lg:block text-[10px] leading-none mt-0.5 text-[var(--text-muted)] tracking-wide">${escapeHtml(settings.siteTagline)}</span>`
+                : ''
+            }
+          </span>
+        </a>
 
         <!-- Zone 2: Text-only navigation links, swapped for the search field while searching -->
         <div class="hidden md:flex flex-1 min-w-0 items-center justify-start pl-6 lg:pl-8">
@@ -163,15 +219,7 @@ export function renderHeader(currentPath: string): string {
             ` : ''}
 
             ${getNavLinks()
-              .map((link) => {
-                const active =
-                  isActive(link.href) ||
-                  (link.href === '/writers' && isActive('/writer')) ||
-                  (link.href === '/collections' && isActive('/lists'));
-                const suffix =
-                  link.href === '/saved' && bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : '';
-                return `<a href="${escapeHtml(link.href)}" data-link data-nav-item data-route-active="${active ? 'true' : 'false'}" class="${linkCls(active)}${link.hideOnTablet ? ' max-lg:hidden' : ''}">${escapeHtml(link.label)}${suffix}</a>`;
-              })
+              .map((link) => renderNavLink(link, currentPath, linkCls, bookmarkCount))
               .join('\n            ')}
           </nav>
                   <form id="nav-expand-search-wrap" role="search" class="hidden flex-1 min-w-0 max-w-2xl nav-search-pill-enter">
@@ -206,7 +254,9 @@ export function renderHeader(currentPath: string): string {
         <!-- Zone 3: Search, reader settings, profile and the mobile menu -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto md:ml-0">
           <!-- Expandable Search Trigger -->
-          <button
+          ${
+            headerChrome.showSearch
+              ? `<button
             type="button"
             id="nav-search-toggle"
             aria-label="অনুসন্ধান খুলুন"
@@ -214,7 +264,24 @@ export function renderHeader(currentPath: string): string {
             class="w-9 h-9 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center cursor-pointer shrink-0"
           >
             ${icons.search('w-4 h-4')}
-          </button>
+          </button>`
+              : ''
+          }
+
+          ${
+            headerChrome.showThemeToggle
+              ? `<button
+            type="button"
+            data-theme-toggle
+            aria-label="ডার্ক ও লাইট মোড বদলান"
+            title="থিম বদলান"
+            class="w-9 h-9 rounded-full border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.06] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/80 dark:hover:bg-white/12 transition-all inline-flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <span class="dark:hidden">${icons.moon('w-4 h-4')}</span>
+            <span class="hidden dark:inline">${icons.sun('w-4 h-4')}</span>
+          </button>`
+              : ''
+          }
 
             <!-- Reader settings (Aa) trigger: opens the slide-over drawer below -->
           <div id="nav-reader-wrap" class="shrink-0">
@@ -233,7 +300,9 @@ export function renderHeader(currentPath: string): string {
           </div>
 
             <!-- Profile / Passwordless Sign-in Button + Glass Popover -->
-          <div id="nav-auth-wrap" class="relative shrink-0">
+          ${
+            headerChrome.showAuthButton
+              ? `<div id="nav-auth-wrap" class="relative shrink-0">
             <button
               type="button"
               id="nav-auth-btn"
@@ -254,7 +323,9 @@ export function renderHeader(currentPath: string): string {
             >
               ${renderAuthPopoverContent()}
             </div>
-          </div>
+          </div>`
+              : ''
+          }
 
             <button
               type="button"
@@ -604,7 +675,15 @@ export function renderHeader(currentPath: string): string {
                                     : icons.link;
                 const suffix =
                   link.href === '/saved' && bookmarkCount > 0 ? ` (${toBnDigits(bookmarkCount)})` : '';
-                return `<a href="${escapeHtml(link.href)}" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icon('w-4 h-4 text-[var(--text-muted)]')}<span>${escapeHtml(link.label)}${suffix}</span></a>`;
+                const target = link.openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : '';
+                const children = (link.children || [])
+                  .filter((child) => child.label && child.href)
+                  .map(
+                    (child) =>
+                      `<a href="${escapeHtml(child.href)}"${child.openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : ''} data-link class="flex items-center gap-3 pl-10 pr-3 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]"><span>${escapeHtml(child.label)}</span></a>`,
+                  )
+                  .join('');
+                return `<a href="${escapeHtml(link.href)}"${target} data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icon('w-4 h-4 text-[var(--text-muted)]')}<span>${escapeHtml(link.label)}${suffix}</span></a>${children}`;
               })
               .join('\n            ')}
             <a href="/search" data-link class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium hover:bg-[var(--bg-surface)]">${icons.search('w-4 h-4 text-[var(--text-muted)]')}<span>অনুসন্ধান</span></a>
@@ -1032,9 +1111,34 @@ function renderDropdownTopicsPane(
   `;
 }
 
+function socialIcon(platform: string): string {
+  switch (platform) {
+    case 'facebook':
+      return icons.facebook('w-4 h-4');
+    case 'youtube':
+      return icons.youtube('w-4 h-4');
+    case 'telegram':
+      return icons.telegram('w-4 h-4');
+    case 'rss':
+      return icons.rss('w-4 h-4');
+    case 'email':
+      return icons.mail('w-4 h-4');
+    default:
+      return icons.link('w-4 h-4');
+  }
+}
+
+function renderSocialLink(item: SocialLink): string {
+  const href = item.platform === 'email' && !item.url.startsWith('mailto:') ? `mailto:${item.url}` : item.url;
+  const external = href.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : '';
+  return `<a href="${escapeHtml(href)}"${external} aria-label="${escapeHtml(SOCIAL_LABELS[item.platform] || item.platform)}" title="${escapeHtml(SOCIAL_LABELS[item.platform] || item.platform)}" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:border-[var(--accent)] transition-colors">${socialIcon(item.platform)}</a>`;
+}
+
 export function renderFooter(): string {
   const { settings } = getDb();
+  const footer = getFooterChrome();
   const year = toBnDigits(new Date().getFullYear());
+  const hasCustomLayout = footer.columns.length > 0 || footer.about || footer.social.length > 0;
 
   return `
     <!-- Newsletter: pill card sitting directly above the footer -->
@@ -1080,11 +1184,66 @@ export function renderFooter(): string {
 
     <footer class="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <!-- Top row: brand on the left, links stacked on the right -->
+        ${
+          hasCustomLayout
+            ? `
+        <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(auto-fit,minmax(140px,1fr))]">
+          <div class="min-w-0">
+            <a href="/" data-link aria-label="${escapeHtml(settings.siteName)} — মূলপাতা" class="inline-flex shrink-0 items-center">
+              <span class="porishor-brand porishor-brand-footer">
+                ${
+                  footer.logoUrl
+                    ? `<img src="${escapeHtml(footer.logoUrl)}" alt="${escapeHtml(settings.siteName)}" class="h-9 w-auto max-w-[170px] object-contain" decoding="async" />`
+                    : renderBrandMark('porishor-brand-mark')
+                }
+                <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
+              </span>
+            </a>
+            ${
+              footer.about
+                ? `<p class="mt-4 max-w-sm text-[13px] leading-relaxed text-[var(--text-secondary)]">${escapeHtml(footer.about)}</p>`
+                : ''
+            }
+            ${
+              footer.phone || footer.address
+                ? `<div class="mt-4 space-y-1 text-[12.5px] text-[var(--text-muted)]">
+                    ${footer.phone ? `<p>${escapeHtml(footer.phone)}</p>` : ''}
+                    ${footer.address ? `<p class="max-w-xs leading-relaxed">${escapeHtml(footer.address)}</p>` : ''}
+                  </div>`
+                : ''
+            }
+            ${
+              footer.social.length > 0
+                ? `<div class="mt-5 flex flex-wrap items-center gap-2">${footer.social.map(renderSocialLink).join('')}</div>`
+                : ''
+            }
+          </div>
+          ${footer.columns
+            .map(
+              (col) => `
+          <nav aria-label="${escapeHtml(col.title || 'ফুটার লিংক')}" class="min-w-0">
+            ${col.title ? `<h2 class="text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-3">${escapeHtml(col.title)}</h2>` : ''}
+            <ul class="space-y-2 text-[13px] text-[var(--text-secondary)]">
+              ${col.links
+                .map(
+                  (link) =>
+                    `<li><a href="${escapeHtml(link.href)}"${link.openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : ''} data-link class="hover:text-[var(--accent-text)]">${escapeHtml(link.label)}</a></li>`,
+                )
+                .join('')}
+            </ul>
+          </nav>`,
+            )
+            .join('')}
+        </div>`
+            : `
         <div class="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
           <a href="/" data-link aria-label="${escapeHtml(settings.siteName)} — মূলপাতা" class="inline-flex shrink-0 items-center">
             <span class="porishor-brand porishor-brand-footer">
-              ${renderBrandMark('porishor-brand-mark')}
+              ${
+                footer.logoUrl
+                  ? `<img src="${escapeHtml(footer.logoUrl)}" alt="${escapeHtml(settings.siteName)}" class="h-9 w-auto max-w-[170px] object-contain" decoding="async" />`
+                  : renderBrandMark('porishor-brand-mark')
+              }
               <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
             </span>
           </a>
@@ -1126,7 +1285,8 @@ export function renderFooter(): string {
               </a>
             </div>
           </div>
-        </div>
+        </div>`
+        }
 
         <!-- Copyright bar -->
         <div class="mt-8 border-t border-gray-200 pt-5 dark:border-[var(--border-hairline)]">

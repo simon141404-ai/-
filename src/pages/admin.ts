@@ -1,4 +1,14 @@
-import type { AccentPreset, Author, NavLink, Post } from '../types';
+import type {
+  AccentPreset,
+  Author,
+  FooterColumn,
+  HomeSectionConfig,
+  NavLink,
+  Post,
+  SiteSettings,
+  SocialLink,
+  SocialPlatform,
+} from '../types';
 import {
   addMediaItem,
   addTopic,
@@ -38,13 +48,22 @@ import {
 import { isSupabaseConfigured } from '../services/supabaseClient';
 import {
   DEFAULT_ANNOUNCEMENT,
+  DEFAULT_FOOTER_LINKS,
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_NAV_LINKS,
   getAnnouncement,
+  getFooterChrome,
   getFooterLinks,
-  getHeroCtaHref,
+  getHeaderChrome,
+  getHeroChrome,
+  getHomeSections,
   getNavLinks,
   isPillarsMenuVisible,
   isWorldMenuVisible,
+  SECTION_LABELS,
+  SOCIAL_LABELS,
 } from '../services/siteChrome';
+import { INITIAL_SETTINGS } from '../data/samplePosts';
 import { uploadPodcastAudio } from '../services/remoteStore';
 import { icons } from '../components/icons';
 import { showToast } from '../components/ui';
@@ -1268,6 +1287,13 @@ function renderMessagesTab(): string {
 
 let siteNavDraft: NavLink[] | null = null;
 let siteFooterDraft: NavLink[] | null = null;
+let siteSocialDraft: SocialLink[] | null = null;
+let siteColumnDraft: FooterColumn[] | null = null;
+let siteSectionDraft: HomeSectionConfig[] | null = null;
+/** Pending image data URLs from the file pickers; `''` means "remove the image". */
+let siteLogoDraft: string | null = null;
+let siteHeroImageDraft: string | null = null;
+let siteFooterLogoDraft: string | null = null;
 
 function renderLinkRows(draft: NavLink[], kind: 'nav' | 'footer'): string {
   if (draft.length === 0) {
@@ -1294,15 +1320,344 @@ function renderLinkRows(draft: NavLink[], kind: 'nav' | 'footer'): string {
     .join('');
 }
 
+function renderNavRows(list: NavLink[]): string {
+  if (list.length === 0) {
+    return `<p class="text-xs text-[var(--text-muted)] py-2">কোনো লিংক নেই — "লিংক যোগ করুন" চাপুন।</p>`;
+  }
+  return list
+    .map((link, index) => {
+      const children = (link.children || [])
+        .map(
+          (child, childIndex) => `
+        <div data-nav-child class="flex flex-col sm:flex-row gap-2 sm:items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2">
+          <span class="text-[11px] text-[var(--text-muted)] shrink-0 pl-1" aria-hidden="true">↳</span>
+          <input data-field="child-label" type="text" value="${escapeHtml(child.label)}" placeholder="সাবমেনু লেবেল" aria-label="সাবমেনু লেবেল" class="h-8 flex-1 min-w-0 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+          <input data-field="child-href" type="text" value="${escapeHtml(child.href)}" placeholder="/path" aria-label="সাবমেনু লিংক" class="h-8 flex-1 min-w-0 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs font-mono" />
+          <label class="inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap"><input type="checkbox" data-field="child-newtab" ${child.openInNewTab ? 'checked' : ''} class="h-3.5 w-3.5" />নতুন ট্যাব</label>
+          <button type="button" data-child-remove data-index="${index}" data-child-index="${childIndex}" aria-label="সাবমেনু লিংক মুছুন" class="h-8 w-8 shrink-0 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">✕</button>
+        </div>`,
+        )
+        .join('');
+      return `
+      <div data-nav-row class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 space-y-2">
+        <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
+          <input data-field="label" type="text" value="${escapeHtml(link.label)}" placeholder="লেবেল" aria-label="লেবেল" class="h-9 flex-1 min-w-0 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+          <input data-field="href" type="text" value="${escapeHtml(link.href)}" placeholder="/path" aria-label="লিংক" class="h-9 flex-1 min-w-0 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs font-mono" />
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] whitespace-nowrap"><input type="checkbox" data-field="openInNewTab" ${link.openInNewTab ? 'checked' : ''} class="h-3.5 w-3.5" />নতুন ট্যাব</label>
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] whitespace-nowrap"><input type="checkbox" data-field="hideOnTablet" ${link.hideOnTablet ? 'checked' : ''} class="h-3.5 w-3.5" />ছোট স্ক্রিনে লুকান</label>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-nav-child-add data-index="${index}" title="সাবমেনু লিংক যোগ করুন" aria-label="সাবমেনু লিংক যোগ করুন" class="h-8 px-2 rounded-md border border-[var(--border-strong)] text-[11px] hover:bg-[var(--bg-surface)] cursor-pointer">+ সাবমেনু</button>
+            <button type="button" data-nav-move="-1" data-index="${index}" aria-label="উপরে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↑</button>
+            <button type="button" data-nav-move="1" data-index="${index}" aria-label="নিচে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↓</button>
+            <button type="button" data-nav-remove data-index="${index}" aria-label="মুছুন" class="h-8 w-8 rounded-md border border-[var(--status-error,#dc2626)]/40 text-xs text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer">✕</button>
+          </div>
+        </div>
+        ${children ? `<div class="space-y-1.5 pl-3">${children}</div>` : ''}
+      </div>`;
+    })
+    .join('');
+}
+
+function renderSocialRows(list: SocialLink[]): string {
+  if (list.length === 0) {
+    return `<p class="text-xs text-[var(--text-muted)] py-2">কোনো সোশ্যাল লিংক নেই — "সোশ্যাল লিংক যোগ করুন" চাপুন।</p>`;
+  }
+  const platforms = Object.keys(SOCIAL_LABELS) as SocialPlatform[];
+  return list
+    .map(
+      (item, index) => `
+      <div data-social-row class="flex flex-col sm:flex-row gap-2 sm:items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2">
+        <select data-field="platform" aria-label="প্ল্যাটফর্ম" class="h-9 px-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm">
+          ${platforms.map((p) => `<option value="${p}" ${item.platform === p ? 'selected' : ''}>${escapeHtml(SOCIAL_LABELS[p])}</option>`).join('')}
+        </select>
+        <input data-field="url" type="text" value="${escapeHtml(item.url)}" placeholder="https://…" aria-label="লিংক" class="h-9 flex-1 min-w-0 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs font-mono" />
+        <label class="inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap"><input type="checkbox" data-field="enabled" ${item.enabled ? 'checked' : ''} class="h-3.5 w-3.5" />দেখাবে</label>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-social-move="-1" data-index="${index}" aria-label="উপরে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↑</button>
+          <button type="button" data-social-move="1" data-index="${index}" aria-label="নিচে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↓</button>
+          <button type="button" data-social-remove data-index="${index}" aria-label="মুছুন" class="h-8 w-8 rounded-md border border-[var(--status-error,#dc2626)]/40 text-xs text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer">✕</button>
+        </div>
+      </div>`,
+    )
+    .join('');
+}
+
+function renderColumnRows(columns: FooterColumn[]): string {
+  if (columns.length === 0) {
+    return `<p class="text-xs text-[var(--text-muted)] py-2">কোনো কলাম নেই — "কলাম যোগ করুন" চাপুন।</p>`;
+  }
+  return columns
+    .map(
+      (col, index) => `
+      <div data-col-row class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2">
+        <div class="flex items-center gap-2">
+          <input data-field="col-title" type="text" value="${escapeHtml(col.title)}" placeholder="কলামের শিরোনাম (যেমন: বিভাগ)" aria-label="কলামের শিরোনাম" class="h-9 flex-1 min-w-0 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm font-semibold" />
+          <button type="button" data-col-link-add data-index="${index}" class="h-8 px-2 rounded-md border border-[var(--border-strong)] text-[11px] hover:bg-[var(--bg-surface)] cursor-pointer">+ লিংক</button>
+          <button type="button" data-col-move="-1" data-index="${index}" aria-label="উপরে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↑</button>
+          <button type="button" data-col-move="1" data-index="${index}" aria-label="নিচে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↓</button>
+          <button type="button" data-col-remove data-index="${index}" aria-label="কলাম মুছুন" class="h-8 w-8 rounded-md border border-[var(--status-error,#dc2626)]/40 text-xs text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer">✕</button>
+        </div>
+        <div data-col-links class="space-y-2 pl-2">${renderLinkRows(col.links, 'footer')}</div>
+      </div>`,
+    )
+    .join('');
+}
+
+function renderSectionRows(sections: HomeSectionConfig[]): string {
+  return sections
+    .map(
+      (section, index) => `
+      <div data-section-row data-section-id="${section.id}" class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="inline-flex items-center gap-1.5 text-sm font-medium">
+            <input type="checkbox" data-field="visible" ${section.visible ? 'checked' : ''} class="h-4 w-4" />
+            <span>${escapeHtml(SECTION_LABELS[section.id])}</span>
+          </label>
+          <span class="text-[11px] text-[var(--text-muted)] font-mono">${section.id}</span>
+          <div class="flex items-center gap-1 ml-auto shrink-0">
+            <button type="button" data-section-move="-1" data-index="${index}" aria-label="উপরে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↑</button>
+            <button type="button" data-section-move="1" data-index="${index}" aria-label="নিচে" class="h-8 w-8 rounded-md border border-[var(--border-strong)] text-xs hover:bg-[var(--bg-surface)] cursor-pointer">↓</button>
+          </div>
+        </div>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <input data-field="title" type="text" value="${escapeHtml(section.title)}" placeholder="শিরোনাম" aria-label="সেকশন শিরোনাম" class="h-9 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+          <input data-field="subtitle" type="text" value="${escapeHtml(section.subtitle)}" placeholder="উপ-শিরোনাম / বর্ণনা" aria-label="সেকশন বর্ণনা" class="h-9 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+        </div>
+      </div>`,
+    )
+    .join('');
+}
+
+function renderImagePicker(
+  id: string,
+  label: string,
+  hint: string,
+  currentUrl: string,
+  pending: string | null,
+): string {
+  const preview = pending === null ? currentUrl : pending;
+  return `
+    <div class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+      <p class="text-xs font-medium mb-2">${escapeHtml(label)}</p>
+      <div class="flex items-center gap-3">
+        <div class="h-14 w-14 shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] grid place-items-center overflow-hidden">
+          ${preview ? `<img id="${id}-preview" src="${escapeHtml(preview)}" alt="" class="h-full w-full object-contain" />` : `<span id="${id}-preview-empty" class="text-[10px] text-[var(--text-muted)]">নেই</span>`}
+        </div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <input id="${id}-file" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full text-xs text-[var(--text-secondary)] file:mr-2 file:px-2.5 file:py-1.5 file:rounded-md file:border file:border-[var(--border-strong)] file:bg-[var(--bg-reading)] file:text-xs file:cursor-pointer" />
+          <div class="flex items-center gap-2">
+            <button type="button" id="${id}-clear" class="text-[11px] text-[var(--status-error)] hover:underline cursor-pointer">ছবি সরান</button>
+            <span class="text-[11px] text-[var(--text-muted)]">${escapeHtml(hint)}</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderSiteTab(): string {
   const { settings } = getDb();
   if (!siteNavDraft) siteNavDraft = getNavLinks();
   if (!siteFooterDraft) siteFooterDraft = getFooterLinks();
+  if (!siteSocialDraft) siteSocialDraft = getFooterChrome().social;
+  if (!siteColumnDraft) siteColumnDraft = getFooterChrome().columns;
+  if (!siteSectionDraft) siteSectionDraft = getHomeSections();
   const announcement = getAnnouncement() || DEFAULT_ANNOUNCEMENT;
+  const header = getHeaderChrome();
+  const hero = getHeroChrome();
+  const footer = getFooterChrome();
   const copyright = settings.footerCopyright ?? '';
 
   return `
     <form id="site-form" class="space-y-6">
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">ব্র্যান্ড ও হেডার</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">লোগো, সাইটের নাম, ট্যাগলাইন এবং হেডারে কোন উপাদান দেখাবে তা ঠিক করুন।</p>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-3">
+            ${renderImagePicker('site-logo', 'লোগো (ঐচ্ছিক)', 'PNG/WebP, সর্বোচ্চ ৫MB', header.logoUrl, siteLogoDraft)}
+            <div>
+              <label for="site-logo-alt" class="block text-xs font-medium mb-1">লোগোর অল্ট টেক্সট</label>
+              <input id="site-logo-alt" type="text" value="${escapeHtml(settings.logoAlt || '')}" placeholder="পরিসর লোগো" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+            </div>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label for="site-name" class="block text-xs font-medium mb-1">সাইটের নাম</label>
+              <input id="site-name" type="text" value="${escapeHtml(settings.siteName)}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+            </div>
+            <div>
+              <label for="site-tagline" class="block text-xs font-medium mb-1">ট্যাগলাইন</label>
+              <input id="site-tagline" type="text" value="${escapeHtml(settings.siteTagline)}" placeholder="পড়ুন · শুনুন · ভাবুন" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-4">
+          <label class="inline-flex items-center gap-2 text-sm"><input id="site-show-search" type="checkbox" ${header.showSearch ? 'checked' : ''} class="h-4 w-4" /><span>অনুসন্ধান বাটন</span></label>
+          <label class="inline-flex items-center gap-2 text-sm"><input id="site-show-theme" type="checkbox" ${header.showThemeToggle ? 'checked' : ''} class="h-4 w-4" /><span>থিম সুইচার</span></label>
+          <label class="inline-flex items-center gap-2 text-sm"><input id="site-show-auth" type="checkbox" ${header.showAuthButton ? 'checked' : ''} class="h-4 w-4" /><span>লগইন বাটন</span></label>
+          <label class="inline-flex items-center gap-2 text-sm"><input id="site-world-menu" type="checkbox" ${isWorldMenuVisible() ? 'checked' : ''} class="h-4 w-4" /><span>বিশ্ব ও দেশ ড্রপডাউন</span></label>
+          <label class="inline-flex items-center gap-2 text-sm"><input id="site-pillars-menu" type="checkbox" ${isPillarsMenuVisible() ? 'checked' : ''} class="h-4 w-4" /><span>স্তম্ভসমূহ ড্রপডাউন</span></label>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-[var(--border-hairline)]">
+          <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-[var(--text-primary)]">হেডার মেনু</h3>
+              <p class="text-xs text-[var(--text-muted)]">ওপরের নেভিগেশন ও মোবাইল মেনু — দুটোই এখান থেকেই তৈরি হয়। সাবমেনু দিলে ডেস্কটপে ড্রপডাউন হবে।</p>
+            </div>
+            <button type="button" id="site-nav-add" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">
+              ${icons.plus('w-3.5 h-3.5')}<span>লিংক যোগ করুন</span>
+            </button>
+          </div>
+          <div id="site-nav-rows" class="space-y-2">${renderNavRows(siteNavDraft)}</div>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">হিরো সেকশন</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">মূলপাতার প্রথম অংশ: শিরোনাম, বর্ণনা, ব্যাকগ্রাউন্ড ও দুটি বাটন।</p>
+
+        <div class="space-y-3">
+          <div>
+            <label for="site-hero-title" class="block text-xs font-medium mb-1">হিরো শিরোনাম</label>
+            <input id="site-hero-title" type="text" value="${escapeHtml(hero.headline)}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+          </div>
+          <div>
+            <label for="site-hero-sub" class="block text-xs font-medium mb-1">হিরো বর্ণনা</label>
+            <textarea id="site-hero-sub" rows="3" class="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm">${escapeHtml(hero.subtitle)}</textarea>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-[240px_1fr]">
+            <div>
+              <label for="site-hero-bg-mode" class="block text-xs font-medium mb-1">ব্যাকগ্রাউন্ড</label>
+              <select id="site-hero-bg-mode" class="w-full h-10 px-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm">
+                <option value="none" ${hero.backgroundMode === 'none' ? 'selected' : ''}>সাদামাটা</option>
+                <option value="image" ${hero.backgroundMode === 'image' ? 'selected' : ''}>ছবি</option>
+                <option value="gradient" ${hero.backgroundMode === 'gradient' ? 'selected' : ''}>গ্রেডিয়েন্ট</option>
+                <option value="solid" ${hero.backgroundMode === 'solid' ? 'selected' : ''}>এক রঙ</option>
+              </select>
+            </div>
+            <div class="grid gap-2 sm:grid-cols-2">
+              <div>
+                <label for="site-hero-grad-from" class="block text-xs font-medium mb-1">গ্রেডিয়েন্ট শুরু</label>
+                <input id="site-hero-grad-from" type="color" value="${escapeHtml(hero.gradientFrom)}" class="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-1" />
+              </div>
+              <div>
+                <label for="site-hero-grad-to" class="block text-xs font-medium mb-1">গ্রেডিয়েন্ট শেষ</label>
+                <input id="site-hero-grad-to" type="color" value="${escapeHtml(hero.gradientTo)}" class="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-1" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            ${renderImagePicker('site-hero-image', 'হিরো ছবি', 'চওড়া ছবি সবচেয়ে ভালো দেখায়', hero.imageUrl, siteHeroImageDraft)}
+            <div class="space-y-2">
+              <div>
+                <label for="site-hero-image-alt" class="block text-xs font-medium mb-1">ছবির অল্ট টেক্সট</label>
+                <input id="site-hero-image-alt" type="text" value="${escapeHtml(hero.imageAlt)}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+              </div>
+              <div>
+                <label for="site-hero-solid" class="block text-xs font-medium mb-1">এক রঙের ব্যাকগ্রাউন্ড</label>
+                <input id="site-hero-solid" type="color" value="${escapeHtml(hero.solidColor)}" class="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-1" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2">
+              <p class="text-xs font-semibold">প্রধান বাটন</p>
+              <input id="site-cta-text" type="text" value="${escapeHtml(hero.ctaText)}" placeholder="প্রবন্ধ পড়ুন" class="w-full h-9 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+              <input id="site-cta-href" type="text" value="${escapeHtml(hero.ctaHref)}" placeholder="/archives" class="w-full h-9 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs font-mono" />
+              <label class="inline-flex items-center gap-1.5 text-[11px]"><input id="site-cta-visible" type="checkbox" ${hero.ctaVisible ? 'checked' : ''} class="h-3.5 w-3.5" />বাটন দেখাবে</label>
+            </div>
+            <div class="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2">
+              <p class="text-xs font-semibold">দ্বিতীয় বাটন (ঐচ্ছিক)</p>
+              <input id="site-cta2-text" type="text" value="${escapeHtml(hero.secondaryCtaText)}" placeholder="আর্কাইভ দেখুন" class="w-full h-9 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-sm" />
+              <input id="site-cta2-href" type="text" value="${escapeHtml(hero.secondaryCtaHref)}" placeholder="/archives" class="w-full h-9 px-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-reading)] text-xs font-mono" />
+              <p class="text-[11px] text-[var(--text-muted)]">লেখা ও লিংক দুটোই দিলে বাটন দেখাবে।</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">হোমপেজ সেকশন</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">সেকশন দেখান/লুকান, শিরোনাম বদলান এবং ↑↓ দিয়ে ক্রম বদলান।</p>
+        <div id="site-section-rows" class="space-y-2">${renderSectionRows(siteSectionDraft)}</div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">ফুটার</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-4">ফুটারের পরিচিতি, যোগাযোগ, সোশ্যাল আইকন ও একাধিক লিংক কলাম।</p>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-3">
+            <div>
+              <label for="site-footer-about" class="block text-xs font-medium mb-1">সংক্ষিপ্ত পরিচিতি</label>
+              <textarea id="site-footer-about" rows="3" class="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" placeholder="পরিসর — নিরপেক্ষ, বিজ্ঞাপনমুক্ত ও পাঠকবান্ধব বাংলা জ্ঞান প্ল্যাটফর্ম।">${escapeHtml(footer.about || settings.footerNote || '')}</textarea>
+            </div>
+            ${renderImagePicker('site-footer-logo', 'ফুটার লোগো (ঐচ্ছিক)', 'খালি রাখলে হেডারের লোগো/মার্ক ব্যবহার হবে', footer.logoUrl, siteFooterLogoDraft)}
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label for="site-footer-email" class="block text-xs font-medium mb-1">যোগাযোগের ইমেইল</label>
+              <input id="site-footer-email" type="email" value="${escapeHtml(settings.contactEmail)}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+            </div>
+            <div>
+              <label for="site-footer-phone" class="block text-xs font-medium mb-1">ফোন (ঐচ্ছিক)</label>
+              <input id="site-footer-phone" type="text" value="${escapeHtml(footer.phone)}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+            </div>
+            <div>
+              <label for="site-footer-address" class="block text-xs font-medium mb-1">ঠিকানা (ঐচ্ছিক)</label>
+              <input id="site-footer-address" type="text" value="${escapeHtml(footer.address)}" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-[var(--border-hairline)]">
+          <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-[var(--text-primary)]">সোশ্যাল লিংক</h3>
+              <p class="text-xs text-[var(--text-muted)]">আইকনসহ দেখানো হবে। লিংক খালি থাকলে আইকন দেখাবে না।</p>
+            </div>
+            <button type="button" id="site-social-add" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">
+              ${icons.plus('w-3.5 h-3.5')}<span>সোশ্যাল লিংক যোগ করুন</span>
+            </button>
+          </div>
+          <div id="site-social-rows" class="space-y-2">${renderSocialRows(siteSocialDraft)}</div>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-[var(--border-hairline)]">
+          <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-[var(--text-primary)]">ফুটার লিংক কলাম</h3>
+              <p class="text-xs text-[var(--text-muted)]">একাধিক কলাম যোগ করে প্রতিটিতে লিংক সাজান।</p>
+            </div>
+            <button type="button" id="site-col-add" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">
+              ${icons.plus('w-3.5 h-3.5')}<span>কলাম যোগ করুন</span>
+            </button>
+          </div>
+          <div id="site-column-rows" class="space-y-3">${renderColumnRows(siteColumnDraft)}</div>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-[var(--border-hairline)] grid gap-4 sm:grid-cols-2">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <h3 class="text-sm font-semibold text-[var(--text-primary)]">লিগ্যাল লিংক</h3>
+              <button type="button" id="site-footer-add" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border-strong)] text-[11px] font-medium hover:bg-[var(--bg-surface)] cursor-pointer">${icons.plus('w-3 h-3')}<span>যোগ করুন</span></button>
+            </div>
+            <div id="site-footer-rows" class="space-y-2">${renderLinkRows(siteFooterDraft, 'footer')}</div>
+          </div>
+          <div>
+            <label for="site-copyright" class="block text-xs font-medium mb-1">কপিরাইট লাইন</label>
+            <input id="site-copyright" type="text" value="${escapeHtml(copyright)}" placeholder="© {year} {site} — সর্বস্বত্ব সংরক্ষিত।" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
+            <p class="mt-1.5 text-[11px] text-[var(--text-muted)]"><code>{year}</code> ও <code>{site}</code> নিজে থেকেই বসে যাবে।</p>
+          </div>
+        </div>
+      </div>
+
       <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
         <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">ঘোষণা বার</h2>
         <p class="text-xs text-[var(--text-muted)] mb-4">হেডারের নিচে সব পাতায় দেখানো হবে। দর্শক বন্ধ করতে পারবে।</p>
@@ -1322,71 +1677,14 @@ function renderSiteTab(): string {
         </div>
       </div>
 
-      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
-        <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">হিরো বাটন</h2>
-        <p class="text-xs text-[var(--text-muted)] mb-4">মূলপাতার হিরোতে দেখানো প্রধান বাটন। লেখা খালি রাখলে বাটন দেখাবে না।</p>
-        <div class="grid gap-3 sm:grid-cols-[1fr_240px]">
-          <div>
-            <label for="site-cta-text" class="block text-xs font-medium mb-1">বাটনের লেখা</label>
-            <input id="site-cta-text" type="text" value="${escapeHtml(settings.heroCtaText || '')}" placeholder="প্রবন্ধ পড়ুন" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
-          </div>
-          <div>
-            <label for="site-cta-href" class="block text-xs font-medium mb-1">বাটনের লিংক</label>
-            <input id="site-cta-href" type="text" value="${escapeHtml(getHeroCtaHref())}" placeholder="/archives" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm font-mono" />
-          </div>
-        </div>
-      </div>
-
-      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
-        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
-          <div>
-            <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">হেডার মেনু</h2>
-            <p class="text-xs text-[var(--text-muted)]">ওপরের নেভিগেশন ও মোবাইল মেনু — দুটোই এখান থেকেই তৈরি হয়।</p>
-          </div>
-          <button type="button" id="site-nav-add" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">
-            ${icons.plus('w-3.5 h-3.5')}<span>লিংক যোগ করুন</span>
-          </button>
-        </div>
-        <div class="flex flex-wrap gap-4 mb-4">
-          <label class="inline-flex items-center gap-2 text-sm">
-            <input id="site-world-menu" type="checkbox" ${isWorldMenuVisible() ? 'checked' : ''} class="h-4 w-4" />
-            <span>বিশ্ব ও দেশ ড্রপডাউন</span>
-          </label>
-          <label class="inline-flex items-center gap-2 text-sm">
-            <input id="site-pillars-menu" type="checkbox" ${isPillarsMenuVisible() ? 'checked' : ''} class="h-4 w-4" />
-            <span>স্তম্ভসমূহ ড্রপডাউন</span>
-          </label>
-        </div>
-        <div id="site-nav-rows" class="space-y-2">${renderLinkRows(siteNavDraft, 'nav')}</div>
-      </div>
-
-      <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
-        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
-          <div>
-            <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">ফুটার</h2>
-            <p class="text-xs text-[var(--text-muted)]">তথ্য লিংক ও কপিরাইট লাইন।</p>
-          </div>
-          <button type="button" id="site-footer-add" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-medium hover:bg-[var(--bg-surface)] cursor-pointer">
-            ${icons.plus('w-3.5 h-3.5')}<span>লিংক যোগ করুন</span>
-          </button>
-        </div>
-        <div id="site-footer-rows" class="space-y-2 mb-4">${renderLinkRows(siteFooterDraft, 'footer')}</div>
-        <div>
-          <label for="site-copyright" class="block text-xs font-medium mb-1">কপিরাইট লাইন</label>
-          <input id="site-copyright" type="text" value="${escapeHtml(copyright)}" placeholder="© {year} {site} — সর্বস্বত্ব সংরক্ষিত।" class="w-full h-10 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" />
-          <p class="mt-1.5 text-[11px] text-[var(--text-muted)]"><code>{year}</code> ও <code>{site}</code> নিজে থেকেই বসে যাবে।</p>
-        </div>
-      </div>
-
       <div class="flex items-center gap-3">
         <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--bg-canvas)] text-sm font-semibold hover:opacity-90 cursor-pointer">
-          ${icons.check('w-4 h-4')}<span>সংরক্ষণ করুন</span>
+          ${icons.check('w-4 h-4')}<span>সেটিংস সংরক্ষণ করুন</span>
         </button>
         <button type="button" id="site-reset" class="px-4 py-2.5 rounded-lg border border-[var(--border-strong)] text-sm hover:bg-[var(--bg-surface)] cursor-pointer">ডিফল্ট ফিরিয়ে আনুন</button>
       </div>
     </form>`;
 }
-
 function renderSettingsTab(): string {
   const { settings } = getDb();
   const accents: { id: AccentPreset; label: string; swatch: string }[] = [
@@ -2319,107 +2617,359 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
     });
   });
 
-  // Site chrome: header menu, footer links, announcement and hero CTA
-  const navRows = document.getElementById('site-nav-rows');
-  const footerRows = document.getElementById('site-footer-rows');
+  // Site CMS: brand/header, hero, homepage sections, footer and announcement
+  const byId = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
+  const readLinkRow = (row: HTMLElement): NavLink => ({
+    label: row.querySelector<HTMLInputElement>('[data-field="label"]')?.value.trim() || '',
+    href: row.querySelector<HTMLInputElement>('[data-field="href"]')?.value.trim() || '',
+    openInNewTab: Boolean(row.querySelector<HTMLInputElement>('[data-field="openInNewTab"]')?.checked),
+    hideOnTablet: Boolean(row.querySelector<HTMLInputElement>('[data-field="hideOnTablet"]')?.checked),
+  });
 
-  const readRows = (container: HTMLElement | null, kind: 'nav' | 'footer'): NavLink[] => {
+  const readNavRows = (): NavLink[] => {
+    const container = byId('site-nav-rows');
     if (!container) return [];
-    return Array.from(container.querySelectorAll<HTMLElement>('[data-link-row]')).map((row) => {
-      const label = row.querySelector<HTMLInputElement>('[data-field="label"]')?.value.trim() || '';
-      const href = row.querySelector<HTMLInputElement>('[data-field="href"]')?.value.trim() || '';
-      const hideOnTablet = kind === 'nav' && Boolean(row.querySelector<HTMLInputElement>('[data-field="hideOnTablet"]')?.checked);
-      return { label, href, hideOnTablet };
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-nav-row]')).map((row) => {
+      const link = readLinkRow(row);
+      const children = Array.from(row.querySelectorAll<HTMLElement>('[data-nav-child]')).map((child) => ({
+        label: child.querySelector<HTMLInputElement>('[data-field="child-label"]')?.value.trim() || '',
+        href: child.querySelector<HTMLInputElement>('[data-field="child-href"]')?.value.trim() || '',
+        openInNewTab: Boolean(child.querySelector<HTMLInputElement>('[data-field="child-newtab"]')?.checked),
+      }));
+      if (children.length > 0) link.children = children;
+      return link;
     });
   };
 
-  const syncDrafts = () => {
-    if (siteNavDraft) siteNavDraft = readRows(navRows, 'nav');
-    if (siteFooterDraft) siteFooterDraft = readRows(footerRows, 'footer');
+  const readPlainLinks = (containerId: string): NavLink[] => {
+    const container = byId(containerId);
+    if (!container) return [];
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-link-row]')).map(readLinkRow);
   };
 
-  const paintRows = (kind: 'nav' | 'footer') => {
-    if (kind === 'nav' && navRows && siteNavDraft) navRows.innerHTML = renderLinkRows(siteNavDraft, 'nav');
-    if (kind === 'footer' && footerRows && siteFooterDraft) footerRows.innerHTML = renderLinkRows(siteFooterDraft, 'footer');
+  const readSocialRows = (): SocialLink[] => {
+    const container = byId('site-social-rows');
+    if (!container) return [];
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-social-row]')).map((row, index) => ({
+      id: row.dataset.socialId || `social-${Date.now()}-${index}`,
+      platform: (row.querySelector<HTMLSelectElement>('[data-field="platform"]')?.value || 'website') as SocialPlatform,
+      url: row.querySelector<HTMLInputElement>('[data-field="url"]')?.value.trim() || '',
+      enabled: Boolean(row.querySelector<HTMLInputElement>('[data-field="enabled"]')?.checked),
+    }));
+  };
+
+  const readColumnRows = (): FooterColumn[] => {
+    const container = byId('site-column-rows');
+    if (!container) return [];
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-col-row]')).map((row, index) => ({
+      id: row.dataset.colId || `col-${Date.now()}-${index}`,
+      title: row.querySelector<HTMLInputElement>('[data-field="col-title"]')?.value.trim() || '',
+      links: Array.from(row.querySelectorAll<HTMLElement>('[data-link-row]')).map(readLinkRow),
+    }));
+  };
+
+  const readSectionRows = (): HomeSectionConfig[] => {
+    const container = byId('site-section-rows');
+    if (!container) return [];
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-section-row]')).map((row) => ({
+      id: (row.getAttribute('data-section-id') || 'hero') as HomeSectionConfig['id'],
+      visible: Boolean(row.querySelector<HTMLInputElement>('[data-field="visible"]')?.checked),
+      title: row.querySelector<HTMLInputElement>('[data-field="title"]')?.value.trim() || '',
+      subtitle: row.querySelector<HTMLInputElement>('[data-field="subtitle"]')?.value.trim() || '',
+    }));
+  };
+
+  const paintNav = (list: NavLink[]) => {
+    const container = byId('site-nav-rows');
+    if (container) container.innerHTML = renderNavRows(list);
+  };
+  const paintSocial = (list: SocialLink[]) => {
+    const container = byId('site-social-rows');
+    if (container) container.innerHTML = renderSocialRows(list);
+  };
+  const paintColumns = (list: FooterColumn[]) => {
+    const container = byId('site-column-rows');
+    if (container) container.innerHTML = renderColumnRows(list);
+  };
+  const paintSections = (list: HomeSectionConfig[]) => {
+    const container = byId('site-section-rows');
+    if (container) container.innerHTML = renderSectionRows(list);
+  };
+
+  const move = <T,>(list: T[], index: number, delta: number): void => {
+    const next = index + delta;
+    if (next < 0 || next >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(next, 0, item);
   };
 
   document.getElementById('site-nav-add')?.addEventListener('click', () => {
-    syncDrafts();
-    siteNavDraft = [...(siteNavDraft || []), { label: '', href: '/' }];
-    paintRows('nav');
-    navRows?.querySelector<HTMLInputElement>('[data-link-row]:last-child [data-field="label"]')?.focus();
+    const list = readNavRows();
+    list.push({ label: '', href: '/' });
+    paintNav(list);
+  });
+
+  document.getElementById('site-social-add')?.addEventListener('click', () => {
+    const list = readSocialRows();
+    list.push({ id: `social-${Date.now()}`, platform: 'facebook', url: '', enabled: true });
+    paintSocial(list);
+  });
+
+  document.getElementById('site-col-add')?.addEventListener('click', () => {
+    const list = readColumnRows();
+    list.push({ id: `col-${Date.now()}`, title: '', links: [] });
+    paintColumns(list);
   });
 
   document.getElementById('site-footer-add')?.addEventListener('click', () => {
-    syncDrafts();
-    siteFooterDraft = [...(siteFooterDraft || []), { label: '', href: '/' }];
-    paintRows('footer');
-    footerRows?.querySelector<HTMLInputElement>('[data-link-row]:last-child [data-field="label"]')?.focus();
+    const container = byId('site-footer-rows');
+    if (!container) return;
+    const list = readPlainLinks('site-footer-rows');
+    list.push({ label: '', href: '/' });
+    container.innerHTML = renderLinkRows(list, 'footer');
   });
 
-  const onRowAction = (kind: 'nav' | 'footer') => (event: Event) => {
+  document.getElementById('site-form')?.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
-    const moveBtn = target.closest<HTMLButtonElement>('[data-link-move]');
-    const removeBtn = target.closest<HTMLButtonElement>('[data-link-remove]');
-    if (!moveBtn && !removeBtn) return;
-    syncDrafts();
-    const draft = kind === 'nav' ? siteNavDraft : siteFooterDraft;
-    if (!draft) return;
-    const index = Number((moveBtn || removeBtn)!.dataset.index);
-    if (Number.isNaN(index)) return;
-    if (removeBtn) draft.splice(index, 1);
-    else {
-      const next = index + Number(moveBtn!.dataset.linkMove);
-      if (next < 0 || next >= draft.length) return;
-      const [moved] = draft.splice(index, 1);
-      draft.splice(next, 0, moved);
+
+    const navMove = target.closest<HTMLButtonElement>('[data-nav-move]');
+    const navRemove = target.closest<HTMLButtonElement>('[data-nav-remove]');
+    const childAdd = target.closest<HTMLButtonElement>('[data-nav-child-add]');
+    const childRemove = target.closest<HTMLButtonElement>('[data-child-remove]');
+    if (navMove || navRemove || childAdd || childRemove) {
+      const list = readNavRows();
+      const index = Number((navMove || navRemove || childAdd || childRemove)!.dataset.index);
+      if (!Number.isNaN(index)) {
+        if (navRemove) list.splice(index, 1);
+        else if (navMove) move(list, index, Number(navMove.dataset.navMove));
+        else if (childAdd) {
+          const link = list[index];
+          if (link) link.children = [...(link.children || []), { label: '', href: '/' }];
+        } else if (childRemove) {
+          const childIndex = Number(childRemove.dataset.childIndex);
+          list[index]?.children?.splice(childIndex, 1);
+        }
+        paintNav(list);
+      }
+      return;
     }
-    paintRows(kind);
+
+    const socialMove = target.closest<HTMLButtonElement>('[data-social-move]');
+    const socialRemove = target.closest<HTMLButtonElement>('[data-social-remove]');
+    if (socialMove || socialRemove) {
+      const list = readSocialRows();
+      const index = Number((socialMove || socialRemove)!.dataset.index);
+      if (!Number.isNaN(index)) {
+        if (socialRemove) list.splice(index, 1);
+        else if (socialMove) move(list, index, Number(socialMove.dataset.socialMove));
+        paintSocial(list);
+      }
+      return;
+    }
+
+    const colMove = target.closest<HTMLButtonElement>('[data-col-move]');
+    const colRemove = target.closest<HTMLButtonElement>('[data-col-remove]');
+    const colLinkAdd = target.closest<HTMLButtonElement>('[data-col-link-add]');
+    if (colMove || colRemove || colLinkAdd) {
+      const list = readColumnRows();
+      const index = Number((colMove || colRemove || colLinkAdd)!.dataset.index);
+      if (!Number.isNaN(index)) {
+        if (colRemove) list.splice(index, 1);
+        else if (colMove) move(list, index, Number(colMove.dataset.colMove));
+        else if (colLinkAdd && list[index]) list[index].links.push({ label: '', href: '/' });
+        paintColumns(list);
+      }
+      return;
+    }
+
+    const linkMove = target.closest<HTMLButtonElement>('[data-link-move]');
+    const linkRemove = target.closest<HTMLButtonElement>('[data-link-remove]');
+    if (linkMove || linkRemove) {
+      const row = (linkMove || linkRemove)!.closest<HTMLElement>('[data-link-row]');
+      const container = row?.closest<HTMLElement>('[data-col-links]');
+      if (row && container) {
+        const columns = readColumnRows();
+        const colIndex = Number(container.closest<HTMLElement>('[data-col-row]')?.dataset.index ?? -1);
+        const index = Number((linkMove || linkRemove)!.dataset.index);
+        const column = columns.find((_, i) => i === colIndex);
+        if (column && !Number.isNaN(index)) {
+          if (linkRemove) column.links.splice(index, 1);
+          else if (linkMove) move(column.links, index, Number(linkMove.dataset.linkMove));
+          paintColumns(columns);
+        }
+      } else if (row && row.closest('#site-footer-rows')) {
+        const list = readPlainLinks('site-footer-rows');
+        const index = Number((linkMove || linkRemove)!.dataset.index);
+        if (!Number.isNaN(index)) {
+          if (linkRemove) list.splice(index, 1);
+          else if (linkMove) move(list, index, Number(linkMove.dataset.linkMove));
+          const host = byId('site-footer-rows');
+          if (host) host.innerHTML = renderLinkRows(list, 'footer');
+        }
+      }
+      return;
+    }
+
+    const sectionMove = target.closest<HTMLButtonElement>('[data-section-move]');
+    if (sectionMove) {
+      const list = readSectionRows();
+      const index = Number(sectionMove.dataset.index);
+      if (!Number.isNaN(index)) {
+        move(list, index, Number(sectionMove.dataset.sectionMove));
+        paintSections(list);
+      }
+    }
+  });
+
+  // Swap the preview in place: a full rerender would discard the unsaved form state.
+  const paintPreview = (id: string, src: string) => {
+    const preview = byId(`${id}-preview`) || byId(`${id}-preview-empty`);
+    const box = preview?.parentElement;
+    if (!box) return;
+    box.innerHTML = src
+      ? `<img id="${id}-preview" src="${src}" alt="" class="h-full w-full object-contain" />`
+      : `<span id="${id}-preview-empty" class="text-[10px] text-[var(--text-muted)]">নেই</span>`;
   };
 
-  navRows?.addEventListener('click', onRowAction('nav'));
-  footerRows?.addEventListener('click', onRowAction('footer'));
+  const bindImagePicker = (id: string, assign: (value: string | null) => void) => {
+    const fileInput = byId<HTMLInputElement>(`${id}-file`);
+    fileInput?.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const processed = await processImageUpload(file, 1200);
+        assign(processed.dataUrl);
+        paintPreview(id, processed.dataUrl);
+        showToast('ছবি প্রস্তুত — "সেটিংস সংরক্ষণ করুন" চাপুন।', 'info');
+      } catch (err) {
+        showToast((err as Error).message, 'error');
+        fileInput.value = '';
+      }
+    });
+    byId(`${id}-clear`)?.addEventListener('click', () => {
+      assign('');
+      paintPreview(id, '');
+      if (fileInput) fileInput.value = '';
+    });
+  };
+
+  bindImagePicker('site-logo', (value) => { siteLogoDraft = value; });
+  bindImagePicker('site-hero-image', (value) => { siteHeroImageDraft = value; });
+  bindImagePicker('site-footer-logo', (value) => { siteFooterLogoDraft = value; });
 
   document.getElementById('site-reset')?.addEventListener('click', () => {
-    siteNavDraft = null;
-    siteFooterDraft = null;
+    siteNavDraft = DEFAULT_NAV_LINKS.map((link) => ({ ...link }));
+    siteFooterDraft = DEFAULT_FOOTER_LINKS.map((link) => ({ ...link }));
+    siteSocialDraft = [];
+    siteColumnDraft = [];
+    siteSectionDraft = DEFAULT_HOME_SECTIONS.map((section) => ({ ...section }));
+    siteLogoDraft = '';
+    siteHeroImageDraft = '';
+    siteFooterLogoDraft = '';
     updateSettings({
       navLinks: undefined,
       footerLinks: undefined,
       footerCopyright: undefined,
-      heroCtaText: 'প্রবন্ধ পড়ুন',
+      siteName: INITIAL_SETTINGS.siteName,
+      siteTagline: INITIAL_SETTINGS.siteTagline,
+      heroHeadline: INITIAL_SETTINGS.heroHeadline,
+      heroSubtitle: INITIAL_SETTINGS.heroSubtitle,
+      heroCtaText: INITIAL_SETTINGS.heroCtaText,
+      contactEmail: INITIAL_SETTINGS.contactEmail,
       heroCtaHref: undefined,
+      heroCtaVisible: undefined,
+      heroSecondaryCtaText: undefined,
+      heroSecondaryCtaHref: undefined,
+      heroBackgroundMode: undefined,
+      heroImageUrl: undefined,
+      heroImageAlt: undefined,
+      heroGradientFrom: undefined,
+      heroGradientTo: undefined,
+      heroSolidColor: undefined,
+      homeSections: undefined,
+      footerAbout: undefined,
+      footerLogoUrl: undefined,
+      footerPhone: undefined,
+      footerAddress: undefined,
+      footerColumns: undefined,
+      socialLinks: undefined,
+      logoUrl: undefined,
+      logoAlt: undefined,
+      showHeaderSearch: undefined,
+      showHeaderThemeToggle: undefined,
+      showHeaderAuthButton: undefined,
       showWorldMenu: undefined,
       showPillarsMenu: undefined,
       announcement: undefined,
     });
-    showToast('হেডার, ফুটার ও ঘোষণা ডিফল্টে ফেরানো হয়েছে।', 'info');
+    showToast('সাইটের সব সেটিংস ডিফল্টে ফেরানো হয়েছে।', 'info');
     rerender();
   });
 
   document.getElementById('site-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const cleanNav = readRows(navRows, 'nav').filter((link) => link.label && link.href);
-    const cleanFooter = readRows(footerRows, 'footer').filter((link) => link.label && link.href);
-    updateSettings({
+    const cleanNav = readNavRows().filter((link) => link.label && link.href);
+    const cleanFooter = readPlainLinks('site-footer-rows').filter((link) => link.label && link.href);
+    const cleanColumns = readColumnRows()
+      .map((col) => ({ ...col, links: col.links.filter((link) => link.label && link.href) }))
+      .filter((col) => col.title || col.links.length > 0);
+    const cleanSocial = readSocialRows().filter((item) => item.url);
+    const sections = readSectionRows();
+
+    const patch: Partial<SiteSettings> = {
+      siteName: byId<HTMLInputElement>('site-name')?.value.trim() || 'পরিসর',
+      siteTagline: byId<HTMLInputElement>('site-tagline')?.value.trim() || '',
+      contactEmail: byId<HTMLInputElement>('site-footer-email')?.value.trim() || '',
+      logoAlt: byId<HTMLInputElement>('site-logo-alt')?.value.trim() || undefined,
+      showHeaderSearch: Boolean(byId<HTMLInputElement>('site-show-search')?.checked),
+      showHeaderThemeToggle: Boolean(byId<HTMLInputElement>('site-show-theme')?.checked),
+      showHeaderAuthButton: Boolean(byId<HTMLInputElement>('site-show-auth')?.checked),
+      showWorldMenu: Boolean(byId<HTMLInputElement>('site-world-menu')?.checked),
+      showPillarsMenu: Boolean(byId<HTMLInputElement>('site-pillars-menu')?.checked),
       navLinks: cleanNav,
       footerLinks: cleanFooter,
-      footerCopyright: (document.getElementById('site-copyright') as HTMLInputElement).value.trim() || undefined,
-      heroCtaText: (document.getElementById('site-cta-text') as HTMLInputElement).value.trim(),
-      heroCtaHref: (document.getElementById('site-cta-href') as HTMLInputElement).value.trim() || undefined,
-      showWorldMenu: (document.getElementById('site-world-menu') as HTMLInputElement).checked,
-      showPillarsMenu: (document.getElementById('site-pillars-menu') as HTMLInputElement).checked,
+
+      heroHeadline: byId<HTMLInputElement>('site-hero-title')?.value.trim() || '',
+      heroSubtitle: byId<HTMLTextAreaElement>('site-hero-sub')?.value.trim() || '',
+      heroCtaText: byId<HTMLInputElement>('site-cta-text')?.value.trim() || '',
+      heroCtaHref: byId<HTMLInputElement>('site-cta-href')?.value.trim() || undefined,
+      heroCtaVisible: Boolean(byId<HTMLInputElement>('site-cta-visible')?.checked),
+      heroSecondaryCtaText: byId<HTMLInputElement>('site-cta2-text')?.value.trim() || undefined,
+      heroSecondaryCtaHref: byId<HTMLInputElement>('site-cta2-href')?.value.trim() || undefined,
+      heroBackgroundMode: (byId<HTMLSelectElement>('site-hero-bg-mode')?.value || 'none') as SiteSettings['heroBackgroundMode'],
+      heroImageAlt: byId<HTMLInputElement>('site-hero-image-alt')?.value.trim() || undefined,
+      heroGradientFrom: byId<HTMLInputElement>('site-hero-grad-from')?.value || undefined,
+      heroGradientTo: byId<HTMLInputElement>('site-hero-grad-to')?.value || undefined,
+      heroSolidColor: byId<HTMLInputElement>('site-hero-solid')?.value || undefined,
+      homeSections: sections,
+
+      footerAbout: byId<HTMLTextAreaElement>('site-footer-about')?.value.trim() || undefined,
+      footerPhone: byId<HTMLInputElement>('site-footer-phone')?.value.trim() || undefined,
+      footerAddress: byId<HTMLInputElement>('site-footer-address')?.value.trim() || undefined,
+      footerCopyright: byId<HTMLInputElement>('site-copyright')?.value.trim() || undefined,
+      footerColumns: cleanColumns,
+      socialLinks: cleanSocial,
       announcement: {
-        enabled: (document.getElementById('site-ann-enabled') as HTMLInputElement).checked,
-        text: (document.getElementById('site-ann-text') as HTMLInputElement).value.trim(),
-        href: (document.getElementById('site-ann-href') as HTMLInputElement).value.trim(),
+        enabled: Boolean(byId<HTMLInputElement>('site-ann-enabled')?.checked),
+        text: byId<HTMLInputElement>('site-ann-text')?.value.trim() || '',
+        href: byId<HTMLInputElement>('site-ann-href')?.value.trim() || '',
       },
-    });
+    };
+    if (siteLogoDraft !== null) patch.logoUrl = siteLogoDraft || undefined;
+    if (siteHeroImageDraft !== null) patch.heroImageUrl = siteHeroImageDraft || undefined;
+    if (siteFooterLogoDraft !== null) patch.footerLogoUrl = siteFooterLogoDraft || undefined;
+
+    updateSettings(patch);
+    siteLogoDraft = null;
+    siteHeroImageDraft = null;
+    siteFooterLogoDraft = null;
     siteNavDraft = cleanNav;
     siteFooterDraft = cleanFooter;
-    await finishRemoteSave('সাইটের হেডার, ফুটার ও ঘোষণা সংরক্ষিত হয়েছে।', rerender);
+    siteColumnDraft = cleanColumns;
+    siteSocialDraft = cleanSocial;
+    siteSectionDraft = sections;
+    await finishRemoteSave('সাইটের সব সেটিংস সংরক্ষিত হয়েছে।', rerender);
   });
-
   // Settings events
   document.getElementById('admin-settings-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();

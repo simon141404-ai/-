@@ -4,7 +4,16 @@
  * The values live inside the `site_settings.general` JSON blob, so a new field
  * needs no migration: an absent key simply falls back to the defaults below.
  */
-import type { Announcement, NavLink, SiteSettings } from '../types';
+import type {
+  Announcement,
+  FooterColumn,
+  HomeSectionConfig,
+  HomeSectionId,
+  NavLink,
+  SiteSettings,
+  SocialLink,
+  SocialPlatform,
+} from '../types';
 import { getDb } from './dataStore';
 import { toBnDigits } from '../utils/format';
 
@@ -28,18 +37,86 @@ export const DEFAULT_HERO_CTA_HREF = '/archives';
 
 export const DEFAULT_ANNOUNCEMENT: Announcement = { enabled: false, text: '', href: '' };
 
+export const DEFAULT_HOME_SECTIONS: HomeSectionConfig[] = [
+  { id: 'hero', visible: true, title: '', subtitle: '' },
+  { id: 'latest', visible: true, title: 'সর্বশেষ লেখা', subtitle: '' },
+  { id: 'world', visible: true, title: 'বিশ্ব ও বাংলাদেশ পরিচিতি', subtitle: '' },
+  { id: 'pillars', visible: true, title: 'জ্ঞানস্তম্ভসমূহ', subtitle: '' },
+  {
+    id: 'feed',
+    visible: true,
+    title: 'সর্বশেষ প্রবন্ধসমূহ',
+    subtitle: 'স্তম্ভ, বিষয় বা কীওয়ার্ড দিয়ে মুহূর্তেই খুঁজে নিন আপনার প্রয়োজনীয় লেখা।',
+  },
+  {
+    id: 'collections',
+    visible: true,
+    title: 'পাঠ-তালিকাসমূহ',
+    subtitle:
+      'একই বিষয়ের প্রবন্ধগুলো ধারাবাহিকভাবে পড়ার জন্য নির্বাচিত তালিকা—একটি শেষ করেই পরের পর্বটি সহজেই খুঁজে নিন।',
+  },
+  {
+    id: 'writers',
+    visible: true,
+    title: 'লেখক ও অবদানকারী',
+    subtitle: 'লেখকভিত্তিক সব প্রকাশিত লেখা এক জায়গায় খুঁজে নিন।',
+  },
+  {
+    id: 'index',
+    visible: true,
+    title: 'স্তম্ভভিত্তিক সূচি',
+    subtitle: '১২টি মূল জ্ঞানস্তম্ভ—প্রতিটিতে প্রকাশিত লেখার সংখ্যা ও সর্বশেষ প্রবন্ধ এক নজরে।',
+  },
+];
+
+export const SECTION_LABELS: Record<HomeSectionId, string> = {
+  hero: 'হিরো ও নির্বাচিত লেখা',
+  latest: 'সর্বশেষ লেখা স্ট্রিপ',
+  world: 'বিশ্ব ও বাংলাদেশ স্ট্রিপ',
+  pillars: 'জ্ঞানস্তম্ভ স্ট্রিপ',
+  feed: 'সর্বশেষ প্রবন্ধ ও ফিল্টার',
+  collections: 'পাঠ-তালিকা',
+  writers: 'লেখক তালিকা',
+  index: 'স্তম্ভভিত্তিক সূচি',
+};
+
+export const SOCIAL_LABELS: Record<SocialPlatform, string> = {
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+  x: 'X (Twitter)',
+  linkedin: 'LinkedIn',
+  instagram: 'Instagram',
+  telegram: 'Telegram',
+  whatsapp: 'WhatsApp',
+  email: 'ইমেইল',
+  rss: 'RSS',
+  website: 'ওয়েবসাইট',
+};
+
 const ANNOUNCEMENT_DISMISS_KEY = 'porishor_announcement_dismissed_v1';
 
 function settings(): SiteSettings {
   return getDb().settings;
 }
 
+function cleanLink(link: NavLink): NavLink | null {
+  if (!link || typeof link.label !== 'string' || typeof link.href !== 'string') return null;
+  const label = link.label.trim();
+  const href = link.href.trim();
+  if (!label || !href) return null;
+  const clean: NavLink = { label, href };
+  if (link.hideOnTablet) clean.hideOnTablet = true;
+  if (link.openInNewTab) clean.openInNewTab = true;
+  const children = Array.isArray(link.children)
+    ? link.children.map(cleanLink).filter((child): child is NavLink => Boolean(child))
+    : [];
+  if (children.length > 0) clean.children = children;
+  return clean;
+}
+
 function cleanLinks(links: NavLink[] | undefined, fallback: NavLink[]): NavLink[] {
   if (!Array.isArray(links)) return fallback;
-  return links
-    .filter((link) => link && typeof link.label === 'string' && typeof link.href === 'string')
-    .map((link) => ({ label: link.label.trim(), href: link.href.trim(), hideOnTablet: Boolean(link.hideOnTablet) }))
-    .filter((link) => link.label && link.href);
+  return links.map(cleanLink).filter((link): link is NavLink => Boolean(link));
 }
 
 export function getNavLinks(): NavLink[] {
@@ -56,6 +133,180 @@ export function isWorldMenuVisible(): boolean {
 
 export function isPillarsMenuVisible(): boolean {
   return settings().showPillarsMenu !== false;
+}
+
+// ---------------------------------------------------------------- header chrome
+
+export interface HeaderChrome {
+  logoUrl: string;
+  logoAlt: string;
+  showSearch: boolean;
+  showThemeToggle: boolean;
+  showAuthButton: boolean;
+}
+
+export function getHeaderChrome(): HeaderChrome {
+  const site = settings();
+  return {
+    logoUrl: (site.logoUrl || '').trim(),
+    logoAlt: (site.logoAlt || '').trim() || site.siteName || 'পরিসর',
+    showSearch: site.showHeaderSearch !== false,
+    showThemeToggle: site.showHeaderThemeToggle !== false,
+    showAuthButton: site.showHeaderAuthButton !== false,
+  };
+}
+
+// ------------------------------------------------------------------ hero chrome
+
+export interface HeroChrome {
+  headline: string;
+  subtitle: string;
+  ctaText: string;
+  ctaHref: string;
+  ctaVisible: boolean;
+  secondaryCtaText: string;
+  secondaryCtaHref: string;
+  backgroundMode: 'none' | 'image' | 'gradient' | 'solid';
+  imageUrl: string;
+  imageAlt: string;
+  gradientFrom: string;
+  gradientTo: string;
+  solidColor: string;
+}
+
+export function getHeroChrome(): HeroChrome {
+  const site = settings();
+  const mode = site.heroBackgroundMode;
+  return {
+    headline: site.heroHeadline || '',
+    subtitle: site.heroSubtitle || '',
+    ctaText: site.heroCtaText || '',
+    ctaHref: getHeroCtaHref(),
+    ctaVisible: site.heroCtaVisible !== false && Boolean(site.heroCtaText),
+    secondaryCtaText: site.heroSecondaryCtaText || '',
+    secondaryCtaHref: site.heroSecondaryCtaHref || '',
+    backgroundMode: mode === 'image' || mode === 'gradient' || mode === 'solid' ? mode : 'none',
+    imageUrl: site.heroImageUrl || '',
+    imageAlt: site.heroImageAlt || '',
+    gradientFrom: site.heroGradientFrom || '#1B5E43',
+    gradientTo: site.heroGradientTo || '#0f2f24',
+    solidColor: site.heroSolidColor || '#1B5E43',
+  };
+}
+
+/** Inline style + readable text colour for the hero banner. */
+export function getHeroBanner(): { style: string; onDark: boolean; hasBackground: boolean } {
+  const hero = getHeroChrome();
+  if (hero.backgroundMode === 'image' && hero.imageUrl) {
+    return {
+      style: `background-image:linear-gradient(rgba(9,24,19,.55),rgba(9,24,19,.72)),url('${hero.imageUrl.replace(/'/g, "%27")}');background-size:cover;background-position:center;`,
+      onDark: true,
+      hasBackground: true,
+    };
+  }
+  if (hero.backgroundMode === 'gradient') {
+    return {
+      style: `background-image:linear-gradient(135deg,${hero.gradientFrom},${hero.gradientTo});`,
+      onDark: true,
+      hasBackground: true,
+    };
+  }
+  if (hero.backgroundMode === 'solid') {
+    return { style: `background-color:${hero.solidColor};`, onDark: true, hasBackground: true };
+  }
+  return { style: '', onDark: false, hasBackground: false };
+}
+
+// ---------------------------------------------------------------- home sections
+
+export function getHomeSections(): HomeSectionConfig[] {
+  const stored = settings().homeSections;
+  if (!Array.isArray(stored) || stored.length === 0) return DEFAULT_HOME_SECTIONS.map((s) => ({ ...s }));
+  const byId = new Map<HomeSectionId, HomeSectionConfig>();
+  for (const item of stored) {
+    if (!item || typeof item.id !== 'string') continue;
+    const fallback = DEFAULT_HOME_SECTIONS.find((s) => s.id === item.id);
+    if (!fallback) continue;
+    byId.set(item.id, {
+      id: item.id,
+      visible: item.visible !== false,
+      title: typeof item.title === 'string' && item.title.trim() ? item.title : fallback.title,
+      subtitle: typeof item.subtitle === 'string' ? item.subtitle : fallback.subtitle,
+    });
+  }
+  const ordered = stored
+    .map((item) => byId.get(item?.id as HomeSectionId))
+    .filter((item): item is HomeSectionConfig => Boolean(item));
+  for (const fallback of DEFAULT_HOME_SECTIONS) {
+    if (!ordered.some((item) => item.id === fallback.id)) ordered.push({ ...fallback });
+  }
+  return ordered;
+}
+
+export function getHomeSection(id: HomeSectionId): HomeSectionConfig {
+  return getHomeSections().find((s) => s.id === id) ?? DEFAULT_HOME_SECTIONS.find((s) => s.id === id)!;
+}
+
+/** `order:<n>` + `hidden` attributes for a homepage section. */
+export function sectionAttrs(id: HomeSectionId): { style: string; hiddenClass: string } {
+  const sections = getHomeSections();
+  const index = sections.findIndex((s) => s.id === id);
+  const visible = sections[index]?.visible !== false;
+  return { style: `order:${index < 0 ? 0 : index}`, hiddenClass: visible ? '' : 'hidden' };
+}
+
+export function sectionTitle(id: HomeSectionId): string {
+  return getHomeSection(id).title;
+}
+
+export function sectionSubtitle(id: HomeSectionId): string {
+  return getHomeSection(id).subtitle;
+}
+
+// ---------------------------------------------------------------- footer chrome
+
+export interface FooterChrome {
+  about: string;
+  logoUrl: string;
+  phone: string;
+  address: string;
+  columns: FooterColumn[];
+  social: SocialLink[];
+  hasCustomSocial: boolean;
+}
+
+export function getFooterChrome(): FooterChrome {
+  const site = settings();
+  const columns = Array.isArray(site.footerColumns)
+    ? site.footerColumns
+        .filter((col) => col && typeof col.title === 'string')
+        .map((col) => ({
+          id: col.id || `col-${col.title}`,
+          title: col.title.trim(),
+          links: cleanLinks(col.links, []),
+        }))
+        .filter((col) => col.title || col.links.length > 0)
+    : [];
+  const social = Array.isArray(site.socialLinks)
+    ? site.socialLinks
+        .filter((item) => item && typeof item.url === 'string')
+        .map((item) => ({
+          id: item.id || `social-${item.platform}`,
+          platform: item.platform,
+          url: item.url.trim(),
+          enabled: item.enabled !== false,
+        }))
+        .filter((item) => item.enabled && item.url)
+    : [];
+  return {
+    about: (site.footerAbout || '').trim(),
+    logoUrl: (site.footerLogoUrl || '').trim(),
+    phone: (site.footerPhone || '').trim(),
+    address: (site.footerAddress || '').trim(),
+    columns,
+    social,
+    hasCustomSocial: Array.isArray(site.socialLinks),
+  };
 }
 
 export function getHeroCtaHref(): string {
