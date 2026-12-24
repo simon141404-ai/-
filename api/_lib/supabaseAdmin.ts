@@ -108,7 +108,10 @@ export async function listActiveSubscribers(config: ServiceConfig): Promise<Subs
   return (await response.json()) as SubscriberRow[];
 }
 
-/** True when the caller presents a Supabase session belonging to an admin profile. */
+/** The one account allowed to hold CMS privileges; mirrors OWNER_ADMIN_EMAIL in the app. */
+const OWNER_ADMIN_EMAIL = 'simon141.404@gmail.com';
+
+/** True when the caller presents a Supabase session belonging to the owner admin profile. */
 export async function isAdminRequest(config: ServiceConfig, authorization: string | null): Promise<boolean> {
   const token = (authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return false;
@@ -118,8 +121,10 @@ export async function isAdminRequest(config: ServiceConfig, authorization: strin
       signal: AbortSignal.timeout(8_000),
     });
     if (!userResponse.ok) return false;
-    const user = (await userResponse.json()) as { id?: string };
+    const user = (await userResponse.json()) as { id?: string; email?: string };
     if (!user.id) return false;
+    // The admin_users row alone is not enough: only the owner address may act as admin.
+    if ((user.email || '').trim().toLowerCase() !== OWNER_ADMIN_EMAIL) return false;
     const profileResponse = await fetch(
       `${config.url}/rest/v1/admin_users?select=role,is_active&user_id=eq.${encodeURIComponent(user.id)}&limit=1`,
       { headers: serviceHeaders(config.key), signal: AbortSignal.timeout(8_000) },

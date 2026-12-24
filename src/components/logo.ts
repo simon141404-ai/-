@@ -1,4 +1,13 @@
 /**
+ * Square "প" badge that sits left of the wordmark in the header and footer.
+ * Kept as plain Tailwind classes so both places share one definition.
+ */
+export function renderBrandBadge(size: 'sm' | 'lg' = 'sm'): string {
+  const scale = size === 'lg' ? 'text-[22px] px-3 py-1.5' : 'text-[17px] px-2.5 py-1';
+  return `<span class="porishor-brand-badge inline-flex items-center justify-center rounded-md bg-emerald-800 ${scale} font-bold leading-none text-white">প</span>`;
+}
+
+/**
  * Inline Porishor mark: horizon arc, open book page, sound bars.
  * Strokes use currentColor and var(--accent) so one file works in light and dark themes.
  */

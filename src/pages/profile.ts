@@ -18,6 +18,7 @@ import {
   saveReaderPrefs,
 } from '../services/readerPrefs';
 import { subscribeNewsletter } from '../services/newsletter';
+import { clearReadingHistory, getDb, getReadingHistory } from '../services/dataStore';
 
 interface MyComment {
   id: string;
@@ -32,6 +33,7 @@ const TABS = [
   { id: 'profile', label: 'প্রোফাইল' },
   { id: 'preferences', label: 'পছন্দসমূহ' },
   { id: 'comments', label: 'আমার মন্তব্য' },
+  { id: 'history', label: 'পড়ার ইতিহাস' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -183,7 +185,49 @@ export function renderProfilePage(params: URLSearchParams): string {
         </section>`
           : ''
       }
+
+      ${
+        activeTab === 'history'
+          ? `
+        <section class="mt-6">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <p class="text-[12.5px] text-[var(--text-muted)]">এই ব্রাউজারে যেসব লেখা পড়েছেন, নতুনগুলো আগে।</p>
+            <button type="button" data-clear-history class="h-8 shrink-0 rounded-full border border-[var(--border-strong)] px-3.5 text-[11.5px] font-semibold text-[var(--text-secondary)] hover:border-[var(--status-error)] hover:text-[var(--status-error)] cursor-pointer">ইতিহাস মুছুন</button>
+          </div>
+          <div id="profile-history" class="space-y-3" aria-live="polite">
+            ${renderReadingHistory()}
+          </div>
+        </section>`
+          : ''
+      }
     </main>`;
+}
+
+/** Reading history rows; ids are resolved against the live database. */
+function renderReadingHistory(): string {
+  const entries = getReadingHistory(30);
+  if (entries.length === 0) {
+    return `<p class="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-6 text-center text-[12.5px] text-[var(--text-muted)]">এখনো কোনো লেখা পড়া হয়নি। কোনো প্রবন্ধ খুললে সেটি এখানে জমা হবে।</p>`;
+  }
+  const posts = getDb().posts;
+  const rows = entries
+    .map((entry) => {
+      const post = posts.find((item) => item.id === entry.postId);
+      if (!post) return '';
+      return `
+        <article class="flex items-start gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-4">
+          <span class="mt-0.5 shrink-0 text-[var(--text-muted)]">${icons.bookOpen('w-4 h-4')}</span>
+          <div class="min-w-0 flex-1">
+            <a href="/post/${encodeURIComponent(post.slug)}" data-link class="block text-[13.5px] font-semibold leading-snug text-[var(--text-primary)] hover:text-[var(--accent-text)]">${escapeHtml(post.title)}</a>
+            <p class="mt-1 text-[11px] text-[var(--text-muted)]">${escapeHtml(post.authorName)} · ${escapeHtml(formatDhakaDate(entry.viewedAt))}</p>
+          </div>
+        </article>`;
+    })
+    .filter(Boolean);
+  if (rows.length === 0) {
+    return `<p class="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-6 text-center text-[12.5px] text-[var(--text-muted)]">এই লেখাগুলো আর সাইটে নেই।</p>`;
+  }
+  return rows.join('');
 }
 
 function renderMyComment(comment: MyComment): string {
@@ -223,19 +267,23 @@ export function bindProfilePageEvents(): void {
   const status = document.getElementById('profile-status');
   const avatarInput = document.getElementById('profile-avatar') as HTMLInputElement | null;
 
-  void loadReaderProfile().then((profile) => {
-    if (!profile) return;
-    const nameInput = document.getElementById('profile-name') as HTMLInputElement | null;
-    if (nameInput && !nameInput.value.trim()) nameInput.value = profile.displayName;
-    if (avatarInput) avatarInput.value = profile.avatarUrl;
-    if (profile.avatarUrl) {
-      const avatar = document.querySelector<HTMLElement>('[data-profile-avatar]');
-      if (avatar) {
-        avatar.innerHTML = `<img src="${escapeHtml(profile.avatarUrl)}" alt="" class="h-14 w-14 rounded-full object-cover" />`;
-        avatar.classList.remove('bg-[var(--accent)]', 'text-[var(--bg-canvas)]');
+  // Best effort: a missing /api/profile (e.g. `vite dev`) must not surface as an
+  // unhandled rejection, so the chain always ends in a catch.
+  void loadReaderProfile()
+    .catch(() => null)
+    .then((profile) => {
+      if (!profile) return;
+      const nameInput = document.getElementById('profile-name') as HTMLInputElement | null;
+      if (nameInput && !nameInput.value.trim()) nameInput.value = profile.displayName;
+      if (avatarInput) avatarInput.value = profile.avatarUrl;
+      if (profile.avatarUrl) {
+        const avatar = document.querySelector<HTMLElement>('[data-profile-avatar]');
+        if (avatar) {
+          avatar.innerHTML = `<img src="${escapeHtml(profile.avatarUrl)}" alt="" class="h-14 w-14 rounded-full object-cover" />`;
+          avatar.classList.remove('bg-[var(--accent)]', 'text-[var(--bg-canvas)]');
+        }
       }
-    }
-  });
+    });
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -340,6 +388,13 @@ export function bindProfilePageEvents(): void {
         el.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
     });
+  });
+
+  const historyHost = document.getElementById('profile-history');
+  document.querySelector('[data-clear-history]')?.addEventListener('click', () => {
+    clearReadingHistory();
+    if (historyHost) historyHost.innerHTML = renderReadingHistory();
+    showToast('পড়ার ইতিহাস মুছে ফেলা হয়েছে।', 'success');
   });
 
   const commentsHost = document.getElementById('profile-comments');

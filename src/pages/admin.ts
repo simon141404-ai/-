@@ -236,18 +236,47 @@ export function renderAdminDashboard(): string {
     robots: 'noindex, nofollow',
   });
 
-  const navItems: { id: AdminTab; label: string }[] = [
-    { id: 'overview', label: 'পরিসংখ্যান' },
-    { id: 'articles', label: 'প্রবন্ধসমূহ' },
-    { id: 'editor', label: editingPostId ? 'সম্পাদনা' : 'নতুন প্রবন্ধ' },
-    { id: 'taxonomy', label: 'স্তম্ভ ও বিষয়' },
-    { id: 'media', label: 'মিডিয়া' },
-    { id: 'authors', label: 'লেখক ও ব্যবহারকারী' },
-    { id: 'comments', label: 'মন্তব্যসমূহ' },
-    { id: 'messages', label: `বার্তা${unreadCount > 0 ? ` (${toBnDigits(unreadCount)})` : ''}` },
-    { id: 'pages', label: 'পাতা' },
-    { id: 'site', label: 'সাইট ও নেভিগেশন' },
-    { id: 'settings', label: 'সেটিংস' },
+  const db = getDb();
+  const countBy = (status: Post['status']) => db.posts.filter((post) => post.status === status).length;
+  const navGroups: {
+    title: string;
+    items: { id: AdminTab; label: string; filter?: (typeof articleFilter); count?: number }[];
+  }[] = [
+    {
+      title: 'প্রধান',
+      items: [
+        { id: 'overview', label: 'ওভারভিউ' },
+        { id: 'editor', label: editingPostId ? 'সম্পাদনা' : '+ নতুন কনটেন্ট' },
+        { id: 'articles', label: 'সব কনটেন্ট', count: db.posts.length },
+      ],
+    },
+    {
+      title: 'প্রকাশনা ওয়ার্কফ্লো',
+      items: [
+        { id: 'articles', filter: 'published', label: 'প্রকাশিত', count: countBy('published') },
+        { id: 'articles', filter: 'draft', label: 'খসড়া', count: countBy('draft') },
+        { id: 'articles', filter: 'scheduled', label: 'শিডিউলড', count: countBy('scheduled') },
+        { id: 'articles', filter: 'pending', label: 'পর্যালোচনা', count: countBy('pending') },
+      ],
+    },
+    {
+      title: 'বিভাগ ও লাইব্রেরি',
+      items: [
+        { id: 'media', label: 'মিডিয়া লাইব্রেরি', count: db.media.length },
+        { id: 'taxonomy', label: 'বিভাগ ও ট্যাগ' },
+        { id: 'authors', label: 'লেখক', count: (db.authors || []).length },
+        { id: 'pages', label: 'পাতা', count: (settings.customPages || []).length },
+      ],
+    },
+    {
+      title: 'ব্যবস্থাপনা ও সেটিংস',
+      items: [
+        { id: 'comments', label: 'মন্তব্য' },
+        { id: 'messages', label: 'বার্তা', count: unreadCount },
+        { id: 'site', label: 'সাইট ও নেভিগেশন' },
+        { id: 'settings', label: 'CMS সেটিংস' },
+      ],
+    },
   ];
 
   let bodyHtml = '';
@@ -264,7 +293,8 @@ export function renderAdminDashboard(): string {
   else if (activeTab === 'settings') bodyHtml = renderSettingsTab();
 
   return `
-    <div class="page-enter max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+    <div class="page-enter bg-[#F6FAF7] dark:bg-transparent min-h-[calc(100vh-4rem)]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
       <!-- Top Admin Bar -->
       <div class="pb-6 mb-6 border-b border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -287,28 +317,49 @@ export function renderAdminDashboard(): string {
 
       <!-- Layout: Responsive Nav Strip + Content Workspace -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <nav aria-label="সম্পাদক মেনু" class="lg:col-span-2 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar pb-2 lg:pb-0">
-          ${navItems
+        <nav aria-label="সম্পাদক মেনু" class="lg:col-span-3 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar pb-2 lg:pb-3 lg:gap-0">
+          ${navGroups
             .map(
-              (item) => `
+              (group) => `
+          <div class="contents lg:block">
+            <p class="hidden lg:block px-2.5 pt-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#6B8F7C] first:pt-1">${escapeHtml(group.title)}</p>
+            ${group.items
+              .map((item) => {
+                // A workflow row stays lit only while the articles tab shows that status.
+                const workflowFilter = ['published', 'draft', 'scheduled', 'pending'].includes(articleFilter);
+                const active = item.filter
+                  ? activeTab === item.id && articleFilter === item.filter
+                  : activeTab === item.id && !(item.id === 'articles' && workflowFilter);
+                return `
             <button
               type="button"
               data-admin-tab="${item.id}"
-              class="px-3.5 py-2.5 rounded-lg text-sm font-medium text-left whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                activeTab === item.id
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
+              ${item.filter ? `data-art-preset="${item.filter}"` : ''}
+              aria-current="${active ? 'page' : 'false'}"
+              class="group flex items-center gap-2 px-2.5 py-2 rounded-lg text-[13px] font-medium text-left whitespace-nowrap shrink-0 transition-colors cursor-pointer w-full ${
+                active
+                  ? 'bg-[#1B4332] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:bg-[#1B4332]/8 hover:text-[#1B4332]'
               }"
             >
-              ${escapeHtml(item.label)}
-            </button>`,
+              <span class="truncate">${escapeHtml(item.label)}</span>
+              ${
+                item.count !== undefined
+                  ? `<span class="ml-auto pl-2 text-[11px] tabular-nums ${active ? 'text-white/80' : 'text-[var(--text-muted)]'}">${toBnDigits(item.count)}</span>`
+                  : ''
+              }
+            </button>`;
+              })
+              .join('')}
+          </div>`,
             )
             .join('')}
         </nav>
 
-        <section class="lg:col-span-10 min-w-0">
+        <section class="lg:col-span-9 min-w-0">
           ${bodyHtml}
         </section>
+      </div>
       </div>
     </div>
   `;
@@ -1934,6 +1985,9 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
   document.querySelectorAll<HTMLButtonElement>('[data-admin-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeTab = (btn.dataset.adminTab as AdminTab) || 'overview';
+      const preset = btn.dataset.artPreset as (typeof articleFilter) | undefined;
+      if (preset) articleFilter = preset;
+      else if (activeTab === 'articles') articleFilter = 'all';
       if (activeTab !== 'editor') editingPostId = null;
       pendingDeletePostId = null;
       rerender();

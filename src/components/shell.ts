@@ -8,7 +8,7 @@ import {
   initializeRemoteData,
 } from '../services/dataStore';
 import { NEWSLETTER_EMAIL_RE, subscribeNewsletter } from '../services/newsletter';
-import { attachOwnerAdminProfile } from '../services/authService';
+import { attachOwnerAdminProfile, isAdminAuthenticated, isOwnerAdminEmail } from '../services/authService';
 import type { AdminDistrict, AdminDivision, CountryEntry } from '../data/worldTypes';
 import type { NavLink, SocialLink } from '../types';
 import { CONTINENTS, getCountriesByContinent, getWorldStats } from '../data/worldGeo';
@@ -27,7 +27,7 @@ import {
   SOCIAL_LABELS,
 } from '../services/siteChrome';
 import { getPillarIcon, icons } from './icons';
-import { renderBrandMark } from './logo';
+import { renderBrandBadge } from './logo';
 import {
   sendReaderEmailOtp,
   signInReaderWithPassword,
@@ -59,17 +59,15 @@ import {
 
 
 function renderBrandLogo(extraClass = '', logoUrl = '', logoAlt = ''): string {
-  if (logoUrl) {
-    return `
-    <span class="porishor-brand ${extraClass}">
-      <img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(logoAlt)}" class="h-8 w-auto max-w-[160px] object-contain" decoding="async" />
-      <span class="porishor-brand-name">${escapeHtml(getDb().settings.siteName || 'পরিসর')}</span>
-    </span>`;
-  }
+  const name = escapeHtml(getDb().settings.siteName || 'পরিসর');
+  const badgeSize = extraClass.includes('footer') ? 'lg' : 'sm';
+  const mark = logoUrl
+    ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(logoAlt)}" class="h-8 w-auto max-w-[160px] object-contain" decoding="async" />`
+    : renderBrandBadge(badgeSize);
   return `
     <span class="porishor-brand ${extraClass}">
-      ${renderBrandMark('porishor-brand-mark')}
-      <span class="porishor-brand-name">${escapeHtml(getDb().settings.siteName || 'পরিসর')}</span>
+      ${mark}
+      <span class="porishor-brand-name">${name}</span>
     </span>`;
 }
 
@@ -319,7 +317,7 @@ export function renderHeader(currentPath: string): string {
             </button>
             <div
               id="nav-auth-popover"
-              class="hidden absolute right-0 top-full mt-4 w-[340px] sm:w-[360px] liquid-popover px-4 pt-4 pb-5 sm:px-5 sm:pt-5 sm:pb-6 z-50 dropdown-panel-enter"
+              class="hidden absolute right-0 top-full mt-4 w-[320px] sm:w-[340px] liquid-popover auth-card p-3 z-50 dropdown-panel-enter"
               role="dialog"
               aria-label="পাঠক প্রবেশ ও অ্যাকাউন্ট"
             >
@@ -1185,81 +1183,51 @@ export function renderFooter(): string {
       </div>
     </section>
 
-    <footer class="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        ${
-          hasCustomLayout
-            ? `
-        <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(auto-fit,minmax(140px,1fr))]">
+    <footer class="relative isolate border-t border-[var(--border-hairline)] bg-white dark:bg-[var(--bg-surface)]">
+      <!-- .footer-inner adds pb-20 and md:pr-20 so bottom-right overlays cannot cover the links. -->
+      <div class="footer-inner relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+        <div class="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
+          <!-- Left: brand badge and copyright -->
           <div class="min-w-0">
             <a href="/" data-link aria-label="${escapeHtml(settings.siteName)} — মূলপাতা" class="inline-flex shrink-0 items-center">
               <span class="porishor-brand porishor-brand-footer">
                 ${
                   footer.logoUrl
                     ? `<img src="${escapeHtml(footer.logoUrl)}" alt="${escapeHtml(settings.siteName)}" class="h-9 w-auto max-w-[170px] object-contain" decoding="async" />`
-                    : renderBrandMark('porishor-brand-mark')
+                    : renderBrandBadge('lg')
                 }
                 <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
               </span>
             </a>
             ${
               footer.about
-                ? `<p class="mt-4 max-w-sm text-[13px] leading-relaxed text-[var(--text-secondary)]">${escapeHtml(footer.about)}</p>`
+                ? `<p class="mt-3 max-w-sm text-[12.5px] leading-relaxed text-[var(--text-secondary)]">${escapeHtml(footer.about)}</p>`
                 : ''
             }
             ${
               footer.phone || footer.address
-                ? `<div class="mt-4 space-y-1 text-[12.5px] text-[var(--text-muted)]">
+                ? `<div class="mt-3 space-y-1 text-[12px] text-[var(--text-muted)]">
                     ${footer.phone ? `<p>${escapeHtml(footer.phone)}</p>` : ''}
                     ${footer.address ? `<p class="max-w-xs leading-relaxed">${escapeHtml(footer.address)}</p>` : ''}
                   </div>`
                 : ''
             }
-            ${
-              footer.social.length > 0
-                ? `<div class="mt-5 flex flex-wrap items-center gap-2">${footer.social.map(renderSocialLink).join('')}</div>`
-                : ''
-            }
+            <p class="mt-4 text-[11.5px] text-[var(--text-muted)]">${escapeHtml(getFooterCopyright())}</p>
           </div>
-          ${footer.columns
-            .map(
-              (col) => `
-          <nav aria-label="${escapeHtml(col.title || 'ফুটার লিংক')}" class="min-w-0">
-            ${col.title ? `<h2 class="text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-3">${escapeHtml(col.title)}</h2>` : ''}
-            <ul class="space-y-2 text-[13px] text-[var(--text-secondary)]">
-              ${col.links
-                .map(
-                  (link) =>
-                    `<li><a href="${escapeHtml(link.href)}"${link.openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : ''} data-link class="hover:text-[var(--accent-text)]">${escapeHtml(link.label)}</a></li>`,
-                )
-                .join('')}
-            </ul>
-          </nav>`,
-            )
-            .join('')}
-        </div>`
-            : `
-        <div class="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
-          <a href="/" data-link aria-label="${escapeHtml(settings.siteName)} — মূলপাতা" class="inline-flex shrink-0 items-center">
-            <span class="porishor-brand porishor-brand-footer">
-              ${
-                footer.logoUrl
-                  ? `<img src="${escapeHtml(footer.logoUrl)}" alt="${escapeHtml(settings.siteName)}" class="h-9 w-auto max-w-[170px] object-contain" decoding="async" />`
-                  : renderBrandMark('porishor-brand-mark')
-              }
-              <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
-            </span>
-          </a>
 
-          <div class="flex flex-col gap-3 text-sm text-[var(--text-secondary)] sm:items-end">
-            <nav aria-label="সাইট তথ্য" class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:justify-end">
+          <!-- Right: navigation, social and feeds, right-aligned on desktop -->
+          <div class="flex flex-col gap-3 text-[13px] text-[var(--text-secondary)] md:items-end md:text-right">
+            <nav aria-label="সাইট তথ্য" class="flex flex-wrap items-center gap-x-6 gap-y-2 md:justify-end">
               ${getFooterLinks()
                 .map((link) => `<a href="${escapeHtml(link.href)}" data-link class="hover:text-[var(--accent-text)]">${escapeHtml(link.label)}</a>`)
                 .join('\n              ')}
             </nav>
 
-            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:justify-end">
-              <button
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 md:justify-end">
+              ${
+                footer.social.length > 0
+                  ? footer.social.map(renderSocialLink).join('')
+                  : `<button
                 type="button"
                 data-community-link="Facebook"
                 class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)] cursor-pointer"
@@ -1274,10 +1242,11 @@ export function renderFooter(): string {
               >
                 ${icons.youtube('w-4 h-4')}
                 <span>YouTube</span>
-              </button>
+              </button>`
+              }
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:justify-end">
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 md:justify-end">
               <a href="/rss.xml" download="porishor-rss.xml" type="application/rss+xml" title="প্রবন্ধের RSS XML ডাউনলোড" class="inline-flex items-center gap-1.5 hover:text-[var(--accent-text)]">
                 ${icons.rss('w-3.5 h-3.5')}
                 <span>Articles RSS</span>
@@ -1288,13 +1257,30 @@ export function renderFooter(): string {
               </a>
             </div>
           </div>
-        </div>`
-        }
-
-        <!-- Copyright bar -->
-        <div class="mt-8 border-t border-gray-200 pt-5 dark:border-[var(--border-hairline)]">
-          <p class="text-xs text-[var(--text-muted)]">${escapeHtml(getFooterCopyright())}</p>
         </div>
+
+        ${
+          footer.columns.length > 0
+            ? `<div class="mt-8 grid gap-8 border-t border-[var(--border-hairline)] pt-8 sm:grid-cols-2 lg:grid-cols-4">
+          ${footer.columns
+            .map(
+              (col) => `
+          <nav aria-label="${escapeHtml(col.title || 'ফুটার লিংক')}" class="min-w-0">
+            ${col.title ? `<h2 class="mb-3 text-[11.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">${escapeHtml(col.title)}</h2>` : ''}
+            <ul class="space-y-2 text-[12.5px] text-[var(--text-secondary)]">
+              ${col.links
+                .map(
+                  (link) =>
+                    `<li><a href="${escapeHtml(link.href)}"${link.openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : ''} data-link class="hover:text-[var(--accent-text)]">${escapeHtml(link.label)}</a></li>`,
+                )
+                .join('')}
+            </ul>
+          </nav>`,
+            )
+            .join('')}
+        </div>`
+            : ''
+        }
       </div>
     </footer>
     <div id="article-lightbox" class="lightbox-root" role="dialog" aria-modal="true" aria-label="ছবি বড় করে দেখুন" aria-hidden="true">
@@ -1789,15 +1775,29 @@ function renderAuthPasswordForm(): string {
     </form>`;
 }
 
+function renderProfileMenuRow(href: string, icon: string, label: string, extra = ''): string {
+  return `
+          <a
+            href="${href}"
+            data-link
+            class="group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)]${extra}"
+          >
+            <span class="shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-text)]">${icon}</span>
+            <span class="truncate">${label}</span>
+          </a>`;
+}
+
 function renderAuthPopoverContent(): string {
   const reader = getSignedInReader();
-  const bookmarkCount = getBookmarks().length;
 
   if (reader) {
     const initial = getReaderInitial(reader);
+    const isOwner = isOwnerAdminEmail(reader.email);
+    // A signed-in owner whose admin badge is missing still needs a way in.
+    const adminHref = isAdminAuthenticated() ? '/admin' : '/admin/login';
     return `
-      <div class="space-y-4 text-xs">
-        <div class="flex items-center gap-3 pb-3 border-b border-[var(--border-hairline)]">
+      <div class="text-[13px]">
+        <div class="flex items-center gap-3 px-1 pb-3 border-b border-[var(--border-hairline)]">
           <div class="w-10 h-10 rounded-full bg-[var(--accent)] text-[var(--bg-canvas)] text-base font-bold inline-flex items-center justify-center shrink-0">
             ${escapeHtml(initial)}
           </div>
@@ -1807,50 +1807,28 @@ function renderAuthPopoverContent(): string {
           </div>
         </div>
 
-        <div class="rounded-xl border border-[var(--border-hairline)] bg-white/45 dark:bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between">
-          <span class="text-[var(--text-secondary)]">সংরক্ষিত প্রবন্ধ</span>
-          <span class="text-sm font-semibold tabular-nums text-[var(--accent-text)]">${toBnDigits(bookmarkCount)}টি</span>
-        </div>
+        <nav class="mt-1.5 flex flex-col" aria-label="প্রোফাইল মেনু">
+          ${renderProfileMenuRow('/profile', icons.user('w-4 h-4'), 'প্রোফাইল সেটিংস')}
+          ${renderProfileMenuRow('/saved', icons.bookmark('w-4 h-4'), 'সংরক্ষিত লেখা')}
+          ${renderProfileMenuRow('/profile?tab=comments', icons.newspaper('w-4 h-4'), 'আমার মন্তব্য')}
+          ${renderProfileMenuRow('/profile?tab=history', icons.eye('w-4 h-4'), 'পড়ার ইতিহাস')}
+          ${
+            isOwner
+              ? renderProfileMenuRow(
+                  adminHref,
+                  icons.shield('w-4 h-4'),
+                  'অ্যাডমিন ড্যাশবোর্ড',
+                  ' mt-1 bg-[var(--accent-soft)] text-[var(--accent-text)] hover:bg-[var(--accent-soft)]',
+                )
+              : ''
+          }
+        </nav>
 
-        <div class="flex flex-col gap-2">
-          <a
-            href="/profile"
-            data-link
-            class="w-full h-9 rounded-xl bg-[var(--accent)] text-[var(--bg-canvas)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity"
-          >
-            ${icons.user('w-3.5 h-3.5')}
-            <span>আমার প্রোফাইল</span>
-          </a>
-          <div class="grid grid-cols-2 gap-2">
-            <a
-              href="/profile?tab=comments"
-              data-link
-              class="h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
-            >
-              ${icons.newspaper('w-3.5 h-3.5')}
-              <span>আমার মন্তব্য</span>
-            </a>
-            <a
-              href="/profile?tab=preferences"
-              data-link
-              class="h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
-            >
-              <span class="font-editorial font-bold text-[11px]">Aa</span>
-              <span>পড়ার সেটিংস</span>
-            </a>
-          </div>
-          <a
-            href="/saved"
-            data-link
-            class="w-full h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 hover:text-[var(--accent-text)] transition-colors"
-          >
-            ${icons.bookmark('w-3.5 h-3.5')}
-            <span>সংরক্ষিত তালিকা দেখুন</span>
-          </a>
+        <div class="mt-2 border-t border-[var(--border-hairline)] pt-2.5">
           <button
             type="button"
             data-auth-signout
-            class="w-full h-9 rounded-xl border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-error)] hover:border-[var(--status-error)]/40 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            class="w-full h-9 rounded-lg bg-red-600 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-red-700 transition-colors cursor-pointer"
           >
             ${icons.logout('w-3.5 h-3.5')}
             <span>সাইন আউট</span>

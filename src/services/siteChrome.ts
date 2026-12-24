@@ -30,7 +30,7 @@ export const DEFAULT_NAV_LINKS: NavLink[] = [
 
 export const DEFAULT_FOOTER_LINKS: NavLink[] = [
   { label: 'যোগাযোগ', href: '/contact' },
-  { label: 'শর্তাবলি', href: '/terms' },
+  { label: 'শর্তাবলী', href: '/terms' },
   { label: 'গোপনীয়তা নীতি', href: '/privacy' },
 ];
 
@@ -125,7 +125,10 @@ export function getNavLinks(): NavLink[] {
 }
 
 export function getFooterLinks(): NavLink[] {
-  return cleanLinks(settings().footerLinks, DEFAULT_FOOTER_LINKS);
+  const links = cleanLinks(settings().footerLinks, DEFAULT_FOOTER_LINKS);
+  // A saved empty list (or one that cleaned down to nothing) must not leave the
+  // footer without its legal links, so fall back instead of rendering nothing.
+  return links.length > 0 ? links : DEFAULT_FOOTER_LINKS;
 }
 
 export function isWorldMenuVisible(): boolean {

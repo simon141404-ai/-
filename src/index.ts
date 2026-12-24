@@ -250,9 +250,10 @@ function renderRoute(): void {
     }
     contentHtml = renderAdminLoginPage();
     afterMount = () => bindAdminLoginEvents(navigate);
-  } else if (pathname === '/admin') {
+  } else if (pathname === '/admin' || pathname === '/admin/dashboard' || pathname.startsWith('/admin/')) {
+    // Only the owner account may open the CMS; everyone else lands back home.
     if (!isAdminAuthenticated()) {
-      navigate('/admin/login', true);
+      navigate('/', true);
       return;
     }
     contentHtml = renderAdminDashboard();
