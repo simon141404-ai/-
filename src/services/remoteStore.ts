@@ -385,27 +385,41 @@ function mapAuthor(row: Row): Author {
   };
 }
 
+function isMissingAuthorsTable(error: unknown): boolean {
+  return /PGRST205|relation .*authors.* does not exist|Could not find the table/i.test(String(error));
+}
+
 export async function saveRemoteAuthor(author: Author): Promise<void> {
   const session = await adminSession();
   if (!isUuid(author.id)) return;
-  await postJson(rowUrl('authors', 'on_conflict=id'), {
-    id: author.id,
-    name: author.name,
-    role: author.role,
-    bio: author.bio,
-    photo_url: author.photoUrl || null,
-    twitter: author.twitter || null,
-    facebook: author.facebook || null,
-    website: author.website || null,
-    is_active: author.isActive,
-    created_at: author.createdAt,
-  }, session.access_token);
+  try {
+    await postJson(rowUrl('authors', 'on_conflict=id'), {
+      id: author.id,
+      name: author.name,
+      role: author.role,
+      bio: author.bio,
+      photo_url: author.photoUrl || null,
+      twitter: author.twitter || null,
+      facebook: author.facebook || null,
+      website: author.website || null,
+      is_active: author.isActive,
+      created_at: author.createdAt,
+    }, session.access_token);
+  } catch (error) {
+    if (!isMissingAuthorsTable(error)) throw error;
+    console.warn('[remoteStore] authors table is missing; run 20261226090000_authors_tags_and_pending_status.sql.');
+  }
 }
 
 export async function deleteRemoteAuthor(authorId: string): Promise<void> {
   if (!isUuid(authorId)) return;
   const session = await adminSession();
-  await deleteRows(rowUrl('authors', `id=eq.${encodeFilter(authorId)}`), session.access_token);
+  try {
+    await deleteRows(rowUrl('authors', `id=eq.${encodeFilter(authorId)}`), session.access_token);
+  } catch (error) {
+    if (!isMissingAuthorsTable(error)) throw error;
+    console.warn('[remoteStore] authors table is missing; nothing to delete remotely.');
+  }
 }
 
 export async function saveRemotePillar(pillar: Pillar): Promise<void> {
