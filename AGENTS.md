@@ -86,3 +86,12 @@
 - Admin tab `সাইট ও নেভিগেশন` (`renderSiteTab`) edits all of it: add/remove/reorder nav links (label, href, "hide on tablet"), toggle the world/pillars dropdowns, footer links, `{year}`/`{site}` copyright template, hero CTA text+href, and a dismissible announcement bar. `site-reset` clears the keys back to defaults.
 - The desktop nav, the mobile drawer and the footer all render from the same lists, so one save updates every page. This is a SPA reading Supabase directly — no rebuild, no revalidation, no redeploy.
 - The site is Vite + TypeScript + Supabase, not Next.js: Payload/Sanity/Strapi and `revalidateTag` advice does not apply here.
+
+## Full site editor + pages CMS (as of #63)
+
+- `site_settings.general` now also stores `headerChrome` toggles, `heroBanner`/`heroChrome`, `homeSections`, `footerColumns`, `socialLinks`, `announcement`, `seoKeywords`, `ogImageUrl` and `customPages`. Every getter lives in `src/services/siteChrome.ts`; nothing here needs a migration because the whole object is one `jsonb` column.
+- The admin tab `সাইট ও নেভিগেশন` edits brand logo + toggles, nav links with submenus and new-tab targets, hero headline/subtitle/background (none | image | gradient | solid) and two CTAs, homepage section visibility + order + headings, footer about/social/contact/link columns, the announcement bar and SEO defaults. `site-reset` restores both the chrome and the copy (`INITIAL_SETTINGS`).
+- Homepage sections are declared in `src/pages/home.ts` as `HomeSectionId`; each `<section>` gets `style.order` from the saved list, so reordering is pure CSS. Unknown ids are ignored and missing ones fall back to the default order.
+- Image pickers (`bindImagePicker`) update the preview node in place. Do not call `rerender()` there: it would throw away every unsaved field in the form.
+- Pages live in `settings.customPages` and render at `/p/<slug>` through `renderCustomPage()` (body passed through `sanitizeArticleHtml`). Slugs keep Bengali text, so the sanitiser must allow `\p{M}` — vowel signs and hasants are combining marks, not letters.
+- `updateDocumentMeta` accepts optional `keywords` and `image`; only the home page and custom pages pass them today.
