@@ -45,14 +45,27 @@ let viewsColumnMissing = false;
 
 async function fetchPostRows(token?: string): Promise<Row[]> {
   const order = '&order=published_at.desc.nullslast';
-  if (!viewsColumnMissing) {
+  // views and scheduled_at each arrive with their own migration; drop whichever
+  // column the database does not have yet instead of failing the whole load.
+  const columnSets = [
+    viewsColumnMissing ? null : `${POST_COLUMNS},scheduled_at,views`,
+    viewsColumnMissing ? null : `${POST_COLUMNS},views`,
+    `${POST_COLUMNS},scheduled_at`,
+    POST_COLUMNS,
+  ].filter((columns): columns is string => Boolean(columns));
+
+  const attempts = columnSets.slice(0, -1);
+  for (const columns of attempts) {
     try {
-      return await fetchRows('posts', `select=${POST_COLUMNS},views${order}`, token);
+      const rows = await fetchRows('posts', `select=${columns}${order}`, token);
+      viewsColumnMissing = !columns.includes(',views');
+      return rows;
     } catch {
-      viewsColumnMissing = true;
+      if (columns.includes(',views')) viewsColumnMissing = true;
     }
   }
-  return fetchRows('posts', `select=${POST_COLUMNS}${order}`, token);
+  // The plain column set must succeed; if it does not, the caller keeps its cached data.
+  return fetchRows('posts', `select=${columnSets[columnSets.length - 1]}${order}`, token);
 }
 
 function mapPillar(row: Row, current: AppDatabase): Pillar {
