@@ -1658,14 +1658,10 @@ function renderSiteTab(): string {
 
       <div class="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-reading)] p-5">
         <h2 class="text-sm font-bold text-[var(--text-primary)] mb-1">ফুটার</h2>
-        <p class="text-xs text-[var(--text-muted)] mb-4">ফুটারের পরিচিতি, যোগাযোগ, সোশ্যাল আইকন ও একাধিক লিংক কলাম।</p>
+        <p class="text-xs text-[var(--text-muted)] mb-4">ফুটারের লোগো, যোগাযোগ, সোশ্যাল আইকন ও একাধিক লিংক কলাম।</p>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-3">
-            <div>
-              <label for="site-footer-about" class="block text-xs font-medium mb-1">সংক্ষিপ্ত পরিচিতি</label>
-              <textarea id="site-footer-about" rows="3" class="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-sm" placeholder="পরিসর — নিরপেক্ষ, বিজ্ঞাপনমুক্ত ও পাঠকবান্ধব বাংলা জ্ঞান প্ল্যাটফর্ম।">${escapeHtml(footer.about || settings.footerNote || '')}</textarea>
-            </div>
             ${renderImagePicker('site-footer-logo', 'ফুটার লোগো (ঐচ্ছিক)', 'খালি রাখলে হেডারের লোগো/মার্ক ব্যবহার হবে', footer.logoUrl, siteFooterLogoDraft)}
           </div>
           <div class="space-y-3">
@@ -3114,7 +3110,6 @@ export function bindAdminDashboardEvents(rerender: () => void, navigate: (url: s
       heroSolidColor: byId<HTMLInputElement>('site-hero-solid')?.value || undefined,
       homeSections: sections,
 
-      footerAbout: byId<HTMLTextAreaElement>('site-footer-about')?.value.trim() || undefined,
       footerPhone: byId<HTMLInputElement>('site-footer-phone')?.value.trim() || undefined,
       footerAddress: byId<HTMLInputElement>('site-footer-address')?.value.trim() || undefined,
       footerCopyright: byId<HTMLInputElement>('site-copyright')?.value.trim() || undefined,

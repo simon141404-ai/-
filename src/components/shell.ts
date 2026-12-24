@@ -1138,8 +1138,6 @@ function renderSocialLink(item: SocialLink): string {
 export function renderFooter(): string {
   const { settings } = getDb();
   const footer = getFooterChrome();
-  const year = toBnDigits(new Date().getFullYear());
-  const hasCustomLayout = footer.columns.length > 0 || footer.about || footer.social.length > 0;
 
   return `
     <!-- Newsletter: pill card sitting directly above the footer -->
@@ -1199,11 +1197,6 @@ export function renderFooter(): string {
                 <span class="porishor-brand-name footer-brand-name">${escapeHtml(settings.siteName || 'পরিসর')}</span>
               </span>
             </a>
-            ${
-              footer.about
-                ? `<p class="mt-3 max-w-sm text-[12.5px] leading-relaxed text-[var(--text-secondary)]">${escapeHtml(footer.about)}</p>`
-                : ''
-            }
             ${
               footer.phone || footer.address
                 ? `<div class="mt-3 space-y-1 text-[12px] text-[var(--text-muted)]">

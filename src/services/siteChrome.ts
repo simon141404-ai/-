@@ -270,7 +270,6 @@ export function sectionSubtitle(id: HomeSectionId): string {
 // ---------------------------------------------------------------- footer chrome
 
 export interface FooterChrome {
-  about: string;
   logoUrl: string;
   phone: string;
   address: string;
@@ -303,7 +302,6 @@ export function getFooterChrome(): FooterChrome {
         .filter((item) => item.enabled && item.url)
     : [];
   return {
-    about: (site.footerAbout || '').trim(),
     logoUrl: (site.footerLogoUrl || '').trim(),
     phone: (site.footerPhone || '').trim(),
     address: (site.footerAddress || '').trim(),
@@ -324,8 +322,11 @@ export function getAnnouncement(): Announcement {
 /** Footer copyright line; `{year}` and `{site}` are substituted. */
 export function getFooterCopyright(): string {
   const { settings: siteSettings } = getDb();
-  const template = siteSettings.footerCopyright?.trim() || '© {year} {site} — সর্বস্বত্ব সংরক্ষিত।';
-  return template
+  const stored = siteSettings.footerCopyright?.trim() || '';
+  // Settings saved before the footer was trimmed still carry the old
+  // "— সর্বস্বত্ব সংরক্ষিত।" tail, so drop it rather than show it twice.
+  const template = (stored || '© {year} {site}').replace(/\s*[—–-]\s*সর্বস্বত্ব\s*সংরক্ষিত।?\s*$/u, '').trim();
+  return (template || '© {year} {site}')
     .replace(/\{year\}/g, toBnDigits(new Date().getFullYear()))
     .replace(/\{site\}/g, siteSettings.siteName || 'পরিসর');
 }
