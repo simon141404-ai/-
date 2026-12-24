@@ -1,15 +1,28 @@
 /**
- * Porishor emblem: a horizon arc rising over an open book.
- * Drawn as solid shapes on an emerald tile so it stays legible at 28px,
- * where the earlier hairline line-art mark disappeared.
- * The splash in index.html and public/porishor-mark.svg carry the same geometry.
+ * Porishor mark: horizon arc, open book page and sound bars.
+ * Same drawing as the loading animation in index.html, with the viewBox
+ * tightened to the artwork and the strokes thickened so it still reads at 28px.
+ * Ink uses currentColor, accents use var(--accent), so it follows the theme.
  */
-export function renderBrandEmblem(size: 'sm' | 'md' | 'lg' = 'sm'): string {
-  return `<svg class="porishor-emblem porishor-emblem--${size}" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
-    <rect width="48" height="48" rx="12" fill="#065f46" />
-    <path d="M11.5 22.5a12.5 12.5 0 0 1 25 0" stroke="#ffffff" stroke-width="2.9" stroke-linecap="round" />
-    <path d="M17.5 22.5a6.5 6.5 0 0 1 13 0" stroke="#d9f0e4" stroke-width="2.2" stroke-linecap="round" />
-    <path d="M9.6 28.8c4.7-1.7 9.7-.4 14.4 2.5v9.5c-4.7-2.9-9.7-4.2-14.4-2.5z" fill="#ffffff" />
-    <path d="M38.4 28.8c-4.7-1.7-9.7-.4-14.4 2.5v9.5c4.7-2.9 9.7-4.2 14.4-2.5z" fill="#ffffff" />
-  </svg>`;
+const MARK_PATHS: ReadonlyArray<{ d: string; w: number; stroke: string; fill?: number }> = [
+  { d: 'M28 52C28 34.3269 42.3269 20 60 20C77.6731 20 92 34.3269 92 52', w: 4.5, stroke: 'currentColor' },
+  { d: 'M38 52C38 39.8497 47.8497 30 60 30C72.1503 30 82 39.8497 82 52', w: 3.5, stroke: 'var(--accent)' },
+  { d: 'M24 54C35 50 48 53 60 61V94C48 86 35 83 24 87V54Z', w: 4.5, stroke: 'currentColor', fill: 0.08 },
+  { d: 'M32 66C39 64 46 66 53 70', w: 3.5, stroke: 'var(--accent)' },
+  { d: 'M32 76C39 74 46 76 53 80', w: 3, stroke: 'currentColor' },
+  { d: 'M70 62V86', w: 4.5, stroke: 'currentColor' },
+  { d: 'M80 54V94', w: 4.5, stroke: 'var(--accent)' },
+  { d: 'M90 60V88', w: 4.5, stroke: 'currentColor' },
+  { d: 'M99 68V80', w: 4, stroke: 'currentColor' },
+];
+
+export function renderBrandMark(size: 'sm' | 'md' | 'lg' = 'sm'): string {
+  const weight = 1.25;
+  const paths = MARK_PATHS.map(
+    (p) =>
+      `<path d="${p.d}" stroke="${p.stroke}" stroke-width="${(p.w * weight).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${
+        p.fill ? ` fill="currentColor" fill-opacity="${p.fill}"` : ''
+      } />`,
+  ).join('');
+  return `<svg class="porishor-brand-mark porishor-brand-mark--${size}" viewBox="20 16 82 82" fill="none" aria-hidden="true" focusable="false">${paths}</svg>`;
 }
